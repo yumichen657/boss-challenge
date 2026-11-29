@@ -67,6 +67,9 @@
   .b.eskill.armed { border-color: #ecdcff; animation: armed .5s infinite alternate; }
   @keyframes armed { from { box-shadow: 0 0 8px 2px rgba(190,130,255,.7), inset 0 0 8px rgba(190,130,255,.6); } to { box-shadow: 0 0 18px 6px rgba(200,150,255,1), inset 0 0 14px rgba(200,150,255,.9); } }
   .b.eskill.empty svg { opacity: .3; }
+  .b.eskill .eknob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; display: none;
+    background: radial-gradient(circle at 38% 35%, #fff, #e2ccff 60%, #b98cf5); box-shadow: 0 0 10px rgba(190,130,255,.9); }
+  .b.eskill.aiming .eknob { display: block; } .b.eskill.aiming svg { opacity: .2; }
   .b.eskill .dots { position: absolute; top: -1.9vh; left: 50%; transform: translateX(-50%); display: flex; gap: .8vh; }
   .dots i { width: 1.6vh; height: 1.6vh; min-width: 7px; min-height: 7px; border-radius: 50%; border: 1px solid rgba(230,210,255,.85); background: rgba(20,10,40,.55); }
   .dots i.on { background: #f6eeff; box-shadow: 0 0 6px 2px #c084fc; }
@@ -118,7 +121,7 @@
     <div class="b jump" data-k="jump"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6M6 19l6-6 6 6"/></svg></div>
     <div class="b dash" data-k="dash" id="dashBtn"><svg viewBox="0 0 24 24"><path d="M4 8h9M2 12h12M4 16h9M15 6l6 6-6 6"/></svg></div>
     <div class="b burst" data-k="skill" id="skillBtn"><div class="in"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2 2.5M12 2l2 2.5M12 22l-2-2.5M12 22l2-2.5"/></svg></div></div>
-    <div class="b eskill" data-k="eskill" id="eBtn"><div class="dots"><i></i><i></i><i></i></div>
+    <div class="b eskill" id="eBtn"><div class="dots"><i></i><i></i><i></i></div><div class="eknob"></div>
       <svg class="i1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 6l4 6-4 6-4-6z"/></svg>
       <svg class="i2" viewBox="0 0 24 24"><path d="M3 12h13M12 6l6 6-6 6M20 5v14"/></svg></div>
     <div id="fsBtn"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></div>
@@ -126,7 +129,7 @@
 
   <div id="charSel">
     <div class="card" data-c="rin"><b>凜</b><span>冰・粉紅劍光</span><small>普攻四段連擊<br>奧義「霜月斬」：3D 演出，大量傷害</small></div>
-    <div class="card" data-c="yuan"><b>紫鳶</b><span>紫・印記瞬斬</span><small>技能：放下印記，再按一次瞬移斬擊（存 2 層）<br>奧義「紫電解放」：技能補滿 3 層，傷害 ×1.5 十秒</small></div>
+    <div class="card" data-c="yuan"><b>紫鳶</b><span>紫・印記瞬斬</span><small>技能：長按拖動選位置放印記，再按一次瞬移斬擊（存 2 層）<br>奧義「紫電解放」：技能補滿 3 層，傷害 ×1.5 十秒</small></div>
   </div>
 
   <div class="rotate"><div style="font-size:42px">📱↻</div>請把手機轉成橫向</div>
@@ -158,6 +161,29 @@ function fit() {
 }
 addEventListener('resize', fit); fit();
 const skillBtn = document.getElementById('skillBtn'), dashBtn = document.getElementById('dashBtn'), eBtn = document.getElementById('eBtn'), eDots = [...document.querySelectorAll('#eBtn .dots i')];
+const eKnob = eBtn.querySelector('.eknob');
+let aimPtr = null, aimSX = 0, aimSY = 0;
+eBtn.addEventListener('pointerdown', e => {
+  e.preventDefault(); audioInit();
+  if (aimPtr !== null) return;
+  eBtn.classList.add('on');
+  if (beginAim('touch')) { aimPtr = e.pointerId; aimSX = e.clientX; aimSY = e.clientY; eBtn.setPointerCapture(e.pointerId); eBtn.classList.add('aiming'); }
+});
+eBtn.addEventListener('pointermove', e => {
+  if (e.pointerId !== aimPtr || !aim) return;
+  let dx = e.clientX - aimSX, dy = e.clientY - aimSY; const d = Math.hypot(dx, dy);
+  if (d > AIM_PX) { dx *= AIM_PX / d; dy *= AIM_PX / d; }
+  if (d > 10) aim.moved = true;
+  aim.dx = dx / AIM_PX; aim.dy = dy / AIM_PX;
+  eKnob.style.transform = `translate(${dx * .45}px, ${dy * .45}px)`;
+});
+const eUp = e => {
+  eBtn.classList.remove('on');
+  if (e.pointerId !== aimPtr) return;
+  aimPtr = null; eBtn.classList.remove('aiming'); eKnob.style.transform = '';
+  releaseAim();
+};
+eBtn.addEventListener('pointerup', eUp); eBtn.addEventListener('pointercancel', eUp); eBtn.addEventListener('lostpointercapture', eUp);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
 
@@ -177,14 +203,14 @@ const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h 
 const keys = { left: false, right: false, jump: false, attack: false, dash: false, skill: false, eskill: false };
 const pressed = {};                                  // 這一格「剛按下」
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyL: 'skill', KeyQ: 'skill', KeyE: 'eskill', KeyI: 'eskill', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
+  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyL: 'skill', KeyQ: 'skill', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
 function press(k) { if (!keys[k]) pressed[k] = true; keys[k] = true; audioInit(); if (canRestart()) startGame(); }
 function canRestart() { return state === 'title' || ((state === 'win' || state === 'lose') && performance.now() - endAt > 1800); }
 function release(k) { keys[k] = false; }
-addEventListener('keydown', e => { if (e.code === 'Digit1' || e.code === 'Digit2') { pickChar(e.code === 'Digit1' ? 'rin' : 'yuan'); audioInit(); if (canRestart()) startGame(); return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
-addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) release(k); });
+addEventListener('keydown', e => { if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) beginAim('key'); return; } if (e.code === 'Digit1' || e.code === 'Digit2') { pickChar(e.code === 'Digit1' ? 'rin' : 'yuan'); audioInit(); if (canRestart()) startGame(); return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
+addEventListener('keyup', e => { if (e.code === 'KeyE') { releaseAim(); return; } const k = KEYMAP[e.code]; if (k) release(k); });
 document.querySelectorAll('.b').forEach(b => {
-  const k = b.dataset.k;
+  const k = b.dataset.k; if (!k) return;
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); press(k); });
   const up = () => { b.classList.remove('on'); release(k); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
@@ -284,7 +310,7 @@ let endAt = 0, state = 'title', player, boss, hazards, parts, texts, shake = 0, 
 const snow = Array.from({ length: 220 }, () => ({ x: rand(0, VW), y: rand(0, VH), z: Math.random(), ph: rand(0, 6.28) }));
 
 function startGame() {
-  cut = null; for (const k in pressed) pressed[k] = false;
+  cut = null; aim = null; for (const k in pressed) pressed[k] = false;
   state = 'play'; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
   player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0,
     dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
@@ -514,20 +540,45 @@ const SK = { cd: 5, cap: 2, range: 420, ahead: 300, markLife: 6, dashDmg: 3, mar
 POSES.casta = pose({ hx: 4, t: PI - .3, aU: 1.75, aL: 1.6, sw: 2.9, bU: -1.1, bL: -.8, lT: .7, lS: .3, rT: -.6, rS: -.4 });
 ATKS.cast = { keys: [[.05, 'casta', 'out'], [.2, 'casta', 'io']], hits: [], cancel: .2, next: null };
 
-function useSkill() {
+// ---- 瞄準：長按技能鍵拖動選位置，放開就放印記；只點一下＝自動瞄準 ----
+// 手機：按住技能鍵往哪個方向拖，印記就放在主角的那個方向（拖到底＝範圍最遠）
+// 電腦：按住 E，用滑鼠指要放的位置，放開 E
+let aim = null;
+const AIM_PX = 80;                                        // 手指拖 80 像素＝拖到範圍邊緣
+function playerCenter() { const p = player; return [p.x + p.w / 2, p.y + p.h * .45]; }
+function autoTarget() {                                   // Boss 在範圍內就貼在 Boss 身上，不然放在面前
+  const p = player, b = boss, [cx, cy] = playerCenter(), bx = b.x + b.w / 2, by = b.y + b.h * .5;
+  if (Math.hypot(bx - cx, by - cy) < SK.range && b.st !== 'dead') return [bx, by];
+  return [clamp(cx + p.face * SK.ahead, 30, VW - 30), cy];
+}
+function aimTarget() {
+  if (!aim || !aim.moved) return autoTarget();
+  const [cx, cy] = playerCenter();
+  let x, y;
+  if (aim.src === 'mouse') { x = aim.wx; y = aim.wy; const d = Math.hypot(x - cx, y - cy); if (d > SK.range) { x = cx + (x - cx) / d * SK.range; y = cy + (y - cy) / d * SK.range; } }
+  else { x = cx + aim.dx * SK.range; y = cy + aim.dy * SK.range; }
+  return [clamp(x, 30, VW - 30), clamp(y, 40, GROUND - 12)];
+}
+function beginAim(src) {
   const p = player;
-  if (p.char !== 'yuan' || p.sdash) return;
-  if (p.mark) { startSkillDash(); return; }
-  if (p.charges <= 0) { tone(200, .08, 'square', .04); return; }
+  if (state !== 'play' || cut || !p || p.char !== 'yuan' || p.sdash) return false;
+  if (p.mark) { startSkillDash(); return false; }       // 已經有印記：直接瞬移
+  if (p.charges <= 0) { tone(200, .08, 'square', .04); return false; }
+  aim = { src, dx: 0, dy: 0, moved: false };
+  return true;
+}
+function releaseAim() {
+  if (!aim) return;
+  const t = aimTarget(); aim = null;
+  if (state === 'play' && player.charges > 0 && !player.mark) placeMark(t[0], t[1]);
+}
+addEventListener('mousemove', e => { if (aim && aim.src !== 'touch') { aim.src = 'mouse'; aim.wx = e.clientX / scale - offX; aim.wy = e.clientY / scale - offY; aim.moved = true; } });
+function placeMark(mx, my) {
+  const p = player, b = boss, [cx, cy] = playerCenter();
   p.charges--;
-  // 目標：Boss 在範圍內就貼在 Boss 身上，不然放在面前 300 的位置
-  const cx = p.x + p.w / 2, cy = p.y + p.h * .45, b = boss;
-  const bx = b.x + b.w / 2, by = b.y + b.h * .5;
-  let mx, my;
-  if (Math.hypot(bx - cx, by - cy) < SK.range && b.st !== 'dead') { mx = bx; my = by; p.face = bx > cx ? 1 : -1; }
-  else { mx = clamp(cx + p.face * SK.ahead, 30, VW - 30); my = cy; }
   p.mark = { x: mx, y: my, life: SK.markLife, age: 0 };
   p.atk = null; startAtk('cast');
+  if (Math.abs(mx - cx) > 4) p.face = mx > cx ? 1 : -1;   // 轉身面向印記
   // 一道紫光從手上射到印記
   const [hx, hy] = p.J ? p.J.aH : [cx, cy];
   parts.push({ cut: true, x: (hx + mx) / 2, y: (hy + my) / 2, ang: Math.atan2(my - hy, mx - hx), len: Math.hypot(mx - hx, my - hy) + 30, life: .16, max: .16 });
@@ -588,6 +639,20 @@ function updateYuan(dt) {
   if (p.buffT > 0 && Math.random() < dt * 30)   // 強化中：身上冒紫色光點
     parts.push({ x: p.x + rand(0, p.w), y: p.y + rand(10, p.h), vx: rand(-20, 20), vy: rand(-110, -50), life: .5, max: .5, c: '200,150,255', r: rand(1.5, 3) });
 }
+function drawAim() {
+  if (!aim || !player || state !== 'play') return;
+  const [cx, cy] = playerCenter(), [tx, ty] = aimTarget();
+  g.save();
+  g.setLineDash([10, 8]); g.lineDashOffset = -timer * 40; g.strokeStyle = 'rgba(200,150,255,.45)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, SK.range, 0, 7); g.stroke();                     // 範圍圈
+  g.fillStyle = 'rgba(168,85,247,.06)'; g.fill();
+  g.strokeStyle = 'rgba(220,190,255,.7)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(tx, ty); g.stroke();
+  g.setLineDash([]);
+  g.translate(tx, ty); g.rotate(timer * 3); g.globalAlpha = .75;              // 預覽的印記
+  g.strokeStyle = '#e2ccff'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 24, 0, 7); g.stroke();
+  for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.fillStyle = '#e9d8ff'; g.fillRect(-2, -31, 4, 8); }
+  g.restore();
+}
 function drawMark() {
   const p = player, m = p && p.mark; if (!m) return;
   const blink = m.life < 1.2 && Math.floor(m.life * 8) % 2 === 0, a = blink ? .35 : 1, s = Math.min(1, m.age / .12);
@@ -630,8 +695,7 @@ function updatePlayer(dt) {
     if (!keys.jump && p.vy < -260) p.vy = -260;        // 放開跳鍵就跳比較低
     p.vy += GRAV * dt;
     if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.inv = Math.max(p.inv, .22); SFX.dash(); }
-    if (pressed.eskill) useSkill();
-    if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (p.char === 'yuan') yuanBurst(); else { startCut(); return; } }
+      if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (p.char === 'yuan') yuanBurst(); else { startCut(); return; } }
     if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
   }
   updateAttack(dt);
@@ -1091,7 +1155,7 @@ function drawUI() {
     g.shadowBlur = 4; g.shadowColor = 'rgba(0,0,0,.65)';
     g.textAlign = 'center'; g.fillStyle = full ? '#fff' : 'rgba(255,255,255,.45)'; g.font = `900 ${20 * u}px ${UIF}`; g.fillText('L', cx, cy + 7 * u);
     g.font = `500 ${12 * u}px ${UIF}`; g.fillStyle = 'rgba(235,242,255,.7)'; g.textAlign = 'right';
-    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (p.char === 'yuan' ? '　E 技能' : ''), SW - 110 * u, SH - 22 * u - (p.char === 'yuan' ? 0 : 0));
+    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (p.char === 'yuan' ? '　E 技能（按住＋滑鼠瞄準）' : ''), SW - 110 * u, SH - 22 * u - (p.char === 'yuan' ? 0 : 0));
     if (p.char === 'yuan') {                             // 技能 E：層數小圓點、冷卻圈、印記存在時發亮
       const ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = !!p.mark;
       g.shadowBlur = armed ? 16 : 0; g.shadowColor = '#c084fc';
@@ -1168,7 +1232,7 @@ function draw() {
     g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
   }
   drawPlats();
-  if (state !== 'title') { drawHazards(); drawBoss(); drawMark(); drawPlayer(); drawParts(); }
+  if (state !== 'title') { drawHazards(); drawBoss(); drawMark(); drawAim(); drawPlayer(); drawParts(); }
   g.restore();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
   if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .8})`; g.fillRect(0, 0, SW, SH); }
