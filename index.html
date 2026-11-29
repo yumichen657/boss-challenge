@@ -19,7 +19,7 @@
   /* ===== 原神風格的手機操作介面 ===== */
   .touchui { display: none; }
   .touch .touchui { display: block; transition: opacity .2s; }
-  .cutting .touchui { opacity: 0; pointer-events: none; }
+  .cutting .touchui, .menu .touchui .b, .menu #stickBase { opacity: 0; pointer-events: none; }
   /* 左邊：移動搖桿（手指按哪裡，搖桿就出現在哪裡） */
   #stickZone { position: fixed; left: 0; top: 22%; bottom: 0; width: 46%; z-index: 6; }
   #stickBase { position: absolute; left: calc(max(20px, env(safe-area-inset-left)) + 78px); top: calc(100% - 100px - env(safe-area-inset-bottom));
@@ -58,6 +58,37 @@
   .b.burst.ready .in { background: radial-gradient(circle, rgba(120,190,255,.55), rgba(30,60,120,.75)); }
   .b.burst.ready .in svg { opacity: 1; }
   @keyframes burstGlow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(255,227,154,.6); } 50% { box-shadow: 0 0 14px 4px rgba(255,227,154,.95); } }
+  /* 紫鳶的技能鍵：位置是原神 E 的位置（中心距右 61%、距下 13.9%、直徑 11.6%） */
+  .b.eskill { width: 11.6vh; height: 11.6vh; right: calc(env(safe-area-inset-right, 0px) + 55.2vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 8.1vh); display: none;
+    background: conic-gradient(rgba(200,160,255,.4) var(--cd, 0%), rgba(0,0,0,0) 0), radial-gradient(circle, rgba(18,22,34,.38) 55%, rgba(18,22,34,.58)); }
+  .c2 .b.eskill { display: flex; }
+  .b.eskill .i2 { display: none; }
+  .b.eskill.armed .i1 { display: none; } .b.eskill.armed .i2 { display: block; }
+  .b.eskill.armed { border-color: #ecdcff; animation: armed .5s infinite alternate; }
+  @keyframes armed { from { box-shadow: 0 0 8px 2px rgba(190,130,255,.7), inset 0 0 8px rgba(190,130,255,.6); } to { box-shadow: 0 0 18px 6px rgba(200,150,255,1), inset 0 0 14px rgba(200,150,255,.9); } }
+  .b.eskill.empty svg { opacity: .3; }
+  .b.eskill .dots { position: absolute; top: -1.9vh; left: 50%; transform: translateX(-50%); display: flex; gap: .8vh; }
+  .dots i { width: 1.6vh; height: 1.6vh; min-width: 7px; min-height: 7px; border-radius: 50%; border: 1px solid rgba(230,210,255,.85); background: rgba(20,10,40,.55); }
+  .dots i.on { background: #f6eeff; box-shadow: 0 0 6px 2px #c084fc; }
+  .dots i.hide { display: none; }
+  .c2 .b.burst { background: conic-gradient(#d8b4fe var(--p, 0%), rgba(255,255,255,.22) 0); }
+  .c2 .b.burst.ready { animation: burstGlowP 1.1s infinite; }
+  .c2 .b.burst.ready .in { background: radial-gradient(circle, rgba(190,130,255,.6), rgba(70,30,130,.8)); }
+  @keyframes burstGlowP { 0%, 100% { box-shadow: 0 0 6px 1px rgba(216,180,254,.6); } 50% { box-shadow: 0 0 14px 4px rgba(216,180,254,1); } }
+  #cutText.purple { color: #f7f0ff; text-shadow: 0 0 18px #b67cff, 0 0 40px #7c3aed; }
+  #cutText.purple small { color: #d8b4fe; }
+  /* 選角色 */
+  #charSel { position: fixed; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 14px; z-index: 9; }
+  #charSel[hidden] { display: none; }
+  .card { width: clamp(170px, 36vh, 300px); padding: 10px 14px; border-radius: 12px; background: rgba(10,14,30,.78); border: 2px solid rgba(255,255,255,.22);
+    color: #eaf0ff; font-family: "Noto Sans TC", system-ui, sans-serif; cursor: pointer; transition: transform .1s, border-color .15s, box-shadow .15s; }
+  .card:active { transform: scale(.97); }
+  .card b { font-size: clamp(18px, 3.6vh, 28px); font-weight: 900; }
+  .card span { font-size: clamp(11px, 1.9vh, 15px); font-weight: 700; margin-left: 6px; }
+  .card small { display: block; font-size: clamp(10px, 1.7vh, 13px); color: #b8c4e0; line-height: 1.5; margin-top: 4px; }
+  .card[data-c="rin"] span { color: #ff8fbd; } .card[data-c="yuan"] span { color: #d0a8ff; }
+  .card[data-c="rin"].sel { border-color: #ff6fa8; box-shadow: 0 0 16px rgba(255,111,168,.7); }
+  .card[data-c="yuan"].sel { border-color: #c084fc; box-shadow: 0 0 16px rgba(192,132,252,.8); }
   #fsBtn { position: fixed; z-index: 7; top: calc(10px + env(safe-area-inset-top)); left: calc(max(12px, env(safe-area-inset-left))); width: 38px; height: 38px; border-radius: 10px;
     background: rgba(18,22,34,.45); border: 1.5px solid rgba(255,255,255,.45); display: none; align-items: center; justify-content: center; }
   #fsBtn svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
@@ -87,7 +118,15 @@
     <div class="b jump" data-k="jump"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6M6 19l6-6 6 6"/></svg></div>
     <div class="b dash" data-k="dash" id="dashBtn"><svg viewBox="0 0 24 24"><path d="M4 8h9M2 12h12M4 16h9M15 6l6 6-6 6"/></svg></div>
     <div class="b burst" data-k="skill" id="skillBtn"><div class="in"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M12 2l-2 2.5M12 2l2 2.5M12 22l-2-2.5M12 22l2-2.5"/></svg></div></div>
+    <div class="b eskill" data-k="eskill" id="eBtn"><div class="dots"><i></i><i></i><i></i></div>
+      <svg class="i1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 6l4 6-4 6-4-6z"/></svg>
+      <svg class="i2" viewBox="0 0 24 24"><path d="M3 12h13M12 6l6 6-6 6M20 5v14"/></svg></div>
     <div id="fsBtn"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></div>
+  </div>
+
+  <div id="charSel">
+    <div class="card" data-c="rin"><b>凜</b><span>冰・粉紅劍光</span><small>普攻四段連擊<br>奧義「霜月斬」：3D 演出，大量傷害</small></div>
+    <div class="card" data-c="yuan"><b>紫鳶</b><span>紫・印記瞬斬</span><small>技能：放下印記，再按一次瞬移斬擊（存 2 層）<br>奧義「紫電解放」：技能補滿 3 層，傷害 ×1.5 十秒</small></div>
   </div>
 
   <div class="rotate"><div style="font-size:42px">📱↻</div>請把手機轉成橫向</div>
@@ -118,7 +157,7 @@ function fit() {
   if (f3) { f3.width = Math.round(SW * d3); f3.height = Math.round(SH * d3); }
 }
 addEventListener('resize', fit); fit();
-const skillBtn = document.getElementById('skillBtn'), dashBtn = document.getElementById('dashBtn');
+const skillBtn = document.getElementById('skillBtn'), dashBtn = document.getElementById('dashBtn'), eBtn = document.getElementById('eBtn'), eDots = [...document.querySelectorAll('#eBtn .dots i')];
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
 
@@ -135,14 +174,14 @@ const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h 
 // ---------------------------------------------------------------------
 // 輸入：鍵盤＋觸控按鈕（支援多指同時按）
 // ---------------------------------------------------------------------
-const keys = { left: false, right: false, jump: false, attack: false, dash: false, skill: false };
+const keys = { left: false, right: false, jump: false, attack: false, dash: false, skill: false, eskill: false };
 const pressed = {};                                  // 這一格「剛按下」
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyL: 'skill', KeyE: 'skill', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
+  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyL: 'skill', KeyQ: 'skill', KeyE: 'eskill', KeyI: 'eskill', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
 function press(k) { if (!keys[k]) pressed[k] = true; keys[k] = true; audioInit(); if (canRestart()) startGame(); }
 function canRestart() { return state === 'title' || ((state === 'win' || state === 'lose') && performance.now() - endAt > 1800); }
 function release(k) { keys[k] = false; }
-addEventListener('keydown', e => { const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
+addEventListener('keydown', e => { if (e.code === 'Digit1' || e.code === 'Digit2') { pickChar(e.code === 'Digit1' ? 'rin' : 'yuan'); audioInit(); if (canRestart()) startGame(); return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
 addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) release(k); });
 document.querySelectorAll('.b').forEach(b => {
   const k = b.dataset.k;
@@ -227,6 +266,10 @@ const SFX = {
   shatter: () => noiseBurst(.1, .08, 3000),
   roar: () => { tone(90, 1.1, 'sawtooth', .2, .6); tone(135, 1.1, 'sawtooth', .12, .55); },
   warn: () => tone(880, .07, 'sine', .05),
+  mark: () => { tone(900, .12, 'triangle', .06, 1.8); noiseBurst(.08, .06, 4000); },
+  blink: () => { noiseBurst(.15, .2, 1800); tone(1400, .12, 'sawtooth', .05, .3); },
+  burst2: () => { tone(220, .8, 'sawtooth', .1, 3); tone(440, .8, 'triangle', .08, 2); noiseBurst(.5, .15, 2000); },
+  ready: () => tone(1320, .08, 'triangle', .04),
   swing: id => { noiseBurst(id === 'n2' ? .1 : .07, .14, id === 'n3' ? 3500 : 2500); tone(id === 'n2' ? 500 : 380, .08, 'triangle', .04, 1.6); },
   charge: () => { tone(300, .3, 'sawtooth', .05, 3); noiseBurst(.3, .05, 5000); },
   heavy: () => { tone(60, .5, 'sine', .4, .5); noiseBurst(.35, .3, 300); tone(1800, .15, 'square', .05, .3); },
@@ -245,7 +288,10 @@ function startGame() {
   state = 'play'; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
   player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0,
     dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
-    pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0 };
+    pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0,
+    char: charId, charges: SK.cap, chargeT: 0, mark: null, sdash: null, buffT: 0 };
+  document.body.classList.toggle('c2', charId === 'yuan');
+  setTimeout(measureBtns, 60);
   boss = { x: 1080, y: GROUND - 172, w: 132, h: 172, vx: 0, vy: 0, face: -1, hp: 80, maxHp: 80, phase: 1,
     st: 'intro', t: 1.2, flash: 0, last: '', shakeX: 0, eye: .4, arm: 0, combo: 0 };
   hazards = []; parts = []; texts = [];
@@ -358,7 +404,7 @@ function updateAttack(dt) {
   // 蓄力：光點往劍尖吸過去
   if (A.charge && atk.t > A.charge[0] && atk.t < A.charge[1] && p.J) {
     const [tx, ty] = p.J.tip, a = rand(0, TAU), r = rand(40, 80);
-    parts.push({ x: tx + Math.cos(a) * r, y: ty + Math.sin(a) * r, vx: -Math.cos(a) * r * 5, vy: -Math.sin(a) * r * 5, life: .2, max: .2, c: '255,90,160', r: rand(2, 3.5) });
+    parts.push({ x: tx + Math.cos(a) * r, y: ty + Math.sin(a) * r, vx: -Math.cos(a) * r * 5, vy: -Math.sin(a) * r * 5, life: .2, max: .2, c: TH().main, r: rand(2, 3.5) });
   }
   // 判定：每個攻擊段只打中一次
   A.hits.forEach(([t0, t1, dmg, w, dy, h], i) => {
@@ -394,7 +440,7 @@ function hitFX(hb, heavy) {
   if (heavy) { impactT = .1; impactX = x; impactY = y; SFX.heavy(); }
 }
 function inkSplash(x, y, dir, n, big) {
-  const cols = ['255,61,139', '255,61,139', '255,255,255', '120,20,70'];
+  const cols = [TH().main, TH().main, '255,255,255', TH().deep];
   for (let i = 0; i < n; i++) {
     const a = rand(-.9, .9) + (dir < 0 ? PI : 0), s = rand(150, big ? 900 : 520);
     parts.push({ ink: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - rand(0, 160), life: rand(.25, big ? .7 : .45), max: .7, c: cols[i % 4], r: rand(2, big ? 9 : 6), grav: 1, seed: Math.random() * 9 });
@@ -407,7 +453,7 @@ function drawPlayer() {
   // 劍的殘影：外圈粉紅、內圈白
   for (const tr of p.trails) {
     const a = 1 - tr.age / .17; if (a <= 0 || tr.segs.length < 2) continue;
-    for (const [col, shrink] of [[`rgba(255,61,139,${a * .85})`, 0], [`rgba(255,255,255,${a})`, .35]]) {
+    for (const [col, shrink] of [[`rgba(${TH().main},${a * .85})`, 0], [`rgba(255,255,255,${a})`, .35]]) {
       g.fillStyle = col; g.beginPath();
       tr.segs.forEach((s, i) => { const k = shrink + (1 - shrink) * (i / (tr.segs.length - 1)) * .3; const x = s[0] + (s[2] - s[0]) * k, y = s[1] + (s[3] - s[1]) * k; i ? g.lineTo(x, y) : g.moveTo(x, y); });
       for (let i = tr.segs.length - 1; i >= 0; i--) g.lineTo(tr.segs[i][2], tr.segs[i][3]);
@@ -415,16 +461,23 @@ function drawPlayer() {
     }
   }
   // 衝刺和突刺時的粉紅殘像
-  for (const gh of p.ghosts) stick(gh.J, `rgba(255,61,139,${gh.life / .2 * .5})`, `rgba(255,61,139,${gh.life / .2 * .3})`, 3.5);
+  for (const gh of p.ghosts) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .5})`, `rgba(${TH().main},${gh.life / .2 * .3})`, 3.5);
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
   // 紅圍巾
-  g.strokeStyle = '#e0364e'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
+  // 紫鳶：腦後的長馬尾
+  if (TH().hair) { const [hx, hy] = J.head; g.strokeStyle = '#3b2a5c'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx - p.face * 4, hy - 4);
+    g.quadraticCurveTo(hx - p.face * 14, hy - 2 + Math.sin(timer * 8) * 2, hx - p.face * 22, hy + 10 + Math.sin(timer * 8 + 1) * 3); g.stroke(); }
+  g.strokeStyle = TH().scarf; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.4, y = s.y + i * .9 + Math.sin(timer * 11 + i * .8) * 1.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  if (p.buffT > 0) {                                   // 奧義強化中：紫色光暈
+    const [hx, hy] = J.hip, ag = g.createRadialGradient(hx, hy - 10, 4, hx, hy - 10, 46 + Math.sin(timer * 9) * 4);
+    ag.addColorStop(0, 'rgba(190,130,255,.4)'); ag.addColorStop(1, 'rgba(190,130,255,0)'); g.fillStyle = ag; g.fillRect(hx - 60, hy - 70, 120, 120);
+  }
   stick(J, '#f4f7ff', '#a9b6d4', 4.2);
   // 第四段蓄力：劍尖越來越亮
   if (p.atk && ATKS[p.atk.id].charge) {
     const [c0, c1] = ATKS[p.atk.id].charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
-    if (k > 0) { const [tx, ty] = J.tip, gr = g.createRadialGradient(tx, ty, 0, tx, ty, 10 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.35, `rgba(255,61,139,${.8 * k})`); gr.addColorStop(1, 'rgba(255,61,139,0)'); g.fillStyle = gr; g.fillRect(tx - 40, ty - 40, 80, 80); }
+    if (k > 0) { const [tx, ty] = J.tip, gr = g.createRadialGradient(tx, ty, 0, tx, ty, 10 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.35, `rgba(${TH().main},${.8 * k})`); gr.addColorStop(1, `rgba(${TH().main},0)`); g.fillStyle = gr; g.fillRect(tx - 40, ty - 40, 80, 80); }
   }
 }
 function stick(J, col, back, lw) {
@@ -438,9 +491,118 @@ function stick(J, col, back, lw) {
   P([J.sh, J.aE, J.aH], lw * .85, col);
   // 劍：細長的刀身
   const [hx, hy] = J.aH, [tx, ty] = J.tip, nx = (ty - hy) / BONE.sw, ny = -(tx - hx) / BONE.sw;
-  g.fillStyle = col === '#f4f7ff' ? '#dff3ff' : col; g.beginPath();
+  g.fillStyle = col === '#f4f7ff' ? TH().blade : col; g.beginPath();
   g.moveTo(hx + nx * 2.2, hy + ny * 2.2); g.lineTo(tx, ty); g.lineTo(hx - nx * 2.2, hy - ny * 2.2); g.closePath(); g.fill();
   L([hx + nx * 5, hy + ny * 5], [hx - nx * 5, hy - ny * 5], 2.5, col);                  // 護手
+}
+
+// =====================================================================
+// 角色資料：凜（冰、粉紅特效）／紫鳶（紫色特效、印記瞬斬）
+// =====================================================================
+const CHARS = {
+  rin:  { name: '凜',   main: '255,61,139', deep: '120,20,70', scarf: '#e0364e', blade: '#dff3ff', hair: false },
+  yuan: { name: '紫鳶', main: '168,85,247', deep: '76,29,149', scarf: '#9b5cf6', blade: '#f1e6ff', hair: true }
+};
+let charId = 'rin';
+try { if (CHARS[localStorage.getItem('fg-char')]) charId = localStorage.getItem('fg-char'); } catch (e) {}
+const TH = () => CHARS[player ? player.char : charId];          // 目前角色的配色
+
+// ---- 紫鳶的技能「影印・瞬」----
+// 第一次按：在範圍內放下印記（消耗 1 層，最多存 2 層，每 5 秒回 1 層）
+// 印記存在時技能圖示會亮起來，再按一次：極快地瞬移到印記，路徑上的敵人受到傷害
+const SK = { cd: 5, cap: 2, range: 420, ahead: 300, markLife: 6, dashDmg: 3, markDmg: 1 };
+POSES.casta = pose({ hx: 4, t: PI - .3, aU: 1.75, aL: 1.6, sw: 2.9, bU: -1.1, bL: -.8, lT: .7, lS: .3, rT: -.6, rS: -.4 });
+ATKS.cast = { keys: [[.05, 'casta', 'out'], [.2, 'casta', 'io']], hits: [], cancel: .2, next: null };
+
+function useSkill() {
+  const p = player;
+  if (p.char !== 'yuan' || p.sdash) return;
+  if (p.mark) { startSkillDash(); return; }
+  if (p.charges <= 0) { tone(200, .08, 'square', .04); return; }
+  p.charges--;
+  // 目標：Boss 在範圍內就貼在 Boss 身上，不然放在面前 300 的位置
+  const cx = p.x + p.w / 2, cy = p.y + p.h * .45, b = boss;
+  const bx = b.x + b.w / 2, by = b.y + b.h * .5;
+  let mx, my;
+  if (Math.hypot(bx - cx, by - cy) < SK.range && b.st !== 'dead') { mx = bx; my = by; p.face = bx > cx ? 1 : -1; }
+  else { mx = clamp(cx + p.face * SK.ahead, 30, VW - 30); my = cy; }
+  p.mark = { x: mx, y: my, life: SK.markLife, age: 0 };
+  p.atk = null; startAtk('cast');
+  // 一道紫光從手上射到印記
+  const [hx, hy] = p.J ? p.J.aH : [cx, cy];
+  parts.push({ cut: true, x: (hx + mx) / 2, y: (hy + my) / 2, ang: Math.atan2(my - hy, mx - hx), len: Math.hypot(mx - hx, my - hy) + 30, life: .16, max: .16 });
+  inkSplash(mx, my, p.face, 10, false);
+  SFX.mark();
+  if (overlap({ x: mx - 30, y: my - 30, w: 60, h: 60 }, b) && b.st !== 'dead' && b.st !== 'roar') damageBoss(SK.markDmg, { x: mx - 30, y: my - 30, w: 60, h: 60 });
+}
+function startSkillDash() {
+  const p = player, m = p.mark;
+  const x1 = clamp(m.x - p.w / 2, 8, VW - 8 - p.w), y1 = Math.min(m.y - p.h * .55, GROUND - p.h);
+  const dist = Math.hypot(x1 - p.x, y1 - p.y);
+  p.sdash = { x0: p.x, y0: p.y, x1, y1, t: 0, dur: clamp(dist / 3200, .06, .14), hit: false };
+  p.face = x1 >= p.x ? 1 : -1;
+  p.atk = null; p.dashT = 0; p.inv = Math.max(p.inv, .3); p.vx = p.vy = 0;
+  p.mark = null; SFX.blink();
+}
+function updateSkillDash(dt) {
+  const p = player, d = p.sdash;
+  d.t += dt;
+  const k = EASE.out(clamp(d.t / d.dur, 0, 1));
+  p.x = d.x0 + (d.x1 - d.x0) * k; p.y = d.y0 + (d.y1 - d.y0) * k;
+  // 路徑上碰到 Boss 就造成傷害（只算一次）
+  if (!d.hit && boss.st !== 'dead' && boss.st !== 'roar') {
+    const box = { x: Math.min(d.x0, p.x) - 10, y: Math.min(d.y0, p.y) - 10, w: Math.abs(p.x - d.x0) + p.w + 20, h: Math.abs(p.y - d.y0) + p.h + 20 };
+    if (overlap(box, boss)) {
+      d.hit = true;
+      const hb = { x: clamp(p.x, boss.x, boss.x + boss.w - 20), y: p.y, w: 20, h: p.h };
+      damageBoss(SK.dashDmg, hb); hitFX(hb, true);
+    }
+  }
+  if (d.t >= d.dur) {
+    // 一道沿著路徑的長斬擊線
+    const cx0 = d.x0 + p.w / 2, cy0 = d.y0 + p.h / 2, cx1 = p.x + p.w / 2, cy1 = p.y + p.h / 2;
+    parts.push({ cut: true, x: (cx0 + cx1) / 2, y: (cy0 + cy1) / 2, ang: Math.atan2(cy1 - cy0, cx1 - cx0), len: Math.hypot(cx1 - cx0, cy1 - cy0) + 80, life: .22, max: .22 });
+    p.sdash = null; p.vy = p.ground ? 0 : -180; p.vx = p.face * 120; p.jumps = Math.max(p.jumps, 1);
+  }
+}
+// ---- 紫鳶的奧義「紫電解放」：技能直接補到 3 層（不會超過 3），10 秒內傷害 ×1.5 ----
+function yuanBurst() {
+  const p = player;
+  p.mp = 0; p.charges = 3; p.chargeT = 0; p.buffT = 10;
+  hitstop = .35; shake = 12; SFX.burst2();
+  cutText.innerHTML = '<small>奧 義</small>紫電解放'; cutText.classList.add('purple');
+  cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
+  setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
+  flashEl.style.background = '#b67cff'; flashEl.style.transition = 'none'; flashEl.style.opacity = .7;
+  setTimeout(() => { flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = 0; setTimeout(() => { flashEl.style.background = '#fff'; flashEl.style.transition = ''; }, 520); }, 60);
+  const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+  for (let i = 0; i < 3; i++) ring(cx, cy, '200,150,255', i * .12);
+  inkSplash(cx, cy, 1, 18, true); inkSplash(cx, cy, -1, 18, true);
+}
+function updateYuan(dt) {
+  const p = player;
+  if (p.char !== 'yuan') return;
+  if (p.charges < SK.cap) { p.chargeT += dt; if (p.chargeT >= SK.cd) { p.charges++; p.chargeT = 0; SFX.ready(); } } else p.chargeT = 0;
+  if (p.mark) { p.mark.life -= dt; p.mark.age += dt; if (p.mark.life <= 0) p.mark = null; }
+  p.buffT = Math.max(0, p.buffT - dt);
+  if (p.buffT > 0 && Math.random() < dt * 30)   // 強化中：身上冒紫色光點
+    parts.push({ x: p.x + rand(0, p.w), y: p.y + rand(10, p.h), vx: rand(-20, 20), vy: rand(-110, -50), life: .5, max: .5, c: '200,150,255', r: rand(1.5, 3) });
+}
+function drawMark() {
+  const p = player, m = p && p.mark; if (!m) return;
+  const blink = m.life < 1.2 && Math.floor(m.life * 8) % 2 === 0, a = blink ? .35 : 1, s = Math.min(1, m.age / .12);
+  // 主角到印記的虛線（提示可以瞬移過去）
+  g.save(); g.setLineDash([6, 8]); g.lineDashOffset = -timer * 60; g.strokeStyle = `rgba(200,150,255,${.35 * a})`; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(p.x + p.w / 2, p.y + p.h / 2); g.lineTo(m.x, m.y); g.stroke(); g.restore();
+  g.save(); g.translate(m.x, m.y); g.scale(s, s); g.globalAlpha = a;
+  const gl = g.createRadialGradient(0, 0, 0, 0, 0, 46); gl.addColorStop(0, 'rgba(190,130,255,.55)'); gl.addColorStop(1, 'rgba(190,130,255,0)');
+  g.fillStyle = gl; g.fillRect(-46, -46, 92, 92);
+  g.strokeStyle = '#d9b8ff'; g.lineWidth = 2.5;
+  g.rotate(timer * 2.2); g.beginPath(); g.arc(0, 0, 26, 0, 7); g.stroke();
+  for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.fillStyle = '#e9d8ff'; g.fillRect(-2, -33, 4, 9); }
+  g.rotate(-timer * 4.4); g.fillStyle = '#a855f7'; g.beginPath(); g.moveTo(0, -15); g.lineTo(10, 0); g.lineTo(0, 15); g.lineTo(-10, 0); g.closePath(); g.fill();
+  g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 3.5, 0, 7); g.fill();
+  g.restore();
 }
 
 const GRAV = 1900, RUN = 270, JUMP = 640, JUMP2 = 560, DASH = 720;
@@ -448,6 +610,8 @@ function updatePlayer(dt) {
   const p = player;
   p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt;
   if (pressed.jump) p.jumpBuf = .12;
+  updateYuan(dt);
+  if (p.sdash) { updateSkillDash(dt); playerVisuals(dt); return; }   // 瞬移中：不受重力和操作影響
 
   if (p.dashT > 0) {                                    // 衝刺中：直線移動、不受重力、無敵
     p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0; p.atk = null;
@@ -466,7 +630,8 @@ function updatePlayer(dt) {
     if (!keys.jump && p.vy < -260) p.vy = -260;        // 放開跳鍵就跳比較低
     p.vy += GRAV * dt;
     if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.inv = Math.max(p.inv, .22); SFX.dash(); }
-    if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { startCut(); return; }
+    if (pressed.eskill) useSkill();
+    if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (p.char === 'yuan') yuanBurst(); else { startCut(); return; } }
     if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
   }
   updateAttack(dt);
@@ -481,10 +646,14 @@ function updatePlayer(dt) {
   if (land !== null) { if (land === GROUND) p.onPlat = null; p.y = land - p.h; p.vy = 0; p.ground = true; p.jumps = 1; if (!wasGround) dust(p.x + p.w / 2, land, 4); }
   else { if (wasGround) p.coyote = .1; p.ground = false; p.onPlat = null; }
 
+  playerVisuals(dt);
+}
+function playerVisuals(dt) {
+  const p = player;
   // 選這一格要用的姿勢：普攻照關鍵影格；其他狀態用平滑過渡
   let target;
   if (p.atk) target = atkPose(p.atk);
-  else if (p.dashT > 0) target = POSES.dash;
+  else if (p.dashT > 0 || p.sdash) target = POSES.dash;
   else if (p.hurtT > 0) target = POSES.hurt;
   else if (!p.ground) target = p.vy < 0 ? POSES.jump : POSES.fall;
   else if (Math.abs(p.vx) > 30) { p.runPh += dt * Math.abs(p.vx) / 21; target = runPose(p.runPh, Math.min(1, Math.abs(p.vx) / RUN)); }
@@ -494,7 +663,7 @@ function updatePlayer(dt) {
   // 圍巾：記下脖子最近的位置，畫成飄在後面的布
   p.scarf.unshift({ x: p.J.neck[0], y: p.J.neck[1] + 2 }); if (p.scarf.length > 11) p.scarf.pop();
   // 殘像、劍的殘影隨時間消失
-  if (p.dashT > 0 || (p.atk && p.atk.id === 'n4' && p.atk.t > .26 && p.atk.t < .38)) { p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = .022; p.ghosts.push({ J: p.J, life: .2 }); } }
+  if (p.dashT > 0 || p.sdash || (p.atk && p.atk.id === 'n4' && p.atk.t > .26 && p.atk.t < .38)) { p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = .022; p.ghosts.push({ J: p.J, life: .2 }); } }
   for (const gh of p.ghosts) gh.life -= dt; p.ghosts = p.ghosts.filter(gh => gh.life > 0);
   for (const tr of p.trails) tr.age += dt; p.trails = p.trails.filter(tr => tr.age < .17);
 }
@@ -514,6 +683,7 @@ function hurtPlayer(dmg, fromX) {
 // ---------------------------------------------------------------------
 function damageBoss(dmg, hb, fromSkill) {
   const b = boss;
+  if (player && player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;   // 紫鳶奧義：傷害 ×1.5
   if (!fromSkill) player.mp = Math.min(100, player.mp + 7 + 4 * (dmg - 1));   // 打中累積能量
   b.hp -= dmg; b.flash = .1; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 3); SFX.hit();
   const hx = clamp(hb.x + hb.w / 2, b.x, b.x + b.w), hy = hb.y + hb.h / 2;
@@ -868,7 +1038,7 @@ function drawParts() {
     if (q.cut) {                                         // 斬擊線：一條很細很長、中間粗兩頭尖的線
       const k = 1 - q.life / q.max, L = q.len * (.35 + .65 * Math.min(1, k * 4)), w = 6 * (1 - k) + 1;
       g.save(); g.translate(q.x, q.y); g.rotate(q.ang); g.globalAlpha = 1 - k * k;
-      g.fillStyle = '#ff3d8b'; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w); g.lineTo(L / 2, 0); g.lineTo(0, w); g.fill();
+      g.fillStyle = `rgb(${TH().main})`; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w); g.lineTo(L / 2, 0); g.lineTo(0, w); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w * .4); g.lineTo(L / 2, 0); g.lineTo(0, w * .4); g.fill();
       g.restore(); continue;
     }
@@ -906,7 +1076,8 @@ function drawUI() {
   bar(px, py, pw, 6 * u, p.hp / p.maxHp, p.hs / p.maxHp, low ? '#e0443c' : '#76c85a', low ? '#ff7a5c' : '#b4ee7a');
   g.shadowBlur = 4; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#fff';
   g.textAlign = 'center'; g.fillText(`${Math.max(0, p.hp)} / ${p.maxHp}`, SW / 2, py - 7 * u);
-  g.textAlign = 'left'; g.fillStyle = '#ffd98a'; g.fillText('Lv.1', px, py - 7 * u);
+  g.textAlign = 'left'; g.fillStyle = '#ffd98a'; g.fillText(`Lv.1 ${TH().name}`, px, py - 7 * u);
+  if (p.buffT > 0) { g.textAlign = 'right'; g.fillStyle = '#d8b4fe'; g.fillText(`傷害 ×1.5　${p.buffT.toFixed(1)}s`, px + pw, py - 7 * u - 16 * u); }
   // ---- 右上：時間 ----
   g.textAlign = 'right'; g.font = `600 ${13 * u}px ui-monospace, monospace`; g.fillStyle = 'rgba(235,242,255,.8)';
   g.fillText(formatTime(timer), SW - 16 * u, 26 * u);
@@ -920,12 +1091,31 @@ function drawUI() {
     g.shadowBlur = 4; g.shadowColor = 'rgba(0,0,0,.65)';
     g.textAlign = 'center'; g.fillStyle = full ? '#fff' : 'rgba(255,255,255,.45)'; g.font = `900 ${20 * u}px ${UIF}`; g.fillText('L', cx, cy + 7 * u);
     g.font = `500 ${12 * u}px ${UIF}`; g.fillStyle = 'rgba(235,242,255,.7)'; g.textAlign = 'right';
-    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺', SW - 110 * u, SH - 22 * u);
+    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (p.char === 'yuan' ? '　E 技能' : ''), SW - 110 * u, SH - 22 * u - (p.char === 'yuan' ? 0 : 0));
+    if (p.char === 'yuan') {                             // 技能 E：層數小圓點、冷卻圈、印記存在時發亮
+      const ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = !!p.mark;
+      g.shadowBlur = armed ? 16 : 0; g.shadowColor = '#c084fc';
+      g.fillStyle = armed ? 'rgba(150,90,230,.85)' : 'rgba(18,22,34,.6)'; g.beginPath(); g.arc(ex, ey, er, 0, 7); g.fill(); g.shadowBlur = 0;
+      if (p.charges < SK.cap) { g.strokeStyle = '#d8b4fe'; g.lineWidth = 3 * u; g.beginPath(); g.arc(ex, ey, er + 2 * u, -PI / 2, -PI / 2 + TAU * p.chargeT / SK.cd); g.stroke(); }
+      g.fillStyle = p.charges || armed ? '#fff' : 'rgba(255,255,255,.4)'; g.font = `900 ${16 * u}px ${UIF}`; g.textAlign = 'center'; g.fillText('E', ex, ey + 6 * u);
+      const n = Math.max(SK.cap, p.charges);
+      for (let i = 0; i < n; i++) { const dx = ex + (i - (n - 1) / 2) * 11 * u, on = i < p.charges; g.fillStyle = on ? '#f6eeff' : 'rgba(20,10,40,.6)'; g.shadowBlur = on ? 8 : 0; g.beginPath(); g.arc(dx, ey - er - 8 * u, 3.6 * u, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = 'rgba(230,210,255,.85)'; g.lineWidth = 1; g.stroke(); }
+    }
   }
   g.shadowBlur = 0;
   // 手機按鈕：奧義能量圈、衝刺冷卻
   if (skillBtn) { const v = Math.round(p.mp) + '%'; if (skillBtn.style.getPropertyValue('--p') !== v) skillBtn.style.setProperty('--p', v); skillBtn.classList.toggle('ready', p.mp >= 100); }
   if (dashBtn) dashBtn.classList.toggle('cd', p.dashCd > 0);
+  if (eBtn && p.char === 'yuan') {                       // 手機技能鍵：小圓點＝層數，亮起來＝可以瞬移
+    const n = Math.max(SK.cap, p.charges), key = `${p.charges}|${!!p.mark}|${n}`;
+    if (eBtn.dataset.k2 !== key) {
+      eBtn.dataset.k2 = key;
+      eDots.forEach((d, i) => d.className = i < p.charges ? 'on' : i < n ? '' : 'hide');
+      eBtn.classList.toggle('armed', !!p.mark); eBtn.classList.toggle('empty', !p.charges && !p.mark);
+    }
+    const cd = p.charges < SK.cap ? Math.round(p.chargeT / SK.cd * 100) + '%' : '0%';
+    if (eBtn.style.getPropertyValue('--cd') !== cd) eBtn.style.setProperty('--cd', cd);
+  }
 }
 const formatTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${String(Math.floor(t * 10 % 10))}`;
 
@@ -952,8 +1142,14 @@ function updateFade() {
     if (hit !== b.on) { b.on = hit; b.el.classList.toggle('fade', hit); }
   }
 }
+const charSel = document.getElementById('charSel'), cards = [...document.querySelectorAll('.card')];
+function pickChar(id) { charId = id; try { localStorage.setItem('fg-char', id); } catch (e) {} cards.forEach(c => c.classList.toggle('sel', c.dataset.c === id)); }
+pickChar(charId);
+cards.forEach(c => c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pickChar(c.dataset.c); audioInit(); if (canRestart()) startGame(); }));
 function draw() {
   updateFade();
+  const showSel = state === 'title' || ((state === 'win' || state === 'lose') && canRestart());
+  if (charSel.hidden === showSel) { charSel.hidden = !showSel; document.body.classList.toggle('menu', showSel); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH);
   g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
@@ -972,7 +1168,7 @@ function draw() {
     g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
   }
   drawPlats();
-  if (state !== 'title') { drawHazards(); drawBoss(); drawPlayer(); drawParts(); }
+  if (state !== 'title') { drawHazards(); drawBoss(); drawMark(); drawPlayer(); drawParts(); }
   g.restore();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
   if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .8})`; g.fillRect(0, 0, SW, SH); }
@@ -980,7 +1176,7 @@ function draw() {
   if (impactT > 0) {
     const sc = toScreen({ x: impactX, y: impactY, w: 0, h: 0 }), inv = impactT > .05;
     if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, SW, SH); g.globalCompositeOperation = 'source-over'; }
-    else { g.fillStyle = 'rgba(255,61,139,.25)'; g.fillRect(0, 0, SW, SH); }
+    else { g.fillStyle = `rgba(${TH().main},.25)`; g.fillRect(0, 0, SW, SH); }
     g.fillStyle = inv ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.8)';
     for (let i = 0; i < 26; i++) {
       const a = i / 26 * TAU + rand(-.08, .08), r0 = rand(70, 140), r1 = Math.max(SW, SH), w = rand(.006, .02);
@@ -990,16 +1186,15 @@ function draw() {
   }
 
   if (state === 'title') {
-    drawCenterText([['霜之巨像', 64, '#eef4ff', 220], ['橫向動作 Boss 戰', 20, '#9fb6e8', 262],
-      [isTouch ? '點一下開始' : '按任意鍵或點一下開始', 22, '#ffe7a8', 340],
-      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳（可二段跳）／衝刺（無敵）／奧義' : '←→ 移動　空白鍵 跳（可二段跳）　J 攻擊　K 衝刺（無敵）　L 奧義', 15, '#c9d6f5', 390],
-      ['普攻是固定四段連擊（連按或按住攻擊）：斜劈→上挑→迴旋兩刀→蓄力突刺', 15, '#ffb3d1', 416], ['Boss 頭上出現「！」就是要出招了；出完招會喘氣「…」，那時候最好打', 15, '#c9d6f5', 442], [isTouch ? '打中 Boss 會累積能量，集滿按「奧義」放大招' : '打中 Boss 會累積能量，集滿按 L 放奧義', 15, '#ffe7a8', 468]]);
+    drawCenterText([['霜之巨像', 64, '#eef4ff', 130], ['橫向動作 Boss 戰', 20, '#9fb6e8', 170],
+      [isTouch ? '點選角色開始' : '點選角色，或按 1／2 選角色開始', 20, '#ffe7a8', 214],
+      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義' : '←→ 移動　空白 跳　J 普攻（四段）　K 衝刺　E 技能　L 奧義', 14, '#c9d6f5', 244]]);
   } else {
     drawUI();
-    if (state === 'win' && boss.t < 2) drawCenterText([['討伐成功！', 56, '#ffe7a8', 230], [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 280],
-      [hitsTaken === 0 ? '★ 無傷通關！' : hitsTaken <= 2 ? '★ 幾乎沒受傷，很厲害' : '再挑戰一次，試試看少受點傷', 18, '#9fd0ff', 318], ['點一下再玩一次', 18, '#c9d6f5', 370]]);
-    if (state === 'lose' && slowmo > .9) drawCenterText([['你倒下了……', 52, '#ff9fb0', 230], [`巨像剩下 ${Math.ceil(boss.hp / boss.maxHp * 100)}% 血量`, 22, '#e8f0ff', 280],
-      [boss.phase === 2 ? '提示：冰刺會一根接一根冒出來，往反方向跑或用衝刺穿過去' : '提示：衝撞可以二段跳越過，或用衝刺從它身上穿過去', 16, '#9fd0ff', 318], ['點一下再試一次', 18, '#c9d6f5', 370]]);
+    if (state === 'win' && boss.t < 2) drawCenterText([['討伐成功！', 56, '#ffe7a8', 130], [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 175],
+      [hitsTaken === 0 ? '★ 無傷通關！' : hitsTaken <= 2 ? '★ 幾乎沒受傷，很厲害' : '再挑戰一次，試試看少受點傷', 18, '#9fd0ff', 207], ['點一下再玩一次（或換角色）', 18, '#c9d6f5', 240]]);
+    if (state === 'lose' && slowmo > .9) drawCenterText([['你倒下了……', 52, '#ff9fb0', 130], [`巨像剩下 ${Math.ceil(boss.hp / boss.maxHp * 100)}% 血量`, 22, '#e8f0ff', 175],
+      [boss.phase === 2 ? '提示：冰刺會一根接一根冒出來，往反方向跑或用衝刺穿過去' : '提示：衝撞可以二段跳越過，或用衝刺從它身上穿過去', 16, '#9fd0ff', 207], ['點一下再試一次（或換角色）', 18, '#c9d6f5', 240]]);
   }
 }
 
@@ -1344,6 +1539,7 @@ function startCut() {
   cut = { t: 0, fired: {} };
   hazards = [];                                        // 放奧義時清掉場上的冰柱、衝擊波
   document.body.classList.add('cutting');
+  cutText.innerHTML = '<small>奧 義</small>霜月斬'; cutText.classList.remove('purple'); cutText.style.transition = 'none';
   if (FX) { FX.reset(boss.phase === 2); c3.classList.add('on'); }
   else cut.len = .5;                                   // 不支援 WebGL2：只做閃光
 }
