@@ -40,12 +40,17 @@
   .b.fade { opacity: .22; }   /* 角色、Boss、攻擊跑到按鈕後面時自動變透明 */
   .b.on { transform: scale(.9); background: radial-gradient(circle, rgba(255,255,255,.28) 55%, rgba(18,22,34,.5)); }
   .b .key { position: absolute; bottom: -18px; font: 700 11px "Noto Sans TC", sans-serif; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; }
-  /* 以攻擊鍵為中心：大招在左下、衝刺在右下、跳躍在右上 */
-  .b.atk  { width: 53px; height: 53px; right: calc(max(18px, env(safe-area-inset-right)) + 44px); bottom: calc(40px + env(safe-area-inset-bottom)); }
-  .b.jump { width: 34px; height: 34px; right: calc(max(18px, env(safe-area-inset-right)) + 13px); bottom: calc(86px + env(safe-area-inset-bottom)); }
-  .b.dash { width: 34px; height: 34px; right: calc(max(18px, env(safe-area-inset-right)) + 10px); bottom: calc(18px + env(safe-area-inset-bottom)); }
+  /* 位置照原神右下角：從截圖量出每顆按鈕的中心和大小，換算成「螢幕高度的百分比」（vh），
+     原神的介面就是跟著螢幕高度縮放，所以不同手機看起來位置都一樣
+       攻擊（中間大顆）　中心距右 44.4%、距下 23.6%，直徑 16.7%
+       跳躍（右上）　　　中心距右 27.2%、距下 34.7%，直徑 13%
+       衝刺（右下）　　　中心距右 27.2%、距下 13.9%，直徑 13%
+       大招（最左下，原神的 Q）中心距右 76.8%、距下 10.2%，直徑 11.5% */
+  .b.atk  { width: 16.7vh; height: 16.7vh; right: calc(env(safe-area-inset-right, 0px) + 36.05vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 15.25vh); }
+  .b.jump { width: 13vh; height: 13vh; right: calc(env(safe-area-inset-right, 0px) + 20.7vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 28.2vh); }
+  .b.dash { width: 13vh; height: 13vh; right: calc(env(safe-area-inset-right, 0px) + 20.7vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 7.4vh); }
   .b.dash.cd svg { opacity: .35; }
-  .b.burst { width: 35px; height: 35px; right: calc(max(18px, env(safe-area-inset-right)) + 95px); bottom: calc(18px + env(safe-area-inset-bottom)); padding: 2px; border: none;
+  .b.burst { width: 11.5vh; height: 11.5vh; right: calc(env(safe-area-inset-right, 0px) + 71.05vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 4.45vh); padding: .5vh; border: none;
     background: conic-gradient(#ffe39a var(--p, 0%), rgba(255,255,255,.22) 0); }
   .b.burst .in { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(18,22,34,.5) 55%, rgba(18,22,34,.72)); }
   .b.burst .in svg { width: 52%; height: 52%; opacity: .45; }
@@ -719,7 +724,7 @@ function drawUI() {
   g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(bx + bw / 2 - 1, by - 3, 2, 7 * u + 6);   // 第二階段的分界
   // ---- 玩家：畫面下方中間 ----
   p.hs = p.hs ?? p.hp; p.hs += (p.hp - p.hs) * .08;
-  const pw = Math.min(260 * u, SW * .3), px = (SW - pw) / 2, py = SH - 22 * u - 6;
+  const pw = Math.min(240 * u, SW * .2), px = (SW - pw) / 2, py = SH - 22 * u - 6;
   const low = p.hp <= 2;
   bar(px, py, pw, 6 * u, p.hp / p.maxHp, p.hs / p.maxHp, low ? '#e0443c' : '#76c85a', low ? '#ff7a5c' : '#b4ee7a');
   g.shadowBlur = 4; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#fff';
