@@ -1,0 +1,253 @@
+// =====================================================================
+// 操作：鍵盤、搖桿、按鈕、普攻連段、技能瞄準
+// 搖桿和所有按鈕的處理、普攻四段的資料和流程、技能的「長按拖動瞄準」都在這個檔案
+// =====================================================================
+// ---------------------------------------------------------------------
+// 輸入：鍵盤＋觸控按鈕（支援多指同時按）
+// ---------------------------------------------------------------------
+const keys = { left: false, right: false, jump: false, attack: false, dash: false, skill: false, eskill: false };
+const pressed = {};                                  // 這一格「剛按下」
+const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
+  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyL: 'skill', KeyQ: 'skill', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
+function press(k) { if (!keys[k]) pressed[k] = true; keys[k] = true; audioInit(); if (canRestart()) startGame(); }
+function canRestart() { return state === 'title' || ((state === 'win' || state === 'lose') && performance.now() - endAt > 1800); }
+function release(k) { keys[k] = false; }
+addEventListener('keydown', e => { if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) beginAim('key'); return; } const dg = /^Digit([1-9])$/.exec(e.code); if (dg) { const id = Object.keys(CHARACTERS)[dg[1] - 1]; if (id) { pickChar(id); audioInit(); if (canRestart()) startGame(); } return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
+addEventListener('keyup', e => { if (e.code === 'KeyE') { releaseAim(); return; } const k = KEYMAP[e.code]; if (k) release(k); });
+document.querySelectorAll('.b').forEach(b => {
+  const k = b.dataset.k; if (!k) return;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('on'); press(k); });
+  const up = () => { b.classList.remove('on'); release(k); };
+  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+});
+cv.addEventListener('pointerdown', () => { audioInit(); if (canRestart()) startGame(); });
+
+// ---- 左右搖桿：按下的位置就是搖桿中心，手指往左右推多遠就跑多快 ----
+const zone = document.getElementById('stickZone'), sBase = document.getElementById('stickBase'), sKnob = document.getElementById('stickKnob');
+let stickId = null, stickX = 0, stickCX = 0, stickCY = 0;
+const STICK_R = 52;
+zone.addEventListener('pointerdown', e => {
+  e.preventDefault(); audioInit(); if (canRestart()) startGame();
+  if (stickId !== null) return;
+  stickId = e.pointerId; zone.setPointerCapture(e.pointerId);
+  const r = zone.getBoundingClientRect();
+  stickCX = clamp(e.clientX - r.left, 70, r.width - 40); stickCY = clamp(e.clientY - r.top, 70, r.height - 70);
+  sBase.style.left = stickCX + 'px'; sBase.style.top = stickCY + 'px'; sBase.classList.add('active');
+  moveStick(e);
+});
+function moveStick(e) {
+  if (e.pointerId !== stickId) return;
+  const r = zone.getBoundingClientRect();
+  const dx = clamp(e.clientX - r.left - stickCX, -STICK_R, STICK_R), dy = clamp(e.clientY - r.top - stickCY, -STICK_R, STICK_R) * .25;
+  sKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  stickX = dx / STICK_R;
+  keys.left = stickX < -.22; keys.right = stickX > .22;
+}
+function endStick(e) {
+  if (e.pointerId !== stickId) return;
+  stickId = null; stickX = 0; keys.left = keys.right = false;
+  sKnob.style.transform = ''; sBase.style.left = ''; sBase.style.top = ''; sBase.classList.remove('active');
+}
+zone.addEventListener('pointermove', moveStick);
+zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick); zone.addEventListener('lostpointercapture', endStick);
+
+// ---- 全螢幕：手機第一次點畫面時自動進入，並鎖定橫向（iPhone 的 Safari 不支援，要用「加入主畫面」） ----
+const fsBtn = document.getElementById('fsBtn');
+if (document.fullscreenEnabled || document.webkitFullscreenEnabled) fsBtn.classList.add('can');
+function goFullscreen() {
+  if (!isTouch || document.fullscreenElement || document.webkitFullscreenElement) return;
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return;
+  try { const pr = req.call(el, { navigationUI: 'hide' }); if (pr && pr.then) pr.then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
+}
+fsBtn.addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation();
+  if (document.fullscreenElement) document.exitFullscreen?.(); else goFullscreen();
+});
+document.addEventListener('fullscreenchange', () => setTimeout(() => { fit(); measureBtns(); }, 80));
+
+
+// ---------------------------------------------------------------------
+// 普攻：火柴人的攻擊姿勢（骨架和移動姿勢在 player.js）
+// ---------------------------------------------------------------------
+Object.assign(POSES, {
+  // 第一段：舉劍過頭 → 往前斜劈（劍從後上方繞過頭頂，所以角度要減一圈 2π）
+  n1a: pose({ hx: -3, t: PI + .18, aU: -1.7, aL: -2.1, sw: -2.4, bU: .9, bL: 1.4, lT: .5, lS: .2, rT: -.45, rS: -.25 }),
+  n1b: pose({ hx: 8, hy: -23, t: PI - .5, aU: 1.75 - TAU, aL: 1.6 - TAU, sw: 1.2 - TAU, bU: -1.2, bL: -1.0, lT: .95, lS: .4, rT: -.75, rS: -.45 }),
+  n1c: pose({ hx: 7, hy: -24, t: PI - .42, aU: 1.55 - TAU, aL: 1.35 - TAU, sw: .9 - TAU, bU: -1.0, bL: -.8, lT: .85, lS: .35, rT: -.7, rS: -.4 }),
+  // 第二段：蹲低 → 由下往上挑
+  n2a: pose({ hx: 2, hy: -19, t: PI - .65, aU: .15, aL: -.1, sw: -.6, bU: -.6, bL: -.3, lT: 1.05, lS: .1, rT: -.85, rS: -1.35 }),
+  n2b: pose({ hx: 6, hy: -29, t: PI + .12, aU: 2.75, aL: 2.95, sw: 3.3, bU: -1.0, bL: -1.4, lT: .3, lS: 0, rT: -.3, rS: -.5 }),
+  n2c: pose({ hx: 5, hy: -28, t: PI + .08, aU: 2.85, aL: 3.05, sw: 3.55, bU: -.9, bL: -1.2, lT: .3, lS: 0, rT: -.3, rS: -.45 }),
+  // 第三段：反手往下斬 → 再往前橫掃（連續兩刀）
+  n3a: pose({ t: PI - .15, aU: 2.3, aL: 2.5, sw: 2.75, bU: -.5, bL: -.2, lT: .5, lS: .2, rT: -.5, rS: -.3 }),
+  n3b: pose({ hx: 3, t: PI + .25, aU: -.7, aL: -1.0, sw: -1.5, bU: .8, bL: 1.1, lT: .4, lS: .15, rT: -.6, rS: -.35 }),
+  n3c: pose({ hx: 11, hy: -24, t: PI - .55, aU: 1.6, aL: 1.65, sw: 1.55, bU: -1.3, bL: -1.5, lT: .95, lS: .45, rT: -.8, rS: -.55 }),
+  // 第四段：往後拉弓蓄力（停住）→ 一瞬間突刺
+  n4a: pose({ hx: -6, hy: -22, t: PI + .3, aU: -1.55, aL: -1.5, sw: 1.57, bU: 1.35, bL: 1.55, lT: .65, lS: .05, rT: -.6, rS: -.95 }),
+  n4b: pose({ hx: 16, hy: -18, t: PI - .75, aU: 1.57, aL: 1.57, sw: 1.57, bU: -1.65, bL: -1.85, lT: 1.25, lS: .65, rT: -1.25, rS: -1.45 }),
+  n4c: pose({ hx: 14, hy: -19, t: PI - .65, aU: 1.45, aL: 1.5, sw: 1.5, bU: -1.5, bL: -1.6, lT: 1.15, lS: .6, rT: -1.15, rS: -1.35 }),
+  // 空中：從頭上往前下方劈
+  aira: pose({ t: PI + .1, aU: 3.0, aL: 3.2, sw: 3.5, bU: -.6, bL: -.3, lT: .7, lS: .1, rT: -.3, rS: -1.0 }),
+  airb: pose({ t: PI - .4, aU: .9, aL: .7, sw: .35, bU: -1.2, bL: -1.0, lT: .8, lS: .5, rT: -.4, rS: -1.1 })
+});
+// 普攻表：keys＝[到達時間, 姿勢, 這段的速度曲線]；hits＝[開始, 結束, 傷害, 範圍寬, 上緣, 高]
+// cancel＝從這個時間開始可以接下一段；lunge＝[開始, 結束, 往前衝的速度]
+const ATKS = {
+  n1: { keys: [[.09, 'n1a', 'io'], [.16, 'n1b', 'out'], [.34, 'n1c', 'io']], hits: [[.09, .16, 1, 125, -34, 96]], lunge: [.09, .16, 320], cancel: .2, next: 'n2' },
+  n2: { keys: [[.08, 'n2a', 'io'], [.15, 'n2b', 'out'], [.33, 'n2c', 'io']], hits: [[.08, .15, 1, 105, -64, 124]], lunge: [.08, .15, 200], cancel: .19, next: 'n3' },
+  n3: { keys: [[.07, 'n3a', 'io'], [.12, 'n3b', 'out'], [.17, 'n3b', 'lin'], [.23, 'n3c', 'out'], [.42, 'n3c', 'io']],
+        hits: [[.07, .12, 1, 115, -26, 80], [.17, .23, 1, 125, -26, 80]], lunge: [.17, .23, 380], cancel: .27, next: 'n4' },
+  n4: { keys: [[.1, 'n4a', 'io'], [.27, 'n4a', 'lin'], [.32, 'n4b', 'out'], [.62, 'n4c', 'io']], hits: [[.27, .33, 3, 165, -12, 60]],
+        lunge: [.27, .32, 1100], cancel: .5, next: null, heavy: true, charge: [.08, .27] },
+  air: { keys: [[.06, 'aira', 'io'], [.13, 'airb', 'out'], [.3, 'airb', 'io']], hits: [[.06, .13, 2, 120, -30, 100]], cancel: .3, next: null }
+};
+function atkPose(atk) {
+  const A = ATKS[atk.id];
+  let t0 = 0, p0 = atk.from;
+  for (const [t1, name, ez] of A.keys) {
+    const p1 = POSES[name];
+    if (atk.t <= t1) return lerpPose(p0, p1, EASE[ez](clamp((atk.t - t0) / (t1 - t0), 0, 1)));
+    t0 = t1; p0 = p1;
+  }
+  return Object.assign({}, p0);
+}
+// ---- 攻擊流程 ----
+function startAtk(id) {
+  const p = player, A = ATKS[id], first = POSES[A.keys[0][1]];
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) || (stickId !== null && Math.abs(stickX) > .22 ? Math.sign(stickX) : 0);
+  if (dir) p.face = dir;
+  const from = {}; for (const f of POSE_KEYS) from[f] = (f === 'hx' || f === 'hy') ? p.pose[f] : first[f] + wrapA(p.pose[f] - first[f]);
+  p.atk = { id, t: 0, from, hit: [], queued: false };
+  p.trailNew = true;
+  if (id === 'n4') SFX.charge(); else SFX.swing(id);
+  if (id === 'air') { p.vy = Math.min(p.vy, -60); p.atkCd = .32; }
+}
+function updateAttack(dt) {
+  const p = player, atk = p.atk; if (!atk) return;
+  const A = ATKS[atk.id];
+  if (pressed.attack && atk.t > 0) atk.queued = true;   // 出招那一下的按鍵不算「預約下一段」
+  atk.t += dt;
+  // 往前踏步（原神的普攻也會往前移一點）
+  if (A.lunge && atk.t >= A.lunge[0] && atk.t <= A.lunge[1]) p.vx = p.face * A.lunge[2];
+  // 蓄力：光點往劍尖吸過去
+  if (A.charge && atk.t > A.charge[0] && atk.t < A.charge[1] && p.J) {
+    const [tx, ty] = p.J.tip, a = rand(0, TAU), r = rand(40, 80);
+    parts.push({ x: tx + Math.cos(a) * r, y: ty + Math.sin(a) * r, vx: -Math.cos(a) * r * 5, vy: -Math.sin(a) * r * 5, life: .2, max: .2, c: TH().main, r: rand(2, 3.5) });
+  }
+  // 判定：每個攻擊段只打中一次
+  A.hits.forEach(([t0, t1, dmg, w, dy, h], i) => {
+    if (atk.t < t0 || atk.t > t1 + .012) return;
+    const hb = { x: p.face > 0 ? p.x + p.w - 10 : p.x + 10 - w, y: p.y + dy, w, h };
+    if (!atk.hit[i] && boss.st !== 'dead' && boss.st !== 'roar' && overlap(hb, boss)) {
+      atk.hit[i] = true; damageBoss(dmg, hb); hitFX(hb, A.heavy);
+    }
+    if (BD.slashHazards) BD.slashHazards(hb);           // 打碎 Boss 丟出來的東西（由 Boss 檔案決定哪些打得碎）
+  });
+  // 劍的殘影：在出招的時間裡記錄劍身的位置
+  const on = A.hits.some(([t0, t1]) => atk.t >= t0 - .01 && atk.t <= t1 + .03);
+  if (on && p.J) {
+    if (p.trailNew || !p.trails.length) { p.trails.push({ segs: [], age: 0, heavy: !!A.heavy }); p.trailNew = false; }
+    const tr = p.trails[p.trails.length - 1]; tr.age = 0;
+    const [hx, hy] = p.J.aH, [tx, ty] = p.J.tip;
+    tr.segs.push([hx + (tx - hx) * .25, hy + (ty - hy) * .25, tx, ty]);
+    if (Math.random() < .5) glint(tx + rand(-6, 6), ty + rand(-6, 6), TH().main, rand(-40, 40), rand(-60, 10), rand(.25, .5));   // 劍尖灑出亮晶晶
+  } else p.trailNew = true;
+  // 接下一段：在可取消的時間點之後，有按（或一直按住）攻擊就接
+  const end = A.keys[A.keys.length - 1][0];
+  if (A.next && atk.t >= A.cancel && (atk.queued || keys.attack) && p.ground) startAtk(A.next);
+  else if (atk.t >= end) p.atk = null;                  // 沒接上：連段結束，下次從第一段開始
+}
+
+
+// ---------------------------------------------------------------------
+// 技能鍵：長按拖動瞄準（只有「有技能」的角色才會顯示技能鍵）
+// 角色檔案裡的 skill 要提供：cap 層數上限、cd 回一層的秒數、range 範圍、ahead 自動瞄準距離、
+//   armed() 是否已經放好（再按一次會觸發 recast）、cast(x, y) 放出技能、recast() 第二段、busy() 正在施放中
+// ---------------------------------------------------------------------
+// ---- 瞄準：長按技能鍵拖動選位置，放開就放印記；只點一下＝自動瞄準 ----
+// 手機：按住技能鍵往哪個方向拖，印記就放在主角的那個方向（拖到底＝範圍最遠）
+// 電腦：按住 E，用滑鼠指要放的位置，放開 E
+let aim = null;
+const AIM_PX = 80;                                        // 手指拖 80 像素＝拖到範圍邊緣
+function playerCenter() { const p = player; return [p.x + p.w / 2, p.y + p.h * .45]; }
+function autoTarget() {                                   // Boss 在範圍內就貼在 Boss 身上，不然放在面前
+  const p = player, b = boss, S = TH().skill, [cx, cy] = playerCenter(), bx = b.x + b.w / 2, by = b.y + b.h * .5;
+  if (Math.hypot(bx - cx, by - cy) < S.range && b.st !== 'dead') return [bx, by];
+  return [clamp(cx + p.face * S.ahead, 30, VW - 30), cy];
+}
+function aimTarget() {
+  if (!aim || !aim.moved) return autoTarget();
+  const [cx, cy] = playerCenter(), R = TH().skill.range;
+  let x, y;
+  if (aim.src === 'mouse') { x = aim.wx; y = aim.wy; const d = Math.hypot(x - cx, y - cy); if (d > R) { x = cx + (x - cx) / d * R; y = cy + (y - cy) / d * R; } }
+  else { x = cx + aim.dx * R; y = cy + aim.dy * R; }
+  return [clamp(x, 30, VW - 30), clamp(y, 40, GROUND - 12)];
+}
+function beginAim(src) {
+  const p = player, S = p && TH().skill;
+  if (state !== 'play' || cut || !S || (S.busy && S.busy())) return false;
+  if (S.armed && S.armed()) { S.recast(); return false; }   // 已經放好了：直接觸發第二段
+  if (p.charges <= 0) { tone(200, .08, 'square', .04); return false; }
+  aim = { src, dx: 0, dy: 0, moved: false };
+  return true;
+}
+function releaseAim() {
+  if (!aim) return;
+  const t = aimTarget(); aim = null;
+  const S = TH().skill;
+  if (state === 'play' && S && player.charges > 0 && !(S.armed && S.armed())) S.cast(t[0], t[1]);
+}
+addEventListener('mousemove', e => { if (aim && aim.src !== 'touch') { aim.src = 'mouse'; aim.wx = e.clientX / scale - offX; aim.wy = e.clientY / scale - offY; aim.moved = true; } });
+function drawAim() {
+  if (!aim || !player || state !== 'play') return;
+  const [cx, cy] = playerCenter(), [tx, ty] = aimTarget();
+  g.save();
+  g.setLineDash([10, 8]); g.lineDashOffset = -timer * 40; g.strokeStyle = 'rgba(200,150,255,.45)'; g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, TH().skill.range, 0, 7); g.stroke();                     // 範圍圈
+  g.fillStyle = 'rgba(168,85,247,.06)'; g.fill();
+  g.strokeStyle = 'rgba(220,190,255,.7)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(tx, ty); g.stroke();
+  g.setLineDash([]);
+  g.translate(tx, ty); g.rotate(timer * 3); g.globalAlpha = .75;              // 預覽的印記
+  g.strokeStyle = '#e2ccff'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 24, 0, 7); g.stroke();
+  for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.fillStyle = '#e9d8ff'; g.fillRect(-2, -31, 4, 8); }
+  g.restore();
+}
+const skillBtn = document.getElementById('skillBtn'), dashBtn = document.getElementById('dashBtn'), eBtn = document.getElementById('eBtn'), eDots = [...document.querySelectorAll('#eBtn .dots i')];
+const eKnob = eBtn.querySelector('.eknob');
+let aimPtr = null, aimSX = 0, aimSY = 0;
+eBtn.addEventListener('pointerdown', e => {
+  e.preventDefault(); audioInit();
+  if (aimPtr !== null) return;
+  eBtn.classList.add('on');
+  if (beginAim('touch')) { aimPtr = e.pointerId; aimSX = e.clientX; aimSY = e.clientY; eBtn.setPointerCapture(e.pointerId); eBtn.classList.add('aiming'); }
+});
+eBtn.addEventListener('pointermove', e => {
+  if (e.pointerId !== aimPtr || !aim) return;
+  let dx = e.clientX - aimSX, dy = e.clientY - aimSY; const d = Math.hypot(dx, dy);
+  if (d > AIM_PX) { dx *= AIM_PX / d; dy *= AIM_PX / d; }
+  if (d > 10) aim.moved = true;
+  aim.dx = dx / AIM_PX; aim.dy = dy / AIM_PX;
+  eKnob.style.transform = `translate(${dx * .45}px, ${dy * .45}px)`;
+});
+const eUp = e => {
+  eBtn.classList.remove('on');
+  if (e.pointerId !== aimPtr) return;
+  aimPtr = null; eBtn.classList.remove('aiming'); eKnob.style.transform = '';
+  releaseAim();
+};
+eBtn.addEventListener('pointerup', eUp); eBtn.addEventListener('pointercancel', eUp); eBtn.addEventListener('lostpointercapture', eUp);
+const fadeBtns = [...document.querySelectorAll('.b')];
+let btnRects = [];
+function measureBtns() { btnRects = fadeBtns.map(el => { const r = el.getBoundingClientRect(); return { el, x: r.left - 5, y: r.top - 5, w: r.width + 10, h: r.height + 10, on: false }; }); }
+addEventListener('resize', () => setTimeout(measureBtns, 80)); setTimeout(measureBtns, 80);
+function updateFade() {
+  if (!isTouch || !btnRects.length || state === 'title') { btnRects.forEach(b => { if (b.on) { b.on = false; b.el.classList.remove('fade'); } }); return; }
+  const things = [player, boss];
+  for (const h of hazards) { const bx = h.type === 'icicle' && !h.active ? { x: h.x - 16, y: (h.landY ?? GROUND) - 40, w: 32, h: 40 } : BD.hzBox(h); if (bx && bx.h > 0) things.push(bx); }
+  const scr = things.map(toScreen);
+  for (const b of btnRects) {
+    const hit = scr.some(r => overlap(r, b));
+    if (hit !== b.on) { b.on = hit; b.el.classList.toggle('fade', hit); }
+  }
+}

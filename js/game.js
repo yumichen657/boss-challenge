@@ -1,0 +1,260 @@
+// =====================================================================
+// 遊戲本體：讀關卡、開始遊戲、Boss 受傷、場景、介面、主迴圈
+// =====================================================================
+// ---- 依網址的 ?id= 讀關卡 ----
+const LEVEL_ID = +new URLSearchParams(location.search).get('id') || 1;
+LEVEL = LEVELS.find(l => l.id === LEVEL_ID) || LEVELS[0];
+BD = BOSSES[LEVEL.boss];
+PLATS = LEVEL.plats || [];
+document.title = LEVEL.name;
+try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.getItem('fg-char'); } catch (e) {}
+
+function startGame() {
+  cut = null; aim = null; for (const k in pressed) pressed[k] = false;
+  state = 'play'; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
+  player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0,
+    dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
+    pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0,
+    char: charId, charges: 0, chargeT: 0, buffT: 0 };
+  const C = CHARACTERS[charId];
+  if (C.skill) player.charges = C.skill.cap;
+  if (C.init) C.init(player);
+  // 介面：有技能的角色才顯示技能鍵；奧義按鈕的顏色跟著角色
+  document.body.classList.toggle('has-skill', !!C.skill);
+  const bs = document.body.style; bs.setProperty('--bc', C.burstColor); bs.setProperty('--bi1', C.burstIn[0]); bs.setProperty('--bi2', C.burstIn[1]);
+  setTimeout(measureBtns, 60);
+  boss = BD.create();
+  hazards = []; parts = []; texts = [];
+  if (boss) boss.hs = boss.hp;
+}
+
+function damageBoss(dmg, hb, fromSkill) {
+  const b = boss;
+  if (player && player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;   // 紫鳶奧義：傷害 ×1.5
+  if (!fromSkill) player.mp = Math.min(100, player.mp + 7 + 4 * (dmg - 1));   // 打中累積能量
+  b.hp -= dmg; b.flash = .1; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 3); SFX.hit();
+  const hx = clamp(hb.x + hb.w / 2, b.x, b.x + b.w), hy = hb.y + hb.h / 2;
+  shatter(hx, hy, 7);
+  const tl = fromSkill ? 1.4 : .8;
+  texts.push({ x: hx + rand(-12, 12), y: hy - 10, t: tl, m: tl, s: String(dmg), big: fromSkill, heavy: dmg >= 3, col: fromSkill ? '255,214,107' : dmg >= 3 ? '255,236,170' : player.buffT > 0 ? '225,200,255' : null });
+  if (BD.onDamage) BD.onDamage(b);                       // Boss 自己決定被打時要不要換階段
+  if (b.hp <= 0) { b.hp = 0; setBoss('dead', 3); state = 'win'; slowmo = .25; endAt = performance.now(); shake = 18; SFX.win();
+    for (let i = 0; i < 60; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1); }
+}
+function setBoss(st, t) {   // 切換 Boss 的狀態（動作）與持續時間
+  boss.st = st; boss.t = t; boss.tMax = t; boss.sub = 0; }
+// ---------------------------------------------------------------------
+// 繪圖
+// ---------------------------------------------------------------------
+// 背景：預先畫好（夜空、月亮、遠山、冰洞的柱子）
+const BG = document.createElement('canvas'); BG.width = VW * 1.5; BG.height = VH * 1.5;
+(() => {
+  const b = BG.getContext('2d'); b.scale(1.5, 1.5);
+  let gr = b.createLinearGradient(0, 0, 0, VH);
+  gr.addColorStop(0, '#060b1f'); gr.addColorStop(.6, '#17264c'); gr.addColorStop(1, '#2a3d6d');
+  b.fillStyle = gr; b.fillRect(0, 0, VW, VH);
+  for (let i = 0; i < 420; i++) { b.fillStyle = `rgba(230,240,255,${rand(.2, .9)})`; b.fillRect(rand(0, VW), rand(0, VH * .55), rand(.6, 1.6), rand(.6, 1.6)); }
+  // 月亮
+  gr = b.createRadialGradient(1150, 120, 0, 1150, 120, 200); gr.addColorStop(0, 'rgba(210,225,255,.35)'); gr.addColorStop(1, 'rgba(210,225,255,0)');
+  b.fillStyle = gr; b.fillRect(900, 0, 500, 340);
+  b.fillStyle = '#eef3ff'; b.beginPath(); b.arc(1150, 120, 44, 0, 7); b.fill();
+  b.fillStyle = 'rgba(160,175,210,.35)'; [[1138, 108, 9], [1165, 133, 6], [1155, 101, 5]].forEach(([x, y, r]) => { b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); });
+  // 遠山（兩層）
+  [['#22325c', 470, 130, .008], ['#1a2749', 560, 100, .012]].forEach(([c, base, amp, f], k) => {
+    b.fillStyle = c; b.beginPath(); b.moveTo(0, VH);
+    for (let x = 0; x <= VW; x += 6) b.lineTo(x, base - Math.abs(Math.sin(x * f + k * 2)) * amp - Math.sin(x * f * 3.1) * amp * .25);
+    b.lineTo(VW, VH); b.fill();
+    b.strokeStyle = 'rgba(200,215,245,.3)'; b.lineWidth = 2.5; b.beginPath();
+    for (let x = 0; x <= VW; x += 3) { const y = base - Math.abs(Math.sin(x * f + k * 2)) * amp - Math.sin(x * f * 3.1) * amp * .25; x ? b.lineTo(x, y) : b.moveTo(x, y); }
+    b.stroke();
+  });
+  // 兩邊冰洞的冰柱牆
+  for (const side of [0, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const x = side ? VW - i * 14 - 6 : i * 14 + 6, top = rand(0, 60), w = rand(16, 26);
+      gr = b.createLinearGradient(x - w / 2, 0, x + w / 2, 0); gr.addColorStop(0, 'rgba(120,170,230,.25)'); gr.addColorStop(.5, 'rgba(190,225,255,.35)'); gr.addColorStop(1, 'rgba(90,130,200,.2)');
+      b.fillStyle = gr; b.fillRect(x - w / 2, top, w, GROUND - top);
+    }
+  }
+  // 地面
+  gr = b.createLinearGradient(0, GROUND, 0, VH); gr.addColorStop(0, '#dfe8f8'); gr.addColorStop(1, '#9fb2d8');
+  b.fillStyle = gr; b.fillRect(0, GROUND, VW, VH - GROUND);
+  b.fillStyle = 'rgba(255,255,255,.8)'; b.fillRect(0, GROUND, VW, 2);
+  for (let i = 0; i < 40; i++) { b.fillStyle = 'rgba(120,145,200,.25)'; b.beginPath(); b.ellipse(rand(0, VW), rand(GROUND + 12, VH), rand(20, 60), rand(2, 5), 0, 0, 7); b.fill(); }
+})();
+
+function drawPlats() {
+  for (const pl of PLATS) {
+    const gr = g.createLinearGradient(0, pl.y, 0, pl.y + 18); gr.addColorStop(0, '#e8f3ff'); gr.addColorStop(1, '#6f93c8');
+    g.fillStyle = gr; g.beginPath(); g.roundRect ? g.roundRect(pl.x, pl.y, pl.w, 16, 6) : g.rect(pl.x, pl.y, pl.w, 16); g.fill();
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(pl.x + 6, pl.y, pl.w - 12, 2);
+    g.fillStyle = 'rgba(190,225,255,.75)';                // 底下垂著的小冰柱
+    for (let x = pl.x + 14; x < pl.x + pl.w - 10; x += 26) { const h = 10 + (x * 7 % 13); g.beginPath(); g.moveTo(x - 5, pl.y + 15); g.lineTo(x + 5, pl.y + 15); g.lineTo(x, pl.y + 15 + h); g.fill(); }
+  }
+}
+const UIF = '"Noto Sans TC", system-ui, "PingFang TC", sans-serif';
+function bar(x, y, w, h, k, shown, c1, c2) {               // 一條血條：底、延遲的白色扣血、本體
+  g.fillStyle = 'rgba(10,12,20,.55)'; g.beginPath(); g.roundRect ? g.roundRect(x - 2, y - 2, w + 4, h + 4, h) : g.rect(x - 2, y - 2, w + 4, h + 4); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x, y, w * clamp(shown, 0, 1), h);
+  const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+  g.fillStyle = gr; g.fillRect(x, y, w * clamp(k, 0, 1), h);
+}
+function drawUI() {
+  const u = UIU, b = boss, p = player;
+  g.shadowColor = 'rgba(0,0,0,.65)'; g.shadowBlur = 4;
+  // ---- Boss：畫面上方中間 ----
+  b.hs = b.hs ?? b.hp; b.hs += (b.hp - b.hs) * .05;      // 白色部分慢慢追上，看得出剛剛扣了多少
+  const bw = Math.min(600 * u, SW * .5), bx = (SW - bw) / 2, by = 46 * u;
+  g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `700 ${16 * u}px ${UIF}`;
+  g.fillText(b.phase === 2 && BD.name2 ? BD.name2 : BD.name, SW / 2, by - 10 * u);
+  g.textAlign = 'left'; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#ffd98a'; g.fillText('Lv.90', bx, by - 10 * u);
+  g.shadowBlur = 0;
+  bar(bx, by, bw, 7 * u, b.hp / b.maxHp, b.hs / b.maxHp, b.phase === 2 ? '#c0306a' : '#d8453f', b.phase === 2 ? '#ff6f8a' : '#ff8a5c');
+  g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(bx + bw / 2 - 1, by - 3, 2, 7 * u + 6);   // 第二階段的分界
+  // ---- 玩家：畫面下方中間 ----
+  p.hs = p.hs ?? p.hp; p.hs += (p.hp - p.hs) * .08;
+  const pw = Math.min(240 * u, SW * .2), px = (SW - pw) / 2, py = SH - 22 * u - 6;
+  const low = p.hp <= 2;
+  bar(px, py, pw, 6 * u, p.hp / p.maxHp, p.hs / p.maxHp, low ? '#e0443c' : '#76c85a', low ? '#ff7a5c' : '#b4ee7a');
+  g.shadowBlur = 4; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#fff';
+  g.textAlign = 'center'; g.fillText(`${Math.max(0, p.hp)} / ${p.maxHp}`, SW / 2, py - 7 * u);
+  g.textAlign = 'left'; g.fillStyle = '#ffd98a'; g.fillText(`Lv.1 ${TH().name}`, px, py - 7 * u);
+  if (p.buffT > 0) { g.textAlign = 'right'; g.fillStyle = '#d8b4fe'; g.fillText(`傷害 ×1.5　${p.buffT.toFixed(1)}s`, px + pw, py - 7 * u - 16 * u); }
+  // ---- 右上：時間 ----
+  g.textAlign = 'right'; g.font = `600 ${13 * u}px ui-monospace, monospace`; g.fillStyle = 'rgba(235,242,255,.8)';
+  g.fillText(formatTime(timer), SW - 16 * u, 26 * u);
+  // ---- 電腦版：右下角的奧義能量圈和按鍵提示 ----
+  if (!isTouch) {
+    const cx = SW - 60 * u, cy = SH - 60 * u, r = 30 * u, full = p.mp >= 100;
+    g.shadowBlur = full ? 18 : 0; g.shadowColor = '#ffe39a';
+    g.fillStyle = full ? 'rgba(80,140,220,.8)' : 'rgba(18,22,34,.6)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.lineWidth = 4 * u; g.strokeStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(cx, cy, r + 3 * u, 0, 7); g.stroke();
+    g.strokeStyle = '#ffe39a'; g.beginPath(); g.arc(cx, cy, r + 3 * u, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.mp / 100); g.stroke();
+    g.shadowBlur = 4; g.shadowColor = 'rgba(0,0,0,.65)';
+    g.textAlign = 'center'; g.fillStyle = full ? '#fff' : 'rgba(255,255,255,.45)'; g.font = `900 ${20 * u}px ${UIF}`; g.fillText('L', cx, cy + 7 * u);
+    g.font = `500 ${12 * u}px ${UIF}`; g.fillStyle = 'rgba(235,242,255,.7)'; g.textAlign = 'right';
+    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (TH().skill ? '　E 技能（按住＋滑鼠瞄準）' : ''), SW - 110 * u, SH - 22 * u - (TH().skill ? 0 : 0));
+    if (TH().skill) {                             // 技能 E：層數小圓點、冷卻圈、印記存在時發亮
+      const S = TH().skill, ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = S.armed();
+      g.shadowBlur = armed ? 16 : 0; g.shadowColor = '#c084fc';
+      g.fillStyle = armed ? 'rgba(150,90,230,.85)' : 'rgba(18,22,34,.6)'; g.beginPath(); g.arc(ex, ey, er, 0, 7); g.fill(); g.shadowBlur = 0;
+      if (p.charges < S.cap) { g.strokeStyle = '#d8b4fe'; g.lineWidth = 3 * u; g.beginPath(); g.arc(ex, ey, er + 2 * u, -PI / 2, -PI / 2 + TAU * p.chargeT / S.cd); g.stroke(); }
+      g.fillStyle = p.charges || armed ? '#fff' : 'rgba(255,255,255,.4)'; g.font = `900 ${16 * u}px ${UIF}`; g.textAlign = 'center'; g.fillText('E', ex, ey + 6 * u);
+      const n = Math.max(S.cap, p.charges);
+      for (let i = 0; i < n; i++) { const dx = ex + (i - (n - 1) / 2) * 11 * u, on = i < p.charges; g.fillStyle = on ? '#f6eeff' : 'rgba(20,10,40,.6)'; g.shadowBlur = on ? 8 : 0; g.beginPath(); g.arc(dx, ey - er - 8 * u, 3.6 * u, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = 'rgba(230,210,255,.85)'; g.lineWidth = 1; g.stroke(); }
+    }
+  }
+  g.shadowBlur = 0;
+  // 手機按鈕：奧義能量圈、衝刺冷卻
+  if (skillBtn) { const v = Math.round(p.mp) + '%'; if (skillBtn.style.getPropertyValue('--p') !== v) skillBtn.style.setProperty('--p', v); skillBtn.classList.toggle('ready', p.mp >= 100); }
+  if (dashBtn) dashBtn.classList.toggle('cd', p.dashCd > 0);
+  if (eBtn && TH().skill) {                       // 手機技能鍵：小圓點＝層數，亮起來＝可以瞬移
+    const S = TH().skill, armed = S.armed(), n = Math.max(S.cap, p.charges), key = `${p.charges}|${armed}|${n}`;
+    if (eBtn.dataset.k2 !== key) {
+      eBtn.dataset.k2 = key;
+      eDots.forEach((d, i) => d.className = i < p.charges ? 'on' : i < n ? '' : 'hide');
+      eBtn.classList.toggle('armed', armed); eBtn.classList.toggle('empty', !p.charges && !armed);
+    }
+    const cd = p.charges < S.cap ? Math.round(p.chargeT / S.cd * 100) + '%' : '0%';
+    if (eBtn.style.getPropertyValue('--cd') !== cd) eBtn.style.setProperty('--cd', cd);
+  }
+}
+const formatTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}.${String(Math.floor(t * 10 % 10))}`;
+
+function drawCenterText(lines) {
+  g.fillStyle = 'rgba(4,6,15,.55)'; g.fillRect(0, 0, SW, SH);
+  g.textAlign = 'center'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 6;
+  lines.forEach(([txt, size, col, y]) => { g.font = `${size > 30 ? 900 : 700} ${size * UIU}px ${UIF}`; g.fillStyle = col; g.fillText(txt, SW / 2, SH / 2 + (y - 270) * UIU); });
+  g.shadowBlur = 0;
+}
+
+// ---- 選角色：依照 CHARACTERS 登記表自動產生角色卡（新增角色不用改這裡） ----
+const charSel = document.getElementById('charSel');
+const cards = Object.entries(CHARACTERS).map(([id, C], i) => {
+  const d = document.createElement('div'); d.className = 'card'; d.dataset.c = id; d.style.setProperty('--c', C.main);
+  d.innerHTML = `<b>${C.name}</b><span>${C.tag}</span><small>${C.desc}</small><i class="num">${i + 1}</i>`;
+  charSel.appendChild(d); return d;
+});
+function pickChar(id) { charId = id; try { localStorage.setItem('fg-char', id); } catch (e) {} cards.forEach(c => c.classList.toggle('sel', c.dataset.c === id)); }
+pickChar(charId);
+cards.forEach(c => c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pickChar(c.dataset.c); audioInit(); if (canRestart()) startGame(); }));
+function draw() {
+  updateFade();
+  const showSel = state === 'title' || ((state === 'win' || state === 'lose') && canRestart());
+  if (charSel.hidden === showSel || document.body.classList.contains('menu') !== showSel) { charSel.hidden = !showSel; document.body.classList.toggle('menu', showSel); }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH);
+  g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
+  const sx = shake > 0 ? rand(-shake, shake) : 0, sy = shake > 0 ? rand(-shake, shake) : 0;
+  g.save(); g.translate(sx, sy);
+  if (impactT > 0) { const z = 1 + .07 * impactT / .1; g.translate(impactX, impactY); g.scale(z, z); g.translate(-impactX, -impactY); }   // 重擊瞬間鏡頭往打擊點推近
+  g.drawImage(BG, -20 - offX, -20, VW + 40 + offX * 2, VH + 40);
+  const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
+  if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
+    const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, '#9fb2d8'); gb.addColorStop(1, '#5d74a6');
+    g.fillStyle = gb; g.fillRect(-offX - 20, VH - 2, VW + offX * 2 + 40, bottomW - VH + 30);
+  }
+  // 背景的雪（遠的慢、近的快）
+  for (const s of snow) {
+    g.fillStyle = `rgba(235,242,255,${.3 + s.z * .6})`;
+    g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
+  }
+  drawPlats();
+  if (state !== 'title') { BD.drawHazards(); BD.draw(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); }
+  g.restore();
+  drawGlowLayer(sx, sy);                                 // 發光層疊上去
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
+  if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .8})`; g.fillRect(0, 0, SW, SH); }
+  // 衝擊幀：前半段整個畫面顏色反轉，後半段粉紅色＋放射狀的集中線
+  if (impactT > 0) {
+    const sc = toScreen({ x: impactX, y: impactY, w: 0, h: 0 }), inv = impactT > .05;
+    if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, SW, SH); g.globalCompositeOperation = 'source-over'; }
+    else { g.fillStyle = `rgba(${TH().main},.25)`; g.fillRect(0, 0, SW, SH); }
+    g.fillStyle = inv ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.8)';
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * TAU + rand(-.08, .08), r0 = rand(70, 140), r1 = Math.max(SW, SH), w = rand(.006, .02);
+      g.beginPath(); g.moveTo(sc.x + Math.cos(a) * r0, sc.y + Math.sin(a) * r0);
+      g.lineTo(sc.x + Math.cos(a - w) * r1, sc.y + Math.sin(a - w) * r1); g.lineTo(sc.x + Math.cos(a + w) * r1, sc.y + Math.sin(a + w) * r1); g.fill();
+    }
+  }
+
+  if (state === 'title') {
+    drawCenterText([[LEVEL.name, 64, '#eef4ff', 130], [`第 ${LEVEL.id} 關・橫向動作 Boss 戰`, 20, '#9fb6e8', 170],
+      [isTouch ? '點選角色開始' : '點選角色，或按 1／2 選角色開始', 20, '#ffe7a8', 214],
+      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義' : '←→ 移動　空白 跳　J 普攻（四段）　K 衝刺　E 技能　L 奧義', 14, '#c9d6f5', 244]]);
+  } else {
+    drawUI();
+    if (state === 'win' && boss.t < 2) drawCenterText([['討伐成功！', 56, '#ffe7a8', 130], [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 175],
+      [hitsTaken === 0 ? '★ 無傷通關！' : hitsTaken <= 2 ? '★ 幾乎沒受傷，很厲害' : '再挑戰一次，試試看少受點傷', 18, '#9fd0ff', 207], ['點一下再玩一次（或換角色）', 18, '#c9d6f5', 240]]);
+    if (state === 'lose' && slowmo > .9) drawCenterText([['你倒下了……', 52, '#ff9fb0', 130], [`${BD.name}剩下 ${Math.ceil(boss.hp / boss.maxHp * 100)}% 血量`, 22, '#e8f0ff', 175],
+      [BD.hint ? BD.hint(boss) : '', 16, '#9fd0ff', 207], ['點一下再試一次（或換角色）', 18, '#c9d6f5', 240]]);
+  }
+}
+
+// ---------------------------------------------------------------------
+// 主迴圈：固定時間步長（每次 1/120 秒），物理才不會因為 FPS 不同而不一樣
+// ---------------------------------------------------------------------
+let last = performance.now(), acc = 0;
+const STEP = 1 / 120;
+function frame(now) {
+  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  for (const s of snow) { s.y += (20 + s.z * 50) * dt; s.x += Math.sin(now / 1000 + s.ph) * 8 * dt; if (s.y > VH) { s.y = -4; s.x = rand(0, VW); } }
+  impactT = Math.max(0, impactT - dt);                 // 衝擊幀用真實時間倒數（打擊停頓時也會走）
+  if (cut) { updateCut(dt); draw(); requestAnimationFrame(frame); return; }   // 奧義演出中：2D 遊戲暫停
+  if (state === 'play' || state === 'win' || state === 'lose') {
+    if (hitstop > 0) { hitstop -= dt; dt = 0; }          // 打中的瞬間停頓一下，打擊感比較強
+    slowmo += (1 - slowmo) * Math.min(1, (now - last + 16) / 1000 * .8);
+    acc += dt * (state === 'play' ? 1 : slowmo);
+    while (acc >= STEP) {
+      acc -= STEP;
+      if (state === 'play') { timer += STEP; updatePlayer(STEP); BD.update(STEP); BD.updateHazards(STEP); }
+      else if (state === 'win') { BD.update(STEP); boss.t -= STEP; }
+      updateParts(STEP);
+      for (const k in pressed) pressed[k] = false;
+    }
+    shake = Math.max(0, shake - dt * 40); flash = Math.max(0, flash - dt);
+  }
+  draw();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

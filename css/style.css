@@ -1,0 +1,96 @@
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; width: 100%; height: 100%; height: 100dvh; background: #060b1f; overflow: hidden; touch-action: none; overscroll-behavior: none;
+    font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; user-select: none; -webkit-user-select: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #060b1f; }
+
+  /* ===== 原神風格的手機操作介面 ===== */
+  .touchui { display: none; }
+  .touch .touchui { display: block; transition: opacity .2s; }
+  .cutting .touchui, .menu .touchui .b, .menu #stickBase { opacity: 0; pointer-events: none; }
+  /* 左邊：移動搖桿（手指按哪裡，搖桿就出現在哪裡） */
+  #stickZone { position: fixed; left: 0; top: 22%; bottom: 0; width: 46%; z-index: 6; }
+  #stickBase { position: absolute; left: calc(max(20px, env(safe-area-inset-left)) + 78px); top: calc(100% - 100px - env(safe-area-inset-bottom));
+    width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; opacity: .5; transition: opacity .15s;
+    border: 2px solid rgba(255,255,255,.45); background: radial-gradient(circle, rgba(15,20,35,.12) 40%, rgba(15,20,35,.42) 100%); }
+  #stickBase.active { opacity: 1; transition: none; }
+  #stickBase::before, #stickBase::after { content: ""; position: absolute; top: 50%; margin-top: -7px; border: 7px solid transparent; }
+  #stickBase::before { left: 8px; border-right: 9px solid rgba(255,255,255,.55); }
+  #stickBase::after { right: 8px; border-left: 9px solid rgba(255,255,255,.55); }
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 35%, #ffffff, #d5deef 60%, #aab6cf); box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+  /* 右邊：攻擊、跳、衝刺、奧義 */
+  .b { position: fixed; z-index: 6; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle, rgba(18,22,34,.38) 55%, rgba(18,22,34,.58)); border: 1.5px solid rgba(255,255,255,.6);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.08), 0 2px 6px rgba(0,0,0,.35); transition: transform .06s; }
+  .b svg { width: 52%; height: 52%; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+  .b { transition: transform .06s, opacity .18s; }
+  .b.fade { opacity: .22; }   /* 角色、Boss、攻擊跑到按鈕後面時自動變透明 */
+  .b.on { transform: scale(.9); background: radial-gradient(circle, rgba(255,255,255,.28) 55%, rgba(18,22,34,.5)); }
+  .b .key { position: absolute; bottom: -18px; font: 700 11px "Noto Sans TC", sans-serif; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; }
+  /* 位置照原神右下角：從截圖量出每顆按鈕的中心和大小，換算成「螢幕高度的百分比」（vh），
+     原神的介面就是跟著螢幕高度縮放，所以不同手機看起來位置都一樣
+       攻擊（中間大顆）　中心距右 44.4%、距下 23.6%，直徑 16.7%
+       跳躍（右上）　　　中心距右 27.2%、距下 34.7%，直徑 13%
+       衝刺（右下）　　　中心距右 27.2%、距下 13.9%，直徑 13%
+       大招（最左下，原神的 Q）中心距右 76.8%、距下 10.2%，直徑 11.5% */
+  .b.atk  { width: 16.7vh; height: 16.7vh; right: calc(env(safe-area-inset-right, 0px) + 36.05vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 15.25vh); }
+  .b.jump { width: 13vh; height: 13vh; right: calc(env(safe-area-inset-right, 0px) + 20.7vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 28.2vh); }
+  .b.dash { width: 13vh; height: 13vh; right: calc(env(safe-area-inset-right, 0px) + 20.7vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 7.4vh); }
+  .b.dash.cd svg { opacity: .35; }
+  .b.burst { width: 11.5vh; height: 11.5vh; right: calc(env(safe-area-inset-right, 0px) + 71.05vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 4.45vh); padding: .5vh; border: none;
+    background: conic-gradient(rgb(var(--bc, 255,227,154)) var(--p, 0%), rgba(255,255,255,.22) 0); }
+  .b.burst .in { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(18,22,34,.5) 55%, rgba(18,22,34,.72)); }
+  .b.burst .in svg { width: 52%; height: 52%; opacity: .45; }
+  .b.burst.ready { animation: burstGlow 1.1s infinite; }
+  .b.burst.ready .in { background: radial-gradient(circle, rgba(var(--bi1, 120,190,255),.6), rgba(var(--bi2, 30,60,120),.78)); }
+  .b.burst.ready .in svg { opacity: 1; }
+  /* 奧義按鈕的顏色跟著角色（角色檔案裡的 burstColor／burstIn） */
+  @keyframes burstGlow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(var(--bc, 255,227,154),.6); } 50% { box-shadow: 0 0 14px 4px rgba(var(--bc, 255,227,154),1); } }
+  /* 紫鳶的技能鍵：位置是原神 E 的位置（中心距右 61%、距下 13.9%、直徑 11.6%） */
+  .b.eskill { width: 11.6vh; height: 11.6vh; right: calc(env(safe-area-inset-right, 0px) + 55.2vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 8.1vh); display: none;
+    background: conic-gradient(rgba(200,160,255,.4) var(--cd, 0%), rgba(0,0,0,0) 0), radial-gradient(circle, rgba(18,22,34,.38) 55%, rgba(18,22,34,.58)); }
+  .has-skill .b.eskill { display: flex; }   /* 有技能的角色才顯示技能鍵 */
+  .b.eskill .i2 { display: none; }
+  .b.eskill.armed .i1 { display: none; } .b.eskill.armed .i2 { display: block; }
+  .b.eskill.armed { border-color: #ecdcff; animation: armed .5s infinite alternate; }
+  @keyframes armed { from { box-shadow: 0 0 8px 2px rgba(190,130,255,.7), inset 0 0 8px rgba(190,130,255,.6); } to { box-shadow: 0 0 18px 6px rgba(200,150,255,1), inset 0 0 14px rgba(200,150,255,.9); } }
+  .b.eskill.empty svg { opacity: .3; }
+  .b.eskill .eknob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; display: none;
+    background: radial-gradient(circle at 38% 35%, #fff, #e2ccff 60%, #b98cf5); box-shadow: 0 0 10px rgba(190,130,255,.9); }
+  .b.eskill.aiming .eknob { display: block; } .b.eskill.aiming svg { opacity: .2; }
+  .b.eskill .dots { position: absolute; top: -1.9vh; left: 50%; transform: translateX(-50%); display: flex; gap: .8vh; }
+  .dots i { width: 1.6vh; height: 1.6vh; min-width: 7px; min-height: 7px; border-radius: 50%; border: 1px solid rgba(230,210,255,.85); background: rgba(20,10,40,.55); }
+  .dots i.on { background: #f6eeff; box-shadow: 0 0 6px 2px #c084fc; }
+  .dots i.hide { display: none; }
+  #cutText.purple { color: #f7f0ff; text-shadow: 0 0 18px #b67cff, 0 0 40px #7c3aed; }
+  #cutText.purple small { color: #d8b4fe; }
+  /* 選角色 */
+  #charSel { position: fixed; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 14px; z-index: 9; }
+  #charSel[hidden] { display: none; }
+  .card { width: clamp(170px, 36vh, 300px); padding: 10px 14px; border-radius: 12px; background: rgba(10,14,30,.78); border: 2px solid rgba(255,255,255,.22);
+    color: #eaf0ff; font-family: "Noto Sans TC", system-ui, sans-serif; cursor: pointer; transition: transform .1s, border-color .15s, box-shadow .15s; }
+  .card:active { transform: scale(.97); }
+  .card b { font-size: clamp(18px, 3.6vh, 28px); font-weight: 900; }
+  .card span { font-size: clamp(11px, 1.9vh, 15px); font-weight: 700; margin-left: 6px; }
+  .card small { display: block; font-size: clamp(10px, 1.7vh, 13px); color: #b8c4e0; line-height: 1.5; margin-top: 4px; }
+  /* 角色卡的顏色用角色的特效主色（--c 由 game.js 設定） */
+  .card { position: relative; }
+  .card span { color: rgb(var(--c)); filter: brightness(1.35); }
+  .card.sel { border-color: rgb(var(--c)); box-shadow: 0 0 16px rgba(var(--c),.75); }
+  .card .num { position: absolute; right: 10px; top: 8px; font: 700 11px system-ui; color: rgba(255,255,255,.35); font-style: normal; }
+  .touch .card .num { display: none; }
+  #fsBtn { position: fixed; z-index: 7; top: calc(10px + env(safe-area-inset-top)); left: calc(max(12px, env(safe-area-inset-left))); width: 38px; height: 38px; border-radius: 10px;
+    background: rgba(18,22,34,.45); border: 1.5px solid rgba(255,255,255,.45); display: none; align-items: center; justify-content: center; }
+  #fsBtn svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
+  .touch #fsBtn.can { display: flex; }
+  #fx3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; opacity: 0; pointer-events: none; transition: opacity .12s; }
+  #fx3d.on { opacity: 1; }
+  #cutText { position: fixed; left: 50%; top: 18%; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;
+    font: 900 clamp(28px, 7vh, 64px) "Noto Serif TC", "Songti TC", serif; color: #eef7ff; letter-spacing: .15em;
+    text-shadow: 0 0 18px #6fc4ff, 0 0 40px #3a7fd0; transform: translateX(-50%); }
+  #cutText small { display: block; font-size: .35em; letter-spacing: .5em; color: #9fd0ff; text-align: center; }
+  #flash { position: fixed; inset: 0; z-index: 5; background: #fff; opacity: 0; pointer-events: none; }
+
+  .rotate { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+    background: #04060f; color: #dfe8ff; font-size: 18px; text-align: center; padding: 20px; }
+  @media (orientation: portrait) and (pointer: coarse) { .rotate { display: flex; } }

@@ -2,7 +2,8 @@
 
 一個可以直接在瀏覽器（手機或電腦）玩的橫向動作 Boss 戰，風格參考空洞騎士。
 
-**線上遊玩**：開啟 GitHub Pages 後，網址為 `https://yumichen657.github.io/boss-challenge/`
+**線上遊玩**：開啟 GitHub Pages 後，網址為 `https://yumichen657.github.io/boss-challenge/`（選關畫面），
+第 1 關是 `game.html?id=1`。
 
 ## 操作
 
@@ -55,7 +56,71 @@
 
 停手太久會從第一段重新開始；跳躍或衝刺可以隨時取消。
 
+## 檔案結構
+
+```
+index.html             選關畫面（自動列出 levels.js 裡的每一關）
+game.html              遊戲頁面，網址 game.html?id=1 就是第 1 關
+levels.js              關卡表：每一關的 id、名字、要打哪隻 Boss、樓層位置
+css/style.css          畫面樣式（按鈕、搖桿、角色卡…）
+js/core.js             核心：畫面大小、工具函式、音效、遊戲狀態、角色／Boss 登記表
+js/effects.js          特效：打擊特效、火花、光芒、閃電、粒子、發光層
+js/player.js           主角：火柴人骨架、移動姿勢、物理（跑、跳、衝刺）、受傷
+js/controls.js         操作：鍵盤、搖桿、按鈕、普攻四段連擊、技能的長按拖動瞄準
+js/fx3d.js             3D 引擎＋凜的 3D 奧義演出
+js/game.js             遊戲本體：讀關卡、開始、Boss 受傷、場景、介面、主迴圈
+characters/rin.js      角色：凜
+characters/yuan.js     角色：紫鳶（技能、奧義都在這個檔案）
+bosses/frost-golem.js  Boss：霜之巨像（招式、前搖後搖、攻擊物、畫法）
+```
+
+### 新增一個角色
+
+1. 複製 `characters/rin.js`（沒有技能）或 `characters/yuan.js`（有技能），改名，例如 `characters/xxx.js`。
+2. 把 `CHARACTERS.rin = {` 改成新的名字，例如 `CHARACTERS.xxx = {`，再改名字、配色、說明。
+3. 在 `game.html` 的角色那一區加一行：`<script src="characters/xxx.js"></script>`。
+
+選角色畫面會自動多一張卡，不用改其他檔案。角色檔案裡可以用的欄位：
+
+| 欄位 | 說明 |
+|---|---|
+| `name`、`tag`、`desc` | 名字、卡片上的短標籤、說明（可以用 `<br>` 換行） |
+| `main`、`deep` | 特效的主色、深色，格式是 `'R,G,B'` |
+| `scarf`、`blade`、`hair` | 圍巾顏色、劍的顏色、要不要畫馬尾 |
+| `burstColor`、`burstIn` | 奧義按鈕外圈、按鈕裡面的顏色 |
+| `skill` | 技能（沒有就寫 `null`）：`cap` 層數、`cd` 回一層秒數、`range` 範圍、`ahead` 自動瞄準距離、`armed()`、`cast(x, y)`、`recast()`、`busy()` |
+| `burst()` | 奧義要做什麼 |
+| `init(p)`、`update(dt)`、`override(dt)`、`drawWorld()` | 開場設定、每格更新、接管移動（例如瞬移）、在場景裡畫東西 |
+
+### 新增一隻 Boss
+
+1. 複製 `bosses/frost-golem.js`，改名，例如 `bosses/fire-dragon.js`。
+2. 最後的 `BOSSES['frost-golem'] = {` 改成 `BOSSES['fire-dragon'] = {`，再改裡面的招式和畫法。
+3. 在 `game.html` 的 Boss 那一區加一行：`<script src="bosses/fire-dragon.js"></script>`。
+
+Boss 檔案整個包在 `(() => { ... })()` 裡，所以裡面的函式名稱可以跟其他 Boss 重複，不會互相影響。需要提供：
+
+| 欄位 | 說明 |
+|---|---|
+| `name`、`name2` | 名字、第二階段的名字 |
+| `create()` | 回傳 Boss 的初始資料（位置、大小、血量） |
+| `update(dt)`、`draw()` | 動作邏輯、畫 Boss |
+| `updateHazards(dt)`、`drawHazards()`、`hzBox(h)` | Boss 丟出來的攻擊物：更新、畫、判定範圍 |
+| `onDamage(b)`、`slashHazards(hb)`、`hint(b)` | 被打時（換階段）、主角能砍碎哪些攻擊物、輸掉時的提示 |
+
+### 新增一關
+
+在 `levels.js` 的 `LEVELS` 裡加一筆：
+
+```js
+{ id: 2, name: '第二關的名字', boss: 'fire-dragon', plats: [ { x: 300, y: 600, w: 250 } ] }
+```
+
+`id` 就是網址的 `game.html?id=2`，選關畫面會自動多一格。
+
 ## 技術說明
+
+- 每個檔案都是一般的 `<script>`（不是模組），所以直接用瀏覽器打開、或放 GitHub Pages 都能跑，不用安裝任何東西；載入順序寫在 `game.html` 裡，順序很重要。
 
 - 純 HTML + JavaScript，單一檔案，不需要安裝任何東西。
 - 2D 戰鬥用 Canvas 繪製，所有角色、場景都是用程式畫的，沒有圖檔。
