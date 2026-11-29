@@ -36,11 +36,13 @@
     background: radial-gradient(circle, rgba(18,22,34,.38) 55%, rgba(18,22,34,.58)); border: 2px solid rgba(255,255,255,.6);
     box-shadow: inset 0 0 0 4px rgba(255,255,255,.08), 0 2px 8px rgba(0,0,0,.35); transition: transform .06s; }
   .b svg { width: 46%; height: 46%; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+  .b { transition: transform .06s, opacity .18s; }
+  .b.fade { opacity: .22; }   /* 角色、Boss、攻擊跑到按鈕後面時自動變透明 */
   .b.on { transform: scale(.9); background: radial-gradient(circle, rgba(255,255,255,.28) 55%, rgba(18,22,34,.5)); }
   .b .key { position: absolute; bottom: -18px; font: 700 11px "Noto Sans TC", sans-serif; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; }
   /* 以攻擊鍵為中心：大招在左下、衝刺在右下、跳躍在右上 */
   .b.atk  { width: 88px; height: 88px; right: calc(max(18px, env(safe-area-inset-right)) + 72px); bottom: calc(70px + env(safe-area-inset-bottom)); }
-  .b.jump { width: 64px; height: 64px; right: calc(max(18px, env(safe-area-inset-right)) + 18px); bottom: calc(144px + env(safe-area-inset-bottom)); }
+  .b.jump { width: 56px; height: 56px; right: calc(max(18px, env(safe-area-inset-right)) + 22px); bottom: calc(148px + env(safe-area-inset-bottom)); }
   .b.dash { width: 56px; height: 56px; right: calc(max(18px, env(safe-area-inset-right)) + 16px); bottom: calc(34px + env(safe-area-inset-bottom)); }
   .b.dash.cd svg { opacity: .35; }
   .b.burst { width: 58px; height: 58px; right: calc(max(18px, env(safe-area-inset-right)) + 157px); bottom: calc(35px + env(safe-area-inset-bottom)); padding: 3px; border: none;
@@ -92,14 +94,19 @@
 // =====================================================================
 const cv = document.getElementById('game'), g = cv.getContext('2d');
 const VW = 1440, VH = 810, GROUND = 740;          // 場地大小（比原本大 1.5 倍＝鏡頭拉遠），實際會依螢幕縮放
-let scale = 1, dpr = 1, SW = 960, SH = 540, offX = 0, offY = 0, UIU = 1;
+let scale = 1, dpr = 1, SW = 960, SH = 540, offX = 0, offY = 0, UIU = 1, BAND = 0;
 // 填滿整個螢幕：用螢幕寬度決定縮放，畫面比較寬的手機就把上方天空裁掉一點（最多 200），
 // 再寬的話左右用背景補；比較方的平板則是上方多露出一些天空
 function fit() {
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   SW = innerWidth; SH = innerHeight;
-  scale = SW / VW; offY = SH / scale - VH; offX = 0;
-  if (offY < -200) { scale = SH / (VH - 200); offY = -200; offX = (SW / scale - VW) / 2; }
+  // 手機：畫面最下面留一條「操作區」（加厚的冰地），地面線畫在操作區上緣，戰鬥區整個往上抬
+  const touchUI = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  BAND = touchUI ? Math.round(Math.min(110, SH * .23)) : 0;
+  const AH = SH - BAND;                                  // 戰鬥區的高度
+  scale = SW / VW; offY = AH / scale - GROUND; offX = 0;
+  if (offY < -200) { scale = AH / (GROUND - 200); offY = -200; offX = (SW / scale - VW) / 2; }
+  if (!touchUI && offY > VH - GROUND) offY = SH / scale - VH;   // 電腦：維持原本的貼底
   UIU = Math.max(.9, Math.min(1.6, Math.min(SW / 960, SH / 540)));   // 介面的縮放單位
   cv.width = Math.round(SW * dpr); cv.height = Math.round(SH * dpr);
   const f3 = document.getElementById('fx3d'), d3 = Math.min(dpr, 2);
@@ -182,7 +189,7 @@ fsBtn.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   if (document.fullscreenElement) document.exitFullscreen?.(); else goFullscreen();
 });
-document.addEventListener('fullscreenchange', () => setTimeout(fit, 60));
+document.addEventListener('fullscreenchange', () => setTimeout(() => { fit(); measureBtns(); }, 80));
 
 // ---------------------------------------------------------------------
 // 音效：用 Web Audio 現場合成，不需要音檔
@@ -747,13 +754,35 @@ function drawCenterText(lines) {
   g.shadowBlur = 0;
 }
 
+// 世界座標 → 螢幕座標的方框
+const toScreen = r => ({ x: (r.x + offX) * scale, y: (r.y + offY) * scale, w: r.w * scale, h: r.h * scale });
+const fadeBtns = [...document.querySelectorAll('.b')];
+let btnRects = [];
+function measureBtns() { btnRects = fadeBtns.map(el => { const r = el.getBoundingClientRect(); return { el, x: r.left - 8, y: r.top - 8, w: r.width + 16, h: r.height + 16, on: false }; }); }
+addEventListener('resize', () => setTimeout(measureBtns, 80)); setTimeout(measureBtns, 80);
+function updateFade() {
+  if (!isTouch || !btnRects.length || state === 'title') { btnRects.forEach(b => { if (b.on) { b.on = false; b.el.classList.remove('fade'); } }); return; }
+  const things = [player, boss];
+  for (const h of hazards) { const bx = h.type === 'icicle' && !h.active ? { x: h.x - 16, y: (h.landY ?? GROUND) - 40, w: 32, h: 40 } : hzBox(h); if (bx && bx.h > 0) things.push(bx); }
+  const scr = things.map(toScreen);
+  for (const b of btnRects) {
+    const hit = scr.some(r => overlap(r, b));
+    if (hit !== b.on) { b.on = hit; b.el.classList.toggle('fade', hit); }
+  }
+}
 function draw() {
+  updateFade();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH);
   g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
   const sx = shake > 0 ? rand(-shake, shake) : 0, sy = shake > 0 ? rand(-shake, shake) : 0;
   g.save(); g.translate(sx, sy);
   g.drawImage(BG, -20 - offX, -20, VW + 40 + offX * 2, VH + 40);
+  const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
+  if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
+    const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, '#9fb2d8'); gb.addColorStop(1, '#5d74a6');
+    g.fillStyle = gb; g.fillRect(-offX - 20, VH - 2, VW + offX * 2 + 40, bottomW - VH + 30);
+  }
   // 背景的雪（遠的慢、近的快）
   for (const s of snow) {
     g.fillStyle = `rgba(235,242,255,${.3 + s.z * .6})`;
