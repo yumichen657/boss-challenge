@@ -227,6 +227,9 @@ const SFX = {
   shatter: () => noiseBurst(.1, .08, 3000),
   roar: () => { tone(90, 1.1, 'sawtooth', .2, .6); tone(135, 1.1, 'sawtooth', .12, .55); },
   warn: () => tone(880, .07, 'sine', .05),
+  swing: id => { noiseBurst(id === 'n2' ? .1 : .07, .14, id === 'n3' ? 3500 : 2500); tone(id === 'n2' ? 500 : 380, .08, 'triangle', .04, 1.6); },
+  charge: () => { tone(300, .3, 'sawtooth', .05, 3); noiseBurst(.3, .05, 5000); },
+  heavy: () => { tone(60, .5, 'sine', .4, .5); noiseBurst(.35, .3, 300); tone(1800, .15, 'square', .05, .3); },
   windup: d => { tone(220, d, 'sawtooth', .05, 2.2); tone(880, .12, 'sine', .07); setTimeout(() => tone(880, .12, 'sine', .07), 160); },
   win: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, .3, 'triangle', .12), i * 140))
 };
@@ -238,10 +241,11 @@ let endAt = 0, state = 'title', player, boss, hazards, parts, texts, shake = 0, 
 const snow = Array.from({ length: 220 }, () => ({ x: rand(0, VW), y: rand(0, VH), z: Math.random(), ph: rand(0, 6.28) }));
 
 function startGame() {
-  cut = null;
+  cut = null; for (const k in pressed) pressed[k] = false;
   state = 'play'; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
   player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0,
-    dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null };
+    dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
+    pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0 };
   boss = { x: 1080, y: GROUND - 172, w: 132, h: 172, vx: 0, vy: 0, face: -1, hp: 80, maxHp: 80, phase: 1,
     st: 'intro', t: 1.2, flash: 0, last: '', shakeX: 0, eye: .4, arm: 0, combo: 0 };
   hazards = []; parts = []; texts = [];
@@ -251,6 +255,194 @@ function startGame() {
 // ---------------------------------------------------------------------
 // 主角
 // ---------------------------------------------------------------------
+// =====================================================================
+// 主角：火柴人骨架動畫＋原神式固定普攻（四段連擊）
+//
+// 骨架：髖部是根，往上接軀幹→頭、肩→上臂→前臂→劍，往下接大腿→小腿
+// 每根骨頭只記「一個角度」（0＝朝下、π/2＝朝前、π＝朝上、-π/2＝朝後）
+// 一個「姿勢」就是所有骨頭角度的組合；動畫＝在幾個關鍵姿勢之間內插
+// 節奏照動畫的「停頓→爆發」：預備動作慢、揮出去極快、收招停一下
+// =====================================================================
+const BONE = { th: 14, sh: 14, to: 20, ua: 12, fa: 12, sw: 48, hr: 6.5 };
+const PI = Math.PI, TAU = PI * 2;
+const POSE_KEYS = ['hx', 'hy', 't', 'aU', 'aL', 'bU', 'bL', 'lT', 'lS', 'rT', 'rS', 'sw'];
+const IDLE = { hx: 0, hy: -27, t: PI - .12, aU: .45, aL: 1.1, bU: -.25, bL: .15, lT: .25, lS: .05, rT: -.22, rS: -.08, sw: -.95 };
+const pose = o => Object.assign({}, IDLE, o);
+const POSES = {
+  jump: pose({ t: PI - .2, lT: .95, lS: .05, rT: -.3, rS: -1.0, aU: 1.1, aL: 1.7, bU: -.9, bL: -.5, sw: -2.3 }),
+  fall: pose({ t: PI - .1, lT: .45, lS: .25, rT: -.2, rS: -.3, aU: 1.5, aL: 1.9, bU: -1.4, bL: -1.1, sw: -1.7 }),
+  dash: pose({ hy: -21, t: PI - .95, lT: 1.0, lS: .35, rT: -1.0, rS: -1.65, aU: -1.25, aL: -1.45, bU: -1.0, bL: -1.3, sw: -1.62 }),
+  hurt: pose({ t: PI + .35, aU: -.9, aL: -.5, bU: -1.3, bL: -.9, lT: .35, lS: .1, rT: -.1, rS: -.2, sw: -.4 }),
+  // 第一段：舉劍過頭 → 往前斜劈（劍從後上方繞過頭頂，所以角度要減一圈 2π）
+  n1a: pose({ hx: -3, t: PI + .18, aU: -1.7, aL: -2.1, sw: -2.4, bU: .9, bL: 1.4, lT: .5, lS: .2, rT: -.45, rS: -.25 }),
+  n1b: pose({ hx: 8, hy: -23, t: PI - .5, aU: 1.75 - TAU, aL: 1.6 - TAU, sw: 1.2 - TAU, bU: -1.2, bL: -1.0, lT: .95, lS: .4, rT: -.75, rS: -.45 }),
+  n1c: pose({ hx: 7, hy: -24, t: PI - .42, aU: 1.55 - TAU, aL: 1.35 - TAU, sw: .9 - TAU, bU: -1.0, bL: -.8, lT: .85, lS: .35, rT: -.7, rS: -.4 }),
+  // 第二段：蹲低 → 由下往上挑
+  n2a: pose({ hx: 2, hy: -19, t: PI - .65, aU: .15, aL: -.1, sw: -.6, bU: -.6, bL: -.3, lT: 1.05, lS: .1, rT: -.85, rS: -1.35 }),
+  n2b: pose({ hx: 6, hy: -29, t: PI + .12, aU: 2.75, aL: 2.95, sw: 3.3, bU: -1.0, bL: -1.4, lT: .3, lS: 0, rT: -.3, rS: -.5 }),
+  n2c: pose({ hx: 5, hy: -28, t: PI + .08, aU: 2.85, aL: 3.05, sw: 3.55, bU: -.9, bL: -1.2, lT: .3, lS: 0, rT: -.3, rS: -.45 }),
+  // 第三段：反手往下斬 → 再往前橫掃（連續兩刀）
+  n3a: pose({ t: PI - .15, aU: 2.3, aL: 2.5, sw: 2.75, bU: -.5, bL: -.2, lT: .5, lS: .2, rT: -.5, rS: -.3 }),
+  n3b: pose({ hx: 3, t: PI + .25, aU: -.7, aL: -1.0, sw: -1.5, bU: .8, bL: 1.1, lT: .4, lS: .15, rT: -.6, rS: -.35 }),
+  n3c: pose({ hx: 11, hy: -24, t: PI - .55, aU: 1.6, aL: 1.65, sw: 1.55, bU: -1.3, bL: -1.5, lT: .95, lS: .45, rT: -.8, rS: -.55 }),
+  // 第四段：往後拉弓蓄力（停住）→ 一瞬間突刺
+  n4a: pose({ hx: -6, hy: -22, t: PI + .3, aU: -1.55, aL: -1.5, sw: 1.57, bU: 1.35, bL: 1.55, lT: .65, lS: .05, rT: -.6, rS: -.95 }),
+  n4b: pose({ hx: 16, hy: -18, t: PI - .75, aU: 1.57, aL: 1.57, sw: 1.57, bU: -1.65, bL: -1.85, lT: 1.25, lS: .65, rT: -1.25, rS: -1.45 }),
+  n4c: pose({ hx: 14, hy: -19, t: PI - .65, aU: 1.45, aL: 1.5, sw: 1.5, bU: -1.5, bL: -1.6, lT: 1.15, lS: .6, rT: -1.15, rS: -1.35 }),
+  // 空中：從頭上往前下方劈
+  aira: pose({ t: PI + .1, aU: 3.0, aL: 3.2, sw: 3.5, bU: -.6, bL: -.3, lT: .7, lS: .1, rT: -.3, rS: -1.0 }),
+  airb: pose({ t: PI - .4, aU: .9, aL: .7, sw: .35, bU: -1.2, bL: -1.0, lT: .8, lS: .5, rT: -.4, rS: -1.1 })
+};
+// 普攻表：keys＝[到達時間, 姿勢, 這段的速度曲線]；hits＝[開始, 結束, 傷害, 範圍寬, 上緣, 高]
+// cancel＝從這個時間開始可以接下一段；lunge＝[開始, 結束, 往前衝的速度]
+const ATKS = {
+  n1: { keys: [[.09, 'n1a', 'io'], [.16, 'n1b', 'out'], [.34, 'n1c', 'io']], hits: [[.09, .16, 1, 125, -34, 96]], lunge: [.09, .16, 320], cancel: .2, next: 'n2' },
+  n2: { keys: [[.08, 'n2a', 'io'], [.15, 'n2b', 'out'], [.33, 'n2c', 'io']], hits: [[.08, .15, 1, 105, -64, 124]], lunge: [.08, .15, 200], cancel: .19, next: 'n3' },
+  n3: { keys: [[.07, 'n3a', 'io'], [.12, 'n3b', 'out'], [.17, 'n3b', 'lin'], [.23, 'n3c', 'out'], [.42, 'n3c', 'io']],
+        hits: [[.07, .12, 1, 115, -26, 80], [.17, .23, 1, 125, -26, 80]], lunge: [.17, .23, 380], cancel: .27, next: 'n4' },
+  n4: { keys: [[.1, 'n4a', 'io'], [.27, 'n4a', 'lin'], [.32, 'n4b', 'out'], [.62, 'n4c', 'io']], hits: [[.27, .33, 3, 165, -12, 60]],
+        lunge: [.27, .32, 1100], cancel: .5, next: null, heavy: true, charge: [.08, .27] },
+  air: { keys: [[.06, 'aira', 'io'], [.13, 'airb', 'out'], [.3, 'airb', 'io']], hits: [[.06, .13, 2, 120, -30, 100]], cancel: .3, next: null }
+};
+const EASE = { io: x => x * x * (3 - 2 * x), out: x => 1 - Math.pow(1 - x, 3), lin: x => x };
+const wrapA = a => a - TAU * Math.round(a / TAU);
+function lerpPose(a, b, k, shortest) {
+  const o = {};
+  for (const f of POSE_KEYS) o[f] = a[f] + (shortest && f !== 'hx' && f !== 'hy' ? wrapA(b[f] - a[f]) : b[f] - a[f]) * k;
+  return o;
+}
+function atkPose(atk) {
+  const A = ATKS[atk.id];
+  let t0 = 0, p0 = atk.from;
+  for (const [t1, name, ez] of A.keys) {
+    const p1 = POSES[name];
+    if (atk.t <= t1) return lerpPose(p0, p1, EASE[ez](clamp((atk.t - t0) / (t1 - t0), 0, 1)));
+    t0 = t1; p0 = p1;
+  }
+  return Object.assign({}, p0);
+}
+function runPose(ph, k) {
+  const s = Math.sin(ph), leg = (q) => { const th = .75 * Math.sin(q) * k + .05; return [th, th - (.15 + .9 * Math.max(0, Math.cos(q))) * k]; };
+  const [lT, lS] = leg(ph), [rT, rS] = leg(ph + PI);
+  const bU = -.6 * s * k - .2;
+  return { hx: 2 * k, hy: -27 + 2 * k * Math.abs(s), t: PI - .1 - .38 * k, aU: .2 + .15 * s * k, aL: .95, bU, bL: bU + .7, lT, lS, rT, rS, sw: -1.95 + .08 * s };
+}
+function skeleton(p, P0) {
+  const f = p.face, bx = p.x + p.w / 2, by = p.y + p.h;
+  const d = (a, L) => [f * Math.sin(a) * L, Math.cos(a) * L], add = (a, v) => [a[0] + v[0], a[1] + v[1]];
+  const hip = [bx + f * P0.hx, by + P0.hy], neck = add(hip, d(P0.t, BONE.to)), head = add(neck, d(P0.t, BONE.hr + 2)), sh = add(hip, d(P0.t, BONE.to - 3));
+  const aE = add(sh, d(P0.aU, BONE.ua)), aH = add(aE, d(P0.aL, BONE.fa)), tip = add(aH, d(P0.sw, BONE.sw));
+  const bE = add(sh, d(P0.bU, BONE.ua)), bH = add(bE, d(P0.bL, BONE.fa));
+  const lK = add(hip, d(P0.lT, BONE.th)), lF = add(lK, d(P0.lS, BONE.sh)), rK = add(hip, d(P0.rT, BONE.th)), rF = add(rK, d(P0.rS, BONE.sh));
+  return { hip, neck, head, sh, aE, aH, tip, bE, bH, lK, lF, rK, rF };
+}
+
+// ---- 攻擊流程 ----
+function startAtk(id) {
+  const p = player, A = ATKS[id], first = POSES[A.keys[0][1]];
+  const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) || (stickId !== null && Math.abs(stickX) > .22 ? Math.sign(stickX) : 0);
+  if (dir) p.face = dir;
+  const from = {}; for (const f of POSE_KEYS) from[f] = (f === 'hx' || f === 'hy') ? p.pose[f] : first[f] + wrapA(p.pose[f] - first[f]);
+  p.atk = { id, t: 0, from, hit: [], queued: false };
+  p.trailNew = true;
+  if (id === 'n4') SFX.charge(); else SFX.swing(id);
+  if (id === 'air') { p.vy = Math.min(p.vy, -60); p.atkCd = .32; }
+}
+function updateAttack(dt) {
+  const p = player, atk = p.atk; if (!atk) return;
+  const A = ATKS[atk.id];
+  if (pressed.attack && atk.t > 0) atk.queued = true;   // 出招那一下的按鍵不算「預約下一段」
+  atk.t += dt;
+  // 往前踏步（原神的普攻也會往前移一點）
+  if (A.lunge && atk.t >= A.lunge[0] && atk.t <= A.lunge[1]) p.vx = p.face * A.lunge[2];
+  // 蓄力：光點往劍尖吸過去
+  if (A.charge && atk.t > A.charge[0] && atk.t < A.charge[1] && p.J) {
+    const [tx, ty] = p.J.tip, a = rand(0, TAU), r = rand(40, 80);
+    parts.push({ x: tx + Math.cos(a) * r, y: ty + Math.sin(a) * r, vx: -Math.cos(a) * r * 5, vy: -Math.sin(a) * r * 5, life: .2, max: .2, c: '255,90,160', r: rand(2, 3.5) });
+  }
+  // 判定：每個攻擊段只打中一次
+  A.hits.forEach(([t0, t1, dmg, w, dy, h], i) => {
+    if (atk.t < t0 || atk.t > t1 + .012) return;
+    const hb = { x: p.face > 0 ? p.x + p.w - 10 : p.x + 10 - w, y: p.y + dy, w, h };
+    if (!atk.hit[i] && boss.st !== 'dead' && boss.st !== 'roar' && overlap(hb, boss)) {
+      atk.hit[i] = true; damageBoss(dmg, hb); hitFX(hb, A.heavy);
+    }
+    for (const hz of hazards) if ((hz.type === 'icicle' || hz.type === 'shard') && !hz.dead && hz.active !== false && overlap(hb, hzBox(hz))) { hz.dead = true; shatter(hz.x, hz.y, 8); inkSplash(hz.x, hz.y, p.face, 6, false); SFX.shatter(); }
+  });
+  // 劍的殘影：在出招的時間裡記錄劍身的位置
+  const on = A.hits.some(([t0, t1]) => atk.t >= t0 - .01 && atk.t <= t1 + .03);
+  if (on && p.J) {
+    if (p.trailNew || !p.trails.length) { p.trails.push({ segs: [], age: 0, heavy: !!A.heavy }); p.trailNew = false; }
+    const tr = p.trails[p.trails.length - 1]; tr.age = 0;
+    const [hx, hy] = p.J.aH, [tx, ty] = p.J.tip;
+    tr.segs.push([hx + (tx - hx) * .25, hy + (ty - hy) * .25, tx, ty]);
+  } else p.trailNew = true;
+  // 接下一段：在可取消的時間點之後，有按（或一直按住）攻擊就接
+  const end = A.keys[A.keys.length - 1][0];
+  if (A.next && atk.t >= A.cancel && (atk.queued || keys.attack) && p.ground) startAtk(A.next);
+  else if (atk.t >= end) p.atk = null;                  // 沒接上：連段結束，下次從第一段開始
+}
+
+// ---- 打擊特效：墨水噴濺、斬擊線、衝擊幀 ----
+let impactT = 0, impactX = 0, impactY = 0;
+function hitFX(hb, heavy) {
+  const b = boss, p = player;
+  const x = clamp(hb.x + hb.w / 2, b.x + 10, b.x + b.w - 10), y = clamp(hb.y + hb.h / 2, b.y + 20, b.y + b.h - 10);
+  inkSplash(x, y, p.face, heavy ? 34 : 14, heavy);
+  parts.push({ cut: true, x, y, ang: (heavy ? 0 : rand(-.7, .7)) + (p.face < 0 ? PI : 0), len: heavy ? 320 : 170, life: heavy ? .22 : .14, max: heavy ? .22 : .14 });
+  hitstop = Math.max(hitstop, heavy ? .14 : .06); shake = Math.max(shake, heavy ? 15 : 5);
+  if (heavy) { impactT = .1; impactX = x; impactY = y; SFX.heavy(); }
+}
+function inkSplash(x, y, dir, n, big) {
+  const cols = ['255,61,139', '255,61,139', '255,255,255', '120,20,70'];
+  for (let i = 0; i < n; i++) {
+    const a = rand(-.9, .9) + (dir < 0 ? PI : 0), s = rand(150, big ? 900 : 520);
+    parts.push({ ink: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - rand(0, 160), life: rand(.25, big ? .7 : .45), max: .7, c: cols[i % 4], r: rand(2, big ? 9 : 6), grav: 1, seed: Math.random() * 9 });
+  }
+}
+
+// ---- 畫主角 ----
+function drawPlayer() {
+  const p = player, J = p.J; if (!J) return;
+  // 劍的殘影：外圈粉紅、內圈白
+  for (const tr of p.trails) {
+    const a = 1 - tr.age / .17; if (a <= 0 || tr.segs.length < 2) continue;
+    for (const [col, shrink] of [[`rgba(255,61,139,${a * .85})`, 0], [`rgba(255,255,255,${a})`, .35]]) {
+      g.fillStyle = col; g.beginPath();
+      tr.segs.forEach((s, i) => { const k = shrink + (1 - shrink) * (i / (tr.segs.length - 1)) * .3; const x = s[0] + (s[2] - s[0]) * k, y = s[1] + (s[3] - s[1]) * k; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      for (let i = tr.segs.length - 1; i >= 0; i--) g.lineTo(tr.segs[i][2], tr.segs[i][3]);
+      g.closePath(); g.fill();
+    }
+  }
+  // 衝刺和突刺時的粉紅殘像
+  for (const gh of p.ghosts) stick(gh.J, `rgba(255,61,139,${gh.life / .2 * .5})`, `rgba(255,61,139,${gh.life / .2 * .3})`, 3.5);
+  if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
+  // 紅圍巾
+  g.strokeStyle = '#e0364e'; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.4, y = s.y + i * .9 + Math.sin(timer * 11 + i * .8) * 1.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  stick(J, '#f4f7ff', '#a9b6d4', 4.2);
+  // 第四段蓄力：劍尖越來越亮
+  if (p.atk && ATKS[p.atk.id].charge) {
+    const [c0, c1] = ATKS[p.atk.id].charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
+    if (k > 0) { const [tx, ty] = J.tip, gr = g.createRadialGradient(tx, ty, 0, tx, ty, 10 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.35, `rgba(255,61,139,${.8 * k})`); gr.addColorStop(1, 'rgba(255,61,139,0)'); g.fillStyle = gr; g.fillRect(tx - 40, ty - 40, 80, 80); }
+  }
+}
+function stick(J, col, back, lw) {
+  const L = (a, b, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); };
+  const P = (pts, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); pts.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); };
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  P([J.sh, J.bE, J.bH], lw * .85, back); P([J.hip, J.rK, J.rF], lw, back);            // 後面的手腳顏色比較暗，看得出前後
+  L(J.hip, J.neck, lw * 1.25, col);
+  P([J.hip, J.lK, J.lF], lw, col);
+  g.fillStyle = col; g.beginPath(); g.arc(J.head[0], J.head[1], BONE.hr, 0, 7); g.fill();
+  P([J.sh, J.aE, J.aH], lw * .85, col);
+  // 劍：細長的刀身
+  const [hx, hy] = J.aH, [tx, ty] = J.tip, nx = (ty - hy) / BONE.sw, ny = -(tx - hx) / BONE.sw;
+  g.fillStyle = col === '#f4f7ff' ? '#dff3ff' : col; g.beginPath();
+  g.moveTo(hx + nx * 2.2, hy + ny * 2.2); g.lineTo(tx, ty); g.lineTo(hx - nx * 2.2, hy - ny * 2.2); g.closePath(); g.fill();
+  L([hx + nx * 5, hy + ny * 5], [hx - nx * 5, hy - ny * 5], 2.5, col);                  // 護手
+}
+
 const GRAV = 1900, RUN = 270, JUMP = 640, JUMP2 = 560, DASH = 720;
 function updatePlayer(dt) {
   const p = player;
@@ -258,24 +450,26 @@ function updatePlayer(dt) {
   if (pressed.jump) p.jumpBuf = .12;
 
   if (p.dashT > 0) {                                    // 衝刺中：直線移動、不受重力、無敵
-    p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0;
+    p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0; p.atk = null;
     if (Math.random() < .7) parts.push({ x: p.x + p.w / 2, y: p.y + rand(8, p.h - 6), vx: -p.face * rand(40, 120), vy: rand(-20, 20), life: .3, max: .3, c: '170,210,255', r: rand(1.5, 3) });
   } else {
     let dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), mag = 1;
     if (stickId !== null && Math.abs(stickX) > .22) { dir = Math.sign(stickX); mag = Math.min(1, .35 + (Math.abs(stickX) - .22) / .5); }   // 搖桿推越多跑越快
-    if (p.hurtT <= 0) {
+    if (p.atk && p.ground) p.vx *= Math.exp(-dt * 16);   // 地面普攻時站穩，不能邊跑邊砍（往前踏步另外算）
+    else if (p.hurtT <= 0) {
       p.vx += (dir * RUN * mag - p.vx) * Math.min(1, dt * (p.ground ? 22 : 10));   // 加速、減速有一點慣性
-      if (dir) p.face = dir;
+      if (dir && !p.atk) p.face = dir;
     }
     // 跳躍：離開地面後 0.1 秒內還能跳（土狼時間），提早按也會記住 0.12 秒（緩衝）
-    if (p.jumpBuf > 0 && (p.ground || p.coyote > 0)) { p.vy = -JUMP; p.ground = false; p.coyote = 0; p.jumpBuf = 0; SFX.jump(); dust(p.x + p.w / 2, p.y + p.h, 6); }
-    else if (p.jumpBuf > 0 && p.jumps > 0) { p.vy = -JUMP2; p.jumps--; p.jumpBuf = 0; SFX.jump(); ring(p.x + p.w / 2, p.y + p.h, '200,225,255'); }
+    if (p.jumpBuf > 0 && (p.ground || p.coyote > 0)) { p.atk = null; p.vy = -JUMP; p.ground = false; p.coyote = 0; p.jumpBuf = 0; SFX.jump(); dust(p.x + p.w / 2, p.y + p.h, 6); }
+    else if (p.jumpBuf > 0 && p.jumps > 0) { p.atk = null; p.vy = -JUMP2; p.jumps--; p.jumpBuf = 0; SFX.jump(); ring(p.x + p.w / 2, p.y + p.h, '200,225,255'); }
     if (!keys.jump && p.vy < -260) p.vy = -260;        // 放開跳鍵就跳比較低
     p.vy += GRAV * dt;
-    if (pressed.dash && p.dashCd <= 0) { p.dashT = .2; p.dashCd = .55; p.inv = Math.max(p.inv, .22); SFX.dash(); }
+    if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.inv = Math.max(p.inv, .22); SFX.dash(); }
     if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { startCut(); return; }
-    if (pressed.attack && p.atkCd <= 0) { p.atkT = .16; p.atkCd = .28; p.atkHit = false; SFX.slash(); }
+    if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
   }
+  updateAttack(dt);
   const prevB = p.y + p.h;
   p.x += p.vx * dt; p.y += p.vy * dt;
   p.x = clamp(p.x, 8, VW - 8 - p.w);
@@ -287,26 +481,28 @@ function updatePlayer(dt) {
   if (land !== null) { if (land === GROUND) p.onPlat = null; p.y = land - p.h; p.vy = 0; p.ground = true; p.jumps = 1; if (!wasGround) dust(p.x + p.w / 2, land, 4); }
   else { if (wasGround) p.coyote = .1; p.ground = false; p.onPlat = null; }
 
-  // 攻擊判定：前方一個長方形，一次揮劍只算打中一次
-  if (p.atkT > 0) {
-    p.atkT -= dt;
-    const hb = { x: p.face > 0 ? p.x + p.w - 6 : p.x - 104, y: p.y - 22, w: 110, h: p.h + 40 };   // 攻擊範圍：往前 110 像素
-    if (!p.atkHit && boss.st !== 'dead' && boss.st !== 'roar' && overlap(hb, boss)) {
-      p.atkHit = true; damageBoss(1 + (p.ground ? 0 : 1), hb);   // 空中攻擊傷害比較高
-      p.vx -= p.face * 120;                              // 打到會有一點反作用力
-    }
-    // 打碎冰柱和冰晶彈
-    for (const h of hazards) if ((h.type === 'icicle' || h.type === 'shard') && !h.dead && h.active !== false && overlap(hb, hzBox(h))) { h.dead = true; shatter(h.x, h.y, 8); SFX.shatter(); }
-  }
-
-  // 圍巾：記下最近的位置，畫成飄在後面的布
-  p.scarf.unshift({ x: p.x + p.w / 2, y: p.y + 16 }); if (p.scarf.length > 9) p.scarf.pop();
+  // 選這一格要用的姿勢：普攻照關鍵影格；其他狀態用平滑過渡
+  let target;
+  if (p.atk) target = atkPose(p.atk);
+  else if (p.dashT > 0) target = POSES.dash;
+  else if (p.hurtT > 0) target = POSES.hurt;
+  else if (!p.ground) target = p.vy < 0 ? POSES.jump : POSES.fall;
+  else if (Math.abs(p.vx) > 30) { p.runPh += dt * Math.abs(p.vx) / 21; target = runPose(p.runPh, Math.min(1, Math.abs(p.vx) / RUN)); }
+  else { target = Object.assign({}, IDLE); target.hy += Math.sin(timer * 2.5) * .7; }
+  p.pose = p.atk ? target : lerpPose(p.pose, target, 1 - Math.exp(-dt * 26), true);
+  p.J = skeleton(p, p.pose);
+  // 圍巾：記下脖子最近的位置，畫成飄在後面的布
+  p.scarf.unshift({ x: p.J.neck[0], y: p.J.neck[1] + 2 }); if (p.scarf.length > 11) p.scarf.pop();
+  // 殘像、劍的殘影隨時間消失
+  if (p.dashT > 0 || (p.atk && p.atk.id === 'n4' && p.atk.t > .26 && p.atk.t < .38)) { p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = .022; p.ghosts.push({ J: p.J, life: .2 }); } }
+  for (const gh of p.ghosts) gh.life -= dt; p.ghosts = p.ghosts.filter(gh => gh.life > 0);
+  for (const tr of p.trails) tr.age += dt; p.trails = p.trails.filter(tr => tr.age < .17);
 }
 
 function hurtPlayer(dmg, fromX) {
   const p = player;
   if (p.inv > 0 || state !== 'play') return;
-  p.hp -= dmg; hitsTaken++; p.inv = 1.4; p.hurtT = .25;
+  p.hp -= dmg; hitsTaken++; p.inv = 1.4; p.hurtT = .25; p.atk = null;
   p.vx = (p.x + p.w / 2 < fromX ? -1 : 1) * 380; p.vy = -380; p.ground = false;
   hitstop = .12; shake = Math.max(shake, 10); flash = .25; SFX.hurt();
   shatter(p.x + p.w / 2, p.y + p.h / 2, 10, '255,120,140');
@@ -497,7 +693,7 @@ function ring(x, y, c, delay = 0) { parts.push({ ring: true, x, y, life: .45 + d
 function updateParts(dt) {
   for (const q of parts) {
     q.life -= dt;
-    if (q.ring) continue;
+    if (q.ring || q.cut) continue;
     q.x += q.vx * dt; q.y += q.vy * dt;
     if (q.grav) q.vy += 900 * dt; else q.vy *= .96;
   }
@@ -545,37 +741,6 @@ const BG = document.createElement('canvas'); BG.width = VW * 1.5; BG.height = VH
   b.fillStyle = 'rgba(255,255,255,.8)'; b.fillRect(0, GROUND, VW, 2);
   for (let i = 0; i < 40; i++) { b.fillStyle = 'rgba(120,145,200,.25)'; b.beginPath(); b.ellipse(rand(0, VW), rand(GROUND + 12, VH), rand(20, 60), rand(2, 5), 0, 0, 7); b.fill(); }
 })();
-
-function drawPlayer() {
-  const p = player, cx = p.x + p.w / 2, blink = p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0;
-  if (blink) return;
-  g.save();
-  // 紅圍巾（畫在身體後面）
-  g.strokeStyle = '#d6384a'; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.6, y = s.y + i * 1.2 + Math.sin(timer * 10 + i) * 1.5; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-  // 斗篷身體
-  const sq = p.ground ? 1 : (p.vy < 0 ? 1.06 : .96);      // 跳起來拉長、落下壓扁一點
-  g.translate(cx, p.y + p.h); g.scale(p.face * (2 - sq) * 1.22, sq * 1.22);   // 主角放大 1.22 倍
-  g.fillStyle = '#26345e';
-  g.beginPath(); g.moveTo(-13, 0); g.lineTo(-10, -30); g.quadraticCurveTo(0, -36, 10, -30); g.lineTo(13, 0); g.closePath(); g.fill();
-  g.fillStyle = '#1b2547'; g.fillRect(-9, -4, 7, 4); g.fillRect(3, -4, 7, 4);   // 腳
-  // 頭、頭髮
-  g.fillStyle = '#f6dcc8'; g.beginPath(); g.arc(0, -36, 10, 0, 7); g.fill();
-  g.fillStyle = '#3a2a2a'; g.beginPath(); g.arc(-1, -39, 10.5, Math.PI * .95, Math.PI * 2.05); g.fill();
-  g.fillRect(-11, -39, 5, 10);
-  g.fillStyle = '#1d1d2a'; g.fillRect(4, -37, 2, 3);                              // 眼睛
-  g.fillStyle = '#d6384a'; g.fillRect(-9, -28, 18, 5);                            // 圍巾
-  g.restore();
-  // 劍光：半月形的弧
-  if (p.atkT > 0) {
-    const k = 1 - p.atkT / .16, ax = cx + p.face * 18, ay = p.y + p.h / 2 - 4;
-    g.save(); g.translate(ax, ay); g.scale(p.face, 1);
-    g.globalAlpha = 1 - k * .7;
-    const grd = g.createLinearGradient(0, -70, 100, 70); grd.addColorStop(0, 'rgba(255,255,255,0)'); grd.addColorStop(.5, 'rgba(235,245,255,.95)'); grd.addColorStop(1, 'rgba(160,210,255,.4)');
-    g.fillStyle = grd; g.beginPath(); g.arc(4, 0, 88, -1.1 + k * .4, 1.1 + k * .4); g.arc(-16, 0, 72, 1.0 + k * .4, -1.0 + k * .4, true); g.fill();
-    g.restore();
-  }
-}
 
 function drawBoss() {
   const b = boss, P2 = b.phase === 2;
@@ -695,6 +860,18 @@ function drawParts() {
       g.strokeStyle = `rgba(${q.c},${1 - k})`; g.lineWidth = 3 * (1 - k) + 1;
       g.beginPath(); g.arc(q.x, q.y, 6 + k * 70, 0, 7); g.stroke(); continue;
     }
+    if (q.ink) {                                         // 墨水：沿著飛行方向拉長的橢圓
+      const sp = Math.hypot(q.vx, q.vy), a = Math.atan2(q.vy, q.vx), k = q.life / q.max;
+      g.save(); g.translate(q.x, q.y); g.rotate(a); g.fillStyle = `rgba(${q.c},${Math.min(1, k * 1.8)})`;
+      g.beginPath(); g.ellipse(0, 0, q.r * (1 + sp / 260), q.r * (.55 + .25 * Math.sin(q.seed)), 0, 0, 7); g.fill(); g.restore(); continue;
+    }
+    if (q.cut) {                                         // 斬擊線：一條很細很長、中間粗兩頭尖的線
+      const k = 1 - q.life / q.max, L = q.len * (.35 + .65 * Math.min(1, k * 4)), w = 6 * (1 - k) + 1;
+      g.save(); g.translate(q.x, q.y); g.rotate(q.ang); g.globalAlpha = 1 - k * k;
+      g.fillStyle = '#ff3d8b'; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w); g.lineTo(L / 2, 0); g.lineTo(0, w); g.fill();
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w * .4); g.lineTo(L / 2, 0); g.lineTo(0, w * .4); g.fill();
+      g.restore(); continue;
+    }
     if (q.puff) { const k = q.life / q.max; g.fillStyle = `rgba(${q.c},${k * .35})`; g.beginPath(); g.arc(q.x, q.y, q.r * (2 - k), 0, 7); g.fill(); continue; }
     g.fillStyle = `rgba(${q.c},${Math.min(1, q.life / q.max * 1.5)})`;
     g.fillRect(q.x - q.r / 2, q.y - q.r / 2, q.r, q.r);
@@ -782,6 +959,7 @@ function draw() {
   g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
   const sx = shake > 0 ? rand(-shake, shake) : 0, sy = shake > 0 ? rand(-shake, shake) : 0;
   g.save(); g.translate(sx, sy);
+  if (impactT > 0) { const z = 1 + .07 * impactT / .1; g.translate(impactX, impactY); g.scale(z, z); g.translate(-impactX, -impactY); }   // 重擊瞬間鏡頭往打擊點推近
   g.drawImage(BG, -20 - offX, -20, VW + 40 + offX * 2, VH + 40);
   const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
   if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
@@ -798,12 +976,24 @@ function draw() {
   g.restore();
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
   if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .8})`; g.fillRect(0, 0, SW, SH); }
+  // 衝擊幀：前半段整個畫面顏色反轉，後半段粉紅色＋放射狀的集中線
+  if (impactT > 0) {
+    const sc = toScreen({ x: impactX, y: impactY, w: 0, h: 0 }), inv = impactT > .05;
+    if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, SW, SH); g.globalCompositeOperation = 'source-over'; }
+    else { g.fillStyle = 'rgba(255,61,139,.25)'; g.fillRect(0, 0, SW, SH); }
+    g.fillStyle = inv ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.8)';
+    for (let i = 0; i < 26; i++) {
+      const a = i / 26 * TAU + rand(-.08, .08), r0 = rand(70, 140), r1 = Math.max(SW, SH), w = rand(.006, .02);
+      g.beginPath(); g.moveTo(sc.x + Math.cos(a) * r0, sc.y + Math.sin(a) * r0);
+      g.lineTo(sc.x + Math.cos(a - w) * r1, sc.y + Math.sin(a - w) * r1); g.lineTo(sc.x + Math.cos(a + w) * r1, sc.y + Math.sin(a + w) * r1); g.fill();
+    }
+  }
 
   if (state === 'title') {
     drawCenterText([['霜之巨像', 64, '#eef4ff', 220], ['橫向動作 Boss 戰', 20, '#9fb6e8', 262],
       [isTouch ? '點一下開始' : '按任意鍵或點一下開始', 22, '#ffe7a8', 340],
       [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳（可二段跳）／衝刺（無敵）／奧義' : '←→ 移動　空白鍵 跳（可二段跳）　J 攻擊　K 衝刺（無敵）　L 奧義', 15, '#c9d6f5', 390],
-      ['Boss 頭上出現「！」就是要出招了；出完招會喘氣「…」，那時候最好打', 15, '#c9d6f5', 416], [isTouch ? '打中 Boss 會累積能量，集滿按「奧義」放大招' : '打中 Boss 會累積能量，集滿按 L 放奧義', 15, '#ffe7a8', 442]]);
+      ['普攻是固定四段連擊（連按或按住攻擊）：斜劈→上挑→迴旋兩刀→蓄力突刺', 15, '#ffb3d1', 416], ['Boss 頭上出現「！」就是要出招了；出完招會喘氣「…」，那時候最好打', 15, '#c9d6f5', 442], [isTouch ? '打中 Boss 會累積能量，集滿按「奧義」放大招' : '打中 Boss 會累積能量，集滿按 L 放奧義', 15, '#ffe7a8', 468]]);
   } else {
     drawUI();
     if (state === 'win' && boss.t < 2) drawCenterText([['討伐成功！', 56, '#ffe7a8', 230], [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 280],
@@ -1192,6 +1382,7 @@ const STEP = 1 / 120;
 function frame(now) {
   let dt = Math.min(.05, (now - last) / 1000); last = now;
   for (const s of snow) { s.y += (20 + s.z * 50) * dt; s.x += Math.sin(now / 1000 + s.ph) * 8 * dt; if (s.y > VH) { s.y = -4; s.x = rand(0, VW); } }
+  impactT = Math.max(0, impactT - dt);                 // 衝擊幀用真實時間倒數（打擊停頓時也會走）
   if (cut) { updateCut(dt); draw(); requestAnimationFrame(frame); return; }   // 奧義演出中：2D 遊戲暫停
   if (state === 'play' || state === 'win' || state === 'lose') {
     if (hitstop > 0) { hitstop -= dt; dt = 0; }          // 打中的瞬間停頓一下，打擊感比較強
