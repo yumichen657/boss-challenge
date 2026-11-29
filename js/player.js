@@ -94,7 +94,7 @@ function stick(J, col, back, lw) {
   L([hx + nx * 5, hy + ny * 5], [hx - nx * 5, hy - ny * 5], 2.5, col);                  // 護手
 }
 
-const GRAV = 1900, RUN = 270, JUMP = 640, JUMP2 = 560, DASH = 720;
+const GRAV = 1900, RUN = 270, JUMP = 730, JUMP2 = 639, DASH = 720;   // 跳躍高度 ∝ 速度²：高度 ×1.3 → 速度 ×√1.3（約 1.14）
 function updatePlayer(dt) {
   const p = player;
   p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt;
@@ -117,7 +117,7 @@ function updatePlayer(dt) {
     // 跳躍：離開地面後 0.1 秒內還能跳（土狼時間），提早按也會記住 0.12 秒（緩衝）
     if (p.jumpBuf > 0 && (p.ground || p.coyote > 0)) { p.atk = null; p.vy = -JUMP; p.ground = false; p.coyote = 0; p.jumpBuf = 0; SFX.jump(); dust(p.x + p.w / 2, p.y + p.h, 6); }
     else if (p.jumpBuf > 0 && p.jumps > 0) { p.atk = null; p.vy = -JUMP2; p.jumps--; p.jumpBuf = 0; SFX.jump(); ring(p.x + p.w / 2, p.y + p.h, '200,225,255'); }
-    if (!keys.jump && p.vy < -260) p.vy = -260;        // 放開跳鍵就跳比較低
+    if (!keys.jump && p.vy < -296) p.vy = -296;        // 放開跳鍵就跳比較低（260×1.14）
     p.vy += GRAV * dt;
     if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.inv = Math.max(p.inv, .22); SFX.dash(); }
       if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
