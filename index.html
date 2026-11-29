@@ -139,7 +139,7 @@
 // 霜之巨像 —— 橫向動作 Boss 戰
 // 操作：←→ 移動、空白鍵 / ↑ / W 跳（可二段跳）、J / X 攻擊、K / C / Shift 衝刺（衝刺中無敵）
 // =====================================================================
-const cv = document.getElementById('game'), g = cv.getContext('2d');
+const cv = document.getElementById('game'); let g = cv.getContext('2d');   // g 會暫時切換到發光層，所以用 let
 const VW = 1440, VH = 810, GROUND = 740;          // 場地大小（比原本大 1.5 倍＝鏡頭拉遠），實際會依螢幕縮放
 let scale = 1, dpr = 1, SW = 960, SH = 540, offX = 0, offY = 0, UIU = 1, BAND = 0;
 // 填滿整個螢幕：用螢幕寬度決定縮放，畫面比較寬的手機就把上方天空裁掉一點（最多 200），
@@ -448,6 +448,7 @@ function updateAttack(dt) {
     const tr = p.trails[p.trails.length - 1]; tr.age = 0;
     const [hx, hy] = p.J.aH, [tx, ty] = p.J.tip;
     tr.segs.push([hx + (tx - hx) * .25, hy + (ty - hy) * .25, tx, ty]);
+    if (Math.random() < .5) glint(tx + rand(-6, 6), ty + rand(-6, 6), TH().main, rand(-40, 40), rand(-60, 10), rand(.25, .5));   // 劍尖灑出亮晶晶
   } else p.trailNew = true;
   // 接下一段：在可取消的時間點之後，有按（或一直按住）攻擊就接
   const end = A.keys[A.keys.length - 1][0];
@@ -461,6 +462,12 @@ function hitFX(hb, heavy) {
   const b = boss, p = player;
   const x = clamp(hb.x + hb.w / 2, b.x + 10, b.x + b.w - 10), y = clamp(hb.y + hb.h / 2, b.y + 20, b.y + b.h - 10);
   inkSplash(x, y, p.face, heavy ? 34 : 14, heavy);
+  // 火花往打擊方向噴、十字光芒、衝擊波圈、亮晶晶
+  spark(x, y, heavy ? 36 : 14, TH().main, heavy ? 1100 : 750, heavy ? 1.1 : .8, p.face < 0 ? PI : 0);
+  spark(x, y, heavy ? 10 : 4, '255,255,255', 500, PI);
+  flare(x, y, heavy ? 150 : 70, TH().main, heavy ? .3 : .18);
+  if (heavy) { parts.push({ ring: true, big: true, x, y, life: .35, max: .35, c: TH().main }); parts.push({ ring: true, big: true, x, y, life: .5, max: .35, c: '255,255,255' }); }
+  for (let i = 0; i < (heavy ? 10 : 4); i++) glint(x + rand(-30, 30), y + rand(-30, 30), TH().main, rand(-80, 80), rand(-120, -20), rand(.3, .6));
   parts.push({ cut: true, x, y, ang: (heavy ? 0 : rand(-.7, .7)) + (p.face < 0 ? PI : 0), len: heavy ? 320 : 170, life: heavy ? .22 : .14, max: heavy ? .22 : .14 });
   hitstop = Math.max(hitstop, heavy ? .14 : .06); shake = Math.max(shake, heavy ? 15 : 5);
   if (heavy) { impactT = .1; impactX = x; impactY = y; SFX.heavy(); }
@@ -473,19 +480,146 @@ function inkSplash(x, y, dir, n, big) {
   }
 }
 
+// =====================================================================
+// 華麗特效：發光層（Bloom）＋火花、光芒、閃電、亮晶晶、冰碎片
+//
+// 發光（Bloom）的原理：把「會發光的東西」另外畫在一張 1/3 大小的小畫布上，
+// 再把它放大、模糊，用「相加」的方式疊回畫面 → 亮的地方會往外暈開，像真的在發光
+// =====================================================================
+function spark(x, y, n, c, spd = 700, spread = PI, dir = 0) {   // 火花：細長的亮線，越飛越慢
+  for (let i = 0; i < n; i++) {
+    const a = dir + rand(-spread, spread), s = rand(spd * .35, spd);
+    parts.push({ spark: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 6, gv: 500, life: rand(.18, .45), max: .45, c, w: rand(1.2, 2.6) });
+  }
+}
+function flare(x, y, size, c, life = .22) {                     // 光芒：十字星形的閃光
+  parts.push({ star: true, x, y, size, c, life, max: life, rot: rand(-.3, .3) });
+}
+function glint(x, y, c, vx = 0, vy = 0, life = .45) {           // 亮晶晶：會一閃一閃的小星星
+  parts.push({ glint: true, x, y, vx, vy, drag: 3, life, max: life, c, s: rand(3, 6), ph: rand(0, 6) });
+}
+// 閃電：把直線一直對半切、中點隨機偏移（中點位移法），再長出幾條分岔
+function makeBolt(x0, y0, x1, y1, disp, depth = 5) {
+  let pts = [[x0, y0], [x1, y1]];
+  for (let d = 0; d < depth; d++) {
+    const np = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1;
+      const off = rand(-disp, disp);
+      np.push([(ax + bx) / 2 + (-(by - ay) / L) * off, (ay + by) / 2 + ((bx - ax) / L) * off], [bx, by]);
+    }
+    pts = np; disp *= .55;
+  }
+  return pts;
+}
+function bolt(x0, y0, x1, y1, c, w = 3, life = .25, branches = 2) {
+  const L = Math.hypot(x1 - x0, y1 - y0), main = makeBolt(x0, y0, x1, y1, L * .18);
+  parts.push({ bolt: true, pts: main, c, w, life, max: life });
+  for (let b = 0; b < branches; b++) {
+    const [bx, by] = main[Math.floor(rand(.2, .8) * main.length)], a = Math.atan2(y1 - y0, x1 - x0) + rand(-1, 1), l = L * rand(.15, .35);
+    parts.push({ bolt: true, pts: makeBolt(bx, by, bx + Math.cos(a) * l, by + Math.sin(a) * l, l * .25, 4), c, w: w * .55, life: life * .8, max: life });
+  }
+}
+// 冰碎片改成會旋轉的菱形
+function shatter(x, y, n, c = '200,235,255') {
+  for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(80, 340); parts.push({ shard: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 140, life: rand(.4, .8), max: .8, c, r: rand(2.5, 6), grav: 1, rot: rand(0, 6), vr: rand(-14, 14) }); }
+}
+
+// ---- 每一種粒子怎麼畫（glow＝畫在發光層上的版本） ----
+function drawPart(q, glow) {
+  const k = q.life / q.max;
+  if (q.spark) {
+    const L = Math.hypot(q.vx, q.vy) * .035 + 2;
+    const a = Math.atan2(q.vy, q.vx);
+    g.strokeStyle = glow ? `rgba(${q.c},${k})` : `rgba(255,255,255,${Math.min(1, k * 1.6)})`;
+    g.lineWidth = q.w * (glow ? 2.6 : 1); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x - Math.cos(a) * L, q.y - Math.sin(a) * L); g.stroke();
+    return true;
+  }
+  if (q.star) {
+    const t = 1 - k, s = q.size * (.5 + .8 * EASE.out(Math.min(1, t * 3))), al = k * k;
+    g.save(); g.translate(q.x, q.y); g.rotate(q.rot);
+    for (const [len, wid, col] of [[s, s * .07, glow ? `rgba(${q.c},${al})` : `rgba(255,255,255,${al})`], [s * .55, s * .045, `rgba(255,255,255,${al})`]]) {
+      g.fillStyle = col;
+      for (let r = 0; r < 2; r++) { g.rotate(PI / 2); g.beginPath(); g.moveTo(-len, 0); g.lineTo(0, -wid); g.lineTo(len, 0); g.lineTo(0, wid); g.fill(); }
+      g.rotate(PI / 4);
+      for (let r = 0; r < 2; r++) { g.rotate(PI / 2); g.beginPath(); g.moveTo(-len * .45, 0); g.lineTo(0, -wid * .6); g.lineTo(len * .45, 0); g.lineTo(0, wid * .6); g.fill(); }
+      if (glow) break;
+    }
+    const cg = g.createRadialGradient(0, 0, 0, 0, 0, s * .35); cg.addColorStop(0, `rgba(255,255,255,${al})`); cg.addColorStop(.4, `rgba(${q.c},${al * .7})`); cg.addColorStop(1, `rgba(${q.c},0)`);
+    g.fillStyle = cg; g.beginPath(); g.arc(0, 0, s * .35, 0, 7); g.fill();
+    g.restore(); return true;
+  }
+  if (q.bolt) {
+    const fl = .55 + .45 * Math.random();                          // 閃電會閃爍
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (const [w, col] of glow ? [[q.w * 4, `rgba(${q.c},${k * fl})`]] : [[q.w * 1.8, `rgba(${q.c},${k * fl})`], [q.w * .7, `rgba(255,255,255,${k * fl})`]]) {
+      g.strokeStyle = col; g.lineWidth = w; g.beginPath(); q.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
+    }
+    return true;
+  }
+  if (q.glint) {
+    const tw = .5 + .5 * Math.sin(q.ph + (q.max - q.life) * 30), s = q.s * (glow ? 2 : 1) * (.6 + .4 * tw), al = Math.min(1, k * 2) * tw;
+    g.fillStyle = glow ? `rgba(${q.c},${al})` : `rgba(255,255,255,${al})`;
+    g.beginPath(); g.moveTo(q.x - s, q.y); g.lineTo(q.x, q.y - s * .22); g.lineTo(q.x + s, q.y); g.lineTo(q.x, q.y + s * .22); g.fill();
+    g.beginPath(); g.moveTo(q.x, q.y - s); g.lineTo(q.x + s * .22, q.y); g.lineTo(q.x, q.y + s); g.lineTo(q.x - s * .22, q.y); g.fill();
+    return true;
+  }
+  if (q.shard) {
+    g.save(); g.translate(q.x, q.y); g.rotate(q.rot);
+    g.fillStyle = `rgba(${q.c},${Math.min(1, k * 1.5)})`;
+    g.beginPath(); g.moveTo(0, -q.r * 1.6); g.lineTo(q.r * .7, 0); g.lineTo(0, q.r * 1.6); g.lineTo(-q.r * .7, 0); g.fill();
+    if (!glow) { g.fillStyle = `rgba(255,255,255,${k})`; g.fillRect(-q.r * .2, -q.r, q.r * .35, q.r); }
+    g.restore(); return true;
+  }
+  return false;
+}
+
+// ---- 發光層 ----
+const GLOW_DIV = 3;
+const glowCv = document.createElement('canvas'), gg = glowCv.getContext('2d');
+const canFilter = typeof gg.filter === 'string';
+function drawEmissive() {
+  const p = player;
+  g.globalAlpha = .45; drawHazards(); g.globalAlpha = 1;          // 冰柱、衝擊波微微發光
+  drawMark();
+  if (p && p.J) {
+    drawTrails(true);
+    for (const gh of p.ghosts) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .9})`, `rgba(${TH().main},${gh.life / .2 * .6})`, 6);
+    // 出招、瞬移、強化中：劍身發光
+    const lit = p.atk || p.sdash || p.buffT > 0 || p.dashT > 0;
+    if (lit) { const [hx, hy] = p.J.aH, [tx, ty] = p.J.tip; g.strokeStyle = `rgba(${TH().main},.9)`; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx, hy); g.lineTo(tx, ty); g.stroke(); }
+    if (p.atk && ATKS[p.atk.id].charge) {
+      const [c0, c1] = ATKS[p.atk.id].charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
+      if (k > 0) { const [tx, ty] = p.J.tip; g.fillStyle = `rgba(${TH().main},${k})`; g.beginPath(); g.arc(tx, ty, 8 + 22 * k, 0, 7); g.fill(); }
+    }
+    if (p.buffT > 0) { const [hx, hy] = p.J.hip; g.fillStyle = `rgba(190,130,255,${.25 + .1 * Math.sin(timer * 9)})`; g.beginPath(); g.ellipse(hx, hy - 12, 26, 40, 0, 0, 7); g.fill(); }
+  }
+  drawParts(true);
+}
+function drawGlowLayer(sx, sy) {
+  if (state === 'title') return;
+  const w = Math.ceil(cv.width / GLOW_DIV), h = Math.ceil(cv.height / GLOW_DIV);
+  if (glowCv.width !== w || glowCv.height !== h) { glowCv.width = w; glowCv.height = h; }
+  gg.setTransform(1, 0, 0, 1, 0, 0); gg.clearRect(0, 0, w, h);
+  const s = scale * dpr / GLOW_DIV;
+  gg.setTransform(s, 0, 0, s, offX * s, offY * s);
+  gg.save(); gg.translate(sx, sy);
+  if (impactT > 0) { const z = 1 + .07 * impactT / .1; gg.translate(impactX, impactY); gg.scale(z, z); gg.translate(-impactX, -impactY); }
+  const main = g; g = gg;
+  try { drawEmissive(); } finally { g = main; }
+  gg.restore();
+  // 疊回主畫面：模糊的大光暈＋比較銳利的小光暈，都用「相加」
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter';
+  if (canFilter) { g.filter = `blur(${Math.round(4 * dpr)}px)`; g.globalAlpha = .95; g.drawImage(glowCv, 0, 0, cv.width, cv.height); g.filter = 'none'; }
+  g.globalAlpha = canFilter ? .55 : .8; g.drawImage(glowCv, 0, 0, cv.width, cv.height);
+  g.restore();
+}
+
 // ---- 畫主角 ----
 function drawPlayer() {
   const p = player, J = p.J; if (!J) return;
-  // 劍的殘影：外圈粉紅、內圈白
-  for (const tr of p.trails) {
-    const a = 1 - tr.age / .17; if (a <= 0 || tr.segs.length < 2) continue;
-    for (const [col, shrink] of [[`rgba(${TH().main},${a * .85})`, 0], [`rgba(255,255,255,${a})`, .35]]) {
-      g.fillStyle = col; g.beginPath();
-      tr.segs.forEach((s, i) => { const k = shrink + (1 - shrink) * (i / (tr.segs.length - 1)) * .3; const x = s[0] + (s[2] - s[0]) * k, y = s[1] + (s[3] - s[1]) * k; i ? g.lineTo(x, y) : g.moveTo(x, y); });
-      for (let i = tr.segs.length - 1; i >= 0; i--) g.lineTo(tr.segs[i][2], tr.segs[i][3]);
-      g.closePath(); g.fill();
-    }
-  }
+  drawTrails(false);
   // 衝刺和突刺時的粉紅殘像
   for (const gh of p.ghosts) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .5})`, `rgba(${TH().main},${gh.life / .2 * .3})`, 3.5);
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
@@ -504,6 +638,21 @@ function drawPlayer() {
   if (p.atk && ATKS[p.atk.id].charge) {
     const [c0, c1] = ATKS[p.atk.id].charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
     if (k > 0) { const [tx, ty] = J.tip, gr = g.createRadialGradient(tx, ty, 0, tx, ty, 10 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.35, `rgba(${TH().main},${.8 * k})`); gr.addColorStop(1, `rgba(${TH().main},0)`); g.fillStyle = gr; g.fillRect(tx - 40, ty - 40, 80, 80); }
+  }
+}
+// 劍的殘影：三層（外圈角色色 → 中間淡色 → 白色核心），發光層只畫外圈、而且畫得比較寬
+function drawTrails(glow) {
+  const p = player;
+  for (const tr of p.trails) {
+    const a = 1 - tr.age / .17; if (a <= 0 || tr.segs.length < 2) continue;
+    const layers = glow ? [[`rgba(${TH().main},${a})`, -.15]] :
+      [[`rgba(${TH().main},${a * .9})`, 0], [`rgba(${TH().main},${a * .5})`, .2], [`rgba(255,255,255,${a})`, .45]];
+    for (const [col, shrink] of layers) {
+      g.fillStyle = col; g.beginPath();
+      tr.segs.forEach((s, i) => { const k = shrink + (1 - shrink) * (i / (tr.segs.length - 1)) * .3; const x = s[0] + (s[2] - s[0]) * k, y = s[1] + (s[3] - s[1]) * k; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+      for (let i = tr.segs.length - 1; i >= 0; i--) { const sg = tr.segs[i], ex = glow ? 1.08 : 1; g.lineTo(sg[0] + (sg[2] - sg[0]) * ex, sg[1] + (sg[3] - sg[1]) * ex); }
+      g.closePath(); g.fill();
+    }
   }
 }
 function stick(J, col, back, lw) {
@@ -581,8 +730,8 @@ function placeMark(mx, my) {
   if (Math.abs(mx - cx) > 4) p.face = mx > cx ? 1 : -1;   // 轉身面向印記
   // 一道紫光從手上射到印記
   const [hx, hy] = p.J ? p.J.aH : [cx, cy];
-  parts.push({ cut: true, x: (hx + mx) / 2, y: (hy + my) / 2, ang: Math.atan2(my - hy, mx - hx), len: Math.hypot(mx - hx, my - hy) + 30, life: .16, max: .16 });
-  inkSplash(mx, my, p.face, 10, false);
+  bolt(hx, hy, mx, my, '190,130,255', 2.5, .22, 2);                // 一道紫色閃電射到印記
+  inkSplash(mx, my, p.face, 10, false); flare(mx, my, 90, '190,130,255', .25); spark(mx, my, 12, '200,150,255', 500, PI);
   SFX.mark();
   if (overlap({ x: mx - 30, y: my - 30, w: 60, h: 60 }, b) && b.st !== 'dead' && b.st !== 'roar') damageBoss(SK.markDmg, { x: mx - 30, y: my - 30, w: 60, h: 60 });
 }
@@ -613,6 +762,8 @@ function updateSkillDash(dt) {
     // 一道沿著路徑的長斬擊線
     const cx0 = d.x0 + p.w / 2, cy0 = d.y0 + p.h / 2, cx1 = p.x + p.w / 2, cy1 = p.y + p.h / 2;
     parts.push({ cut: true, x: (cx0 + cx1) / 2, y: (cy0 + cy1) / 2, ang: Math.atan2(cy1 - cy0, cx1 - cx0), len: Math.hypot(cx1 - cx0, cy1 - cy0) + 80, life: .22, max: .22 });
+    bolt(cx0, cy0, cx1, cy1, '190,130,255', 3.5, .3, 3); bolt(cx0, cy0, cx1, cy1, '230,200,255', 1.5, .2, 1);   // 路徑上留下紫色閃電
+    flare(cx1, cy1, 110, '190,130,255', .25); spark(cx1, cy1, 18, '200,150,255', 700, PI);
     p.sdash = null; p.vy = p.ground ? 0 : -180; p.vx = p.face * 120; p.jumps = Math.max(p.jumps, 1);
   }
 }
@@ -629,6 +780,11 @@ function yuanBurst() {
   const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
   for (let i = 0; i < 3; i++) ring(cx, cy, '200,150,255', i * .12);
   inkSplash(cx, cy, 1, 18, true); inkSplash(cx, cy, -1, 18, true);
+  flare(cx, cy, 260, '190,130,255', .5);
+  for (let i = 0; i < 6; i++) {                          // 天上劈下六道紫雷
+    const x = cx + rand(-320, 320), gy = surfaceY(x);
+    setTimeout(() => { if (state !== 'play') return; bolt(x + rand(-60, 60), -20, x, gy, '190,130,255', 4, .35, 3); flare(x, gy - 6, 120, '200,150,255', .3); spark(x, gy - 6, 14, '210,170,255', 700, .9, -PI / 2); shake = Math.max(shake, 6); tone(80, .25, 'sawtooth', .08, .5); }, 120 + i * 90);
+  }
 }
 function updateYuan(dt) {
   const p = player;
@@ -636,6 +792,10 @@ function updateYuan(dt) {
   if (p.charges < SK.cap) { p.chargeT += dt; if (p.chargeT >= SK.cd) { p.charges++; p.chargeT = 0; SFX.ready(); } } else p.chargeT = 0;
   if (p.mark) { p.mark.life -= dt; p.mark.age += dt; if (p.mark.life <= 0) p.mark = null; }
   p.buffT = Math.max(0, p.buffT - dt);
+  if (p.buffT > 0 && Math.random() < dt * 5 && p.J) {   // 強化中：身邊偶爾劈出小電弧
+    const [hx, hy] = p.J.hip, a = rand(0, TAU), r = rand(22, 40);
+    bolt(hx + Math.cos(a) * 8, hy - 14 + Math.sin(a) * 8, hx + Math.cos(a) * r, hy - 14 + Math.sin(a) * r, '200,150,255', 1.4, .12, 0);
+  }
   if (p.buffT > 0 && Math.random() < dt * 30)   // 強化中：身上冒紫色光點
     parts.push({ x: p.x + rand(0, p.w), y: p.y + rand(10, p.h), vx: rand(-20, 20), vy: rand(-110, -50), life: .5, max: .5, c: '200,150,255', r: rand(1.5, 3) });
 }
@@ -668,6 +828,10 @@ function drawMark() {
   g.rotate(-timer * 4.4); g.fillStyle = '#a855f7'; g.beginPath(); g.moveTo(0, -15); g.lineTo(10, 0); g.lineTo(0, 15); g.lineTo(-10, 0); g.closePath(); g.fill();
   g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 3.5, 0, 7); g.fill();
   g.restore();
+  for (let i = 0; i < 5; i++) {                          // 繞著印記轉的光點
+    const an = timer * 3 + i * TAU / 5, rx = m.x + Math.cos(an) * 38 * s, ry = m.y + Math.sin(an) * 14 * s - 4;
+    g.fillStyle = `rgba(230,210,255,${.8 * a})`; g.beginPath(); g.arc(rx, ry, 2.2, 0, 7); g.fill();
+  }
 }
 
 const GRAV = 1900, RUN = 270, JUMP = 640, JUMP2 = 560, DASH = 720;
@@ -752,7 +916,8 @@ function damageBoss(dmg, hb, fromSkill) {
   b.hp -= dmg; b.flash = .1; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 3); SFX.hit();
   const hx = clamp(hb.x + hb.w / 2, b.x, b.x + b.w), hy = hb.y + hb.h / 2;
   shatter(hx, hy, 7);
-  texts.push({ x: hx, y: hy - 10, t: fromSkill ? 1.4 : .7, s: String(dmg), big: fromSkill });
+  const tl = fromSkill ? 1.4 : .8;
+  texts.push({ x: hx + rand(-12, 12), y: hy - 10, t: tl, m: tl, s: String(dmg), big: fromSkill, heavy: dmg >= 3, col: fromSkill ? '255,214,107' : dmg >= 3 ? '255,236,170' : player.buffT > 0 ? '225,200,255' : null });
   if (b.hp <= b.maxHp / 2 && b.phase === 1) { b.phase = 2; setBoss('roar', 1.6); hazards = hazards.filter(h => h.type === 'wave'); SFX.roar(); }
   if (b.hp <= 0) { b.hp = 0; setBoss('dead', 3); state = 'win'; slowmo = .25; endAt = performance.now(); shake = 18; SFX.win();
     for (let i = 0; i < 60; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1); }
@@ -921,15 +1086,16 @@ function updateHazards(dt) {
 // ---------------------------------------------------------------------
 // 粒子特效
 // ---------------------------------------------------------------------
-function shatter(x, y, n, c = '200,235,255') { for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(80, 320); parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: rand(.4, .8), max: .8, c, r: rand(1.5, 4), grav: 1 }); } }
 function dust(x, y, n) { for (let i = 0; i < n; i++) parts.push({ x: x + rand(-14, 14), y, vx: rand(-90, 90), vy: rand(-90, -20), life: rand(.3, .6), max: .6, c: '230,238,255', r: rand(2, 5) }); }
 function ring(x, y, c, delay = 0) { parts.push({ ring: true, x, y, life: .45 + delay, max: .45, delay, c, r: 6 }); }
 function updateParts(dt) {
   for (const q of parts) {
     q.life -= dt;
-    if (q.ring || q.cut) continue;
+    if (q.ring || q.cut || q.star || q.bolt) continue;
+    if (q.drag) { const f = Math.exp(-q.drag * dt); q.vx *= f; q.vy *= f; }
     q.x += q.vx * dt; q.y += q.vy * dt;
-    if (q.grav) q.vy += 900 * dt; else q.vy *= .96;
+    if (q.grav) q.vy += 900 * dt; else if (q.gv) q.vy += q.gv * dt; else q.vy *= .96;
+    if (q.vr) q.rot += q.vr * dt;
   }
   parts = parts.filter(q => q.life > 0);
   for (const t of texts) { t.t -= dt; t.y -= 40 * dt; }
@@ -1086,13 +1252,15 @@ function drawHazards() {
   }
 }
 
-function drawParts() {
+function drawParts(glow) {
   for (const q of parts) {
+    if (drawPart(q, glow)) continue;
+    if (glow && !(q.ring || q.cut || q.ink)) continue;   // 發光層只畫會發光的
     if (q.ring) {
       if (q.life > q.max) continue;                   // 還在延遲中
       const k = 1 - q.life / q.max;
-      g.strokeStyle = `rgba(${q.c},${1 - k})`; g.lineWidth = 3 * (1 - k) + 1;
-      g.beginPath(); g.arc(q.x, q.y, 6 + k * 70, 0, 7); g.stroke(); continue;
+      g.strokeStyle = `rgba(${q.c},${1 - k})`; g.lineWidth = (q.big ? 8 : 3) * (1 - k) + 1 + (glow ? 4 : 0);
+      g.beginPath(); g.arc(q.x, q.y, 6 + k * (q.big ? 150 : 70), 0, 7); g.stroke(); continue;
     }
     if (q.ink) {                                         // 墨水：沿著飛行方向拉長的橢圓
       const sp = Math.hypot(q.vx, q.vy), a = Math.atan2(q.vy, q.vx), k = q.life / q.max;
@@ -1110,8 +1278,17 @@ function drawParts() {
     g.fillStyle = `rgba(${q.c},${Math.min(1, q.life / q.max * 1.5)})`;
     g.fillRect(q.x - q.r / 2, q.y - q.r / 2, q.r, q.r);
   }
-  g.textAlign = 'center';
-  for (const t of texts) { g.font = t.big ? '900 72px system-ui' : '800 28px system-ui'; g.fillStyle = `rgba(255,240,200,${Math.min(1, t.t / .7)})`; g.fillText(t.s, t.x, t.y); }
+  if (glow) return;
+  // 傷害數字：一出現先放大再縮回（彈出感），外面描深色邊
+  g.textAlign = 'center'; g.lineJoin = 'round';
+  for (const t of texts) {
+    const age = (t.m || .7) - t.t, pop = 1 + .8 * Math.max(0, 1 - age / .13), al = Math.min(1, t.t / .35);
+    g.save(); g.translate(t.x, t.y); g.scale(pop, pop);
+    g.font = t.big ? '900 72px system-ui' : `900 ${t.heavy ? 42 : 30}px system-ui`;
+    g.lineWidth = t.big ? 9 : 6; g.strokeStyle = `rgba(15,8,30,${al * .85})`; g.strokeText(t.s, 0, 0);
+    g.fillStyle = `rgba(${t.col || '255,245,220'},${al})`; g.fillText(t.s, 0, 0);
+    g.restore();
+  }
 }
 
 const UIF = '"Noto Sans TC", system-ui, "PingFang TC", sans-serif';
@@ -1234,6 +1411,7 @@ function draw() {
   drawPlats();
   if (state !== 'title') { drawHazards(); drawBoss(); drawMark(); drawAim(); drawPlayer(); drawParts(); }
   g.restore();
+  drawGlowLayer(sx, sy);                                 // 發光層疊上去
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
   if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .8})`; g.fillRect(0, 0, SW, SH); }
   // 衝擊幀：前半段整個畫面顏色反轉，後半段粉紅色＋放射狀的集中線
@@ -1628,6 +1806,8 @@ function endCut() {
   if (b.st.startsWith('slam') || b.y + b.h < GROUND) b.y = GROUND - b.h;   // 如果 Boss 在空中，先放回地面
   player.inv = Math.max(player.inv, 1);
   for (let i = 0; i < 40; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1);
+  flare(b.x + b.w / 2, b.y + b.h / 2, 300, '150,210,255', .45); spark(b.x + b.w / 2, b.y + b.h / 2, 40, '170,220,255', 1100, PI);
+  parts.push({ ring: true, big: true, x: b.x + b.w / 2, y: b.y + b.h / 2, life: .45, max: .45, c: '170,220,255' });
   damageBoss(SKILL_DMG, { x: b.x, y: b.y + 40, w: b.w, h: 40 }, true);
   if (boss.st !== 'dead' && boss.st !== 'roar') setBoss('stun', .9);
   shake = 14; hitstop = .1;
