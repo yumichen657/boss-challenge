@@ -30,6 +30,11 @@ function startGame() {
 
 function damageBoss(dmg, hb, fromSkill) {
   const b = boss;
+  if (BD.immune && BD.immune(b)) {                       // Boss 無敵中：所有傷害（包含奧義）都無效
+    const x = clamp(hb.x + hb.w / 2, b.x, b.x + b.w), y = hb.y + hb.h / 2;
+    if (!b.immT || timer - b.immT > .25) { b.immT = timer; texts.push({ x, y: y - 10, t: .6, m: .6, s: '無效', col: '190,200,220' }); spark(x, y, 6, '220,230,255', 300, PI); tone(1200, .06, 'square', .03); }
+    return;
+  }
   if (!fromSkill && BD.parry && BD.parry(b, dmg, hb)) return;   // Boss 可以擋下這一擊（例如劍鬼的「見切」）
   if (player && player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;   // 紫鳶奧義：傷害 ×1.5
   if (!fromSkill) player.mp = Math.min(100, player.mp + 7 + 4 * (dmg - 1));   // 打中累積能量
@@ -110,7 +115,10 @@ function drawUI() {
   g.fillText(b.phase === 2 && BD.name2 ? BD.name2 : BD.name, SW / 2, by - 10 * u);
   g.textAlign = 'left'; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#ffd98a'; g.fillText('Lv.90', bx, by - 10 * u);
   g.shadowBlur = 0;
-  bar(bx, by, bw, 7 * u, b.hp / b.maxHp, b.hs / b.maxHp, b.phase === 2 ? '#c0306a' : '#d8453f', b.phase === 2 ? '#ff6f8a' : '#ff8a5c');
+  const imm = BD.immune && BD.immune(b);
+  bar(bx, by, bw, 7 * u, b.hp / b.maxHp, b.hs / b.maxHp, imm ? '#9aa6c0' : b.phase === 2 ? '#c0306a' : '#d8453f', imm ? '#e6ecf8' : b.phase === 2 ? '#ff6f8a' : '#ff8a5c');
+  const stt = BD.status && BD.status(b);                   // Boss 的狀態文字（例如「無敵 12.3s」）
+  if (stt) { g.shadowBlur = 4; g.textAlign = 'center'; g.font = `700 ${13 * u}px ${UIF}`; g.fillStyle = '#e6ecf8'; g.fillText(stt, SW / 2, by + 7 * u + 18 * u); g.shadowBlur = 0; }
   g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(bx + bw / 2 - 1, by - 3, 2, 7 * u + 6);   // 第二階段的分界
   // ---- 玩家：畫面下方中間 ----
   p.hs = p.hs ?? p.hp; p.hs += (p.hp - p.hs) * .08;
