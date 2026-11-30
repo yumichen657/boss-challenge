@@ -11,7 +11,7 @@ POSES.casta = pose({ hx: 4, t: PI - .3, aU: 1.75, aL: 1.6, sw: 2.9, bU: -1.1, bL
 ATKS.cast = { keys: [[.05, 'casta', 'out'], [.2, 'casta', 'io']], hits: [], cancel: .2, next: null };
 
 function placeMark(mx, my) {
-  const p = player, b = boss, [cx, cy] = playerCenter();
+  const p = player, [cx, cy] = playerCenter();
   p.charges--;
   p.mark = { x: mx, y: my, life: SK.markLife, age: 0 };
   p.atk = null; startAtk('cast');
@@ -21,13 +21,14 @@ function placeMark(mx, my) {
   bolt(hx, hy, mx, my, '190,130,255', 2.5, .22, 2);                // 一道紫色閃電射到印記
   inkSplash(mx, my, p.face, 10, false); flare(mx, my, 90, '190,130,255', .25); spark(mx, my, 12, '200,150,255', 500, PI);
   SFX.mark();
-  if (overlap({ x: mx - 30, y: my - 30, w: 60, h: 60 }, b) && b.st !== 'dead' && b.st !== 'roar') damageBoss(SK.markDmg, { x: mx - 30, y: my - 30, w: 60, h: 60 });
+  const mb = { x: mx - 30, y: my - 30, w: 60, h: 60 };
+  for (const t of allTargets()) if (overlap(mb, t)) hitTarget(t, SK.markDmg, mb);   // 印記放在敵人身上：小傷害
 }
 function startSkillDash() {
   const p = player, m = p.mark;
   const x1 = clamp(m.x - p.w / 2, 8, VW - 8 - p.w), y1 = Math.min(m.y - p.h * .55, GROUND - p.h);
   const dist = Math.hypot(x1 - p.x, y1 - p.y);
-  p.sdash = { x0: p.x, y0: p.y, x1, y1, t: 0, dur: clamp(dist / 3200, .06, .14), hit: false };
+  p.sdash = { x0: p.x, y0: p.y, x1, y1, t: 0, dur: clamp(dist / 3200, .06, .14), hit: [] };
   p.face = x1 >= p.x ? 1 : -1;
   p.atk = null; p.dashT = 0; p.vx = p.vy = 0;   // 無敵幀由共用的 skillInv 給
   p.mark = null; SFX.blink();
@@ -37,14 +38,13 @@ function updateSkillDash(dt) {
   d.t += dt;
   const k = EASE.out(clamp(d.t / d.dur, 0, 1));
   p.x = d.x0 + (d.x1 - d.x0) * k; p.y = d.y0 + (d.y1 - d.y0) * k;
-  // 路徑上碰到 Boss 就造成傷害（只算一次）
-  if (!d.hit && boss.st !== 'dead' && boss.st !== 'roar') {
-    const box = { x: Math.min(d.x0, p.x) - 10, y: Math.min(d.y0, p.y) - 10, w: Math.abs(p.x - d.x0) + p.w + 20, h: Math.abs(p.y - d.y0) + p.h + 20 };
-    if (overlap(box, boss)) {
-      d.hit = true;
-      const hb = { x: clamp(p.x, boss.x, boss.x + boss.w - 20), y: p.y, w: 20, h: p.h };
-      damageBoss(SK.dashDmg, hb); hitFX(hb, true);
-    }
+  // 路徑上碰到敵人（Boss 或分身）就造成傷害（每個目標只算一次）
+  const box = { x: Math.min(d.x0, p.x) - 10, y: Math.min(d.y0, p.y) - 10, w: Math.abs(p.x - d.x0) + p.w + 20, h: Math.abs(p.y - d.y0) + p.h + 20 };
+  for (const t of allTargets()) {
+    if (d.hit.includes(t) || !overlap(box, t)) continue;
+    d.hit.push(t);
+    const hb = { x: clamp(p.x, t.x, t.x + t.w - 20), y: p.y, w: 20, h: p.h };
+    hitTarget(t, SK.dashDmg, hb); hitFX(hb, true, t);
   }
   if (d.t >= d.dur) {
     // 一道沿著路徑的長斬擊線
@@ -60,7 +60,7 @@ function yuanBurst() {
   const p = player;
   p.mp = 0; p.charges = 3; p.chargeT = 0; p.buffT = 10;
   hitstop = .35; shake = 12; SFX.burst2();
-  cutText.innerHTML = '<small>奧 義</small>紫電解放'; cutText.classList.add('purple');
+  cutText.innerHTML = '<small>奧 義</small>紫電解放'; cutText.classList.remove('green'); cutText.classList.add('purple');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
   setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
   flashEl.style.background = '#b67cff'; flashEl.style.transition = 'none'; flashEl.style.opacity = .7;
@@ -114,7 +114,7 @@ CHARACTERS.yuan = {
   tag: '紫・印記瞬斬',
   desc: '技能：長按拖動選位置放印記，再按一次瞬移斬擊（存 2 層）<br>奧義「紫電解放」：技能補滿 3 層，傷害 ×1.5 十秒',
   main: '168,85,247', deep: '76,29,149',
-  scarf: '#9b5cf6', blade: '#f1e6ff', hair: true,
+  scarf: '#9b5cf6', blade: '#f1e6ff', hair: '#3b2a5c',
   burstColor: '216,180,254', burstIn: ['190,130,255', '70,30,130'],
   skill: {
     cap: SK.cap, cd: SK.cd, range: SK.range, ahead: SK.ahead,

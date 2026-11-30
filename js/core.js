@@ -36,7 +36,7 @@ const CHARACTERS = {};
 const BOSSES = {};
 let LEVEL = null, BD = null;            // 目前的關卡、目前 Boss 的定義（由 game.js 依網址的 ?id= 決定）
 let PLATS = [];                         // 這一關的樓層（從 levels.js 讀）
-let charId = 'rin';
+let charId = 'yuan';
 const TH = () => CHARACTERS[player ? player.char : charId];   // 目前角色的資料（配色、技能…）
 function surfaceY(x) { let y = GROUND; for (const pl of PLATS) if (x > pl.x && x < pl.x + pl.w) y = Math.min(y, pl.y); return y; }
 // 世界座標 → 螢幕座標的方框

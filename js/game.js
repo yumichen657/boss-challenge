@@ -9,6 +9,7 @@ PLATS = LEVEL.plats || [];
 document.title = LEVEL.name;
 try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.getItem('fg-char'); } catch (e) {}
 
+const eIcon = document.querySelector('#eBtn .i1'), eIconDefault = eIcon.innerHTML;
 function startGame() {
   cut = null; aim = null; for (const k in pressed) pressed[k] = false;
   state = 'play'; dodgeSlow = 0; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
@@ -21,6 +22,7 @@ function startGame() {
   if (C.init) C.init(player);
   // 介面：有技能的角色才顯示技能鍵；奧義按鈕的顏色跟著角色
   document.body.classList.toggle('has-skill', !!C.skill);
+  eIcon.innerHTML = (C.skill && C.skill.icon) || eIconDefault;   // 技能鍵的圖示（角色可以自己換）
   const bs = document.body.style; bs.setProperty('--bc', C.burstColor); bs.setProperty('--bi1', C.burstIn[0]); bs.setProperty('--bi2', C.burstIn[1]);
   setTimeout(measureBtns, 60);
   boss = BD.create();
@@ -46,6 +48,24 @@ function damageBoss(dmg, hb, fromSkill) {
   if (BD.onDamage) BD.onDamage(b);                       // Boss 自己決定被打時要不要換階段
   if (b.hp <= 0) { b.hp = 0; setBoss('dead', 3); state = 'win'; slowmo = .25; endAt = performance.now(); shake = 18; SFX.win();
     for (let i = 0; i < 60; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1); }
+}
+// 所有打得到的目標：Boss 本體＋Boss 檔案的 targets()（例如劍鬼的分身）
+function allTargets() {
+  const ts = [];
+  if (boss && boss.st !== 'dead' && boss.st !== 'roar') ts.push(boss);
+  if (BD.targets) ts.push(...BD.targets());
+  return ts;
+}
+// 打中某個目標：本體走 damageBoss；分身等小怪直接扣它自己的血，倒了交給 Boss 檔案的 targetDown()
+function hitTarget(t, dmg, hb, fromSkill) {
+  if (t === boss) return damageBoss(dmg, hb, fromSkill);
+  if (player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;
+  if (!fromSkill) player.mp = Math.min(100, player.mp + 7 + 4 * (dmg - 1));
+  t.hp -= dmg; t.flash = .1; hitstop = Math.max(hitstop, .04); shake = Math.max(shake, 3); SFX.hit();
+  const hx = clamp(hb.x + hb.w / 2, t.x, t.x + t.w), hy = hb.y + hb.h / 2;
+  shatter(hx, hy, 5);
+  texts.push({ x: hx + rand(-12, 12), y: hy - 10, t: .7, m: .7, s: String(dmg), big: fromSkill, col: fromSkill ? '255,214,107' : '255,190,200' });
+  if (t.hp <= 0 && BD.targetDown) BD.targetDown(t);
 }
 function setBoss(st, t) {   // 切換 Boss 的狀態（動作）與持續時間
   boss.st = st; boss.t = t; boss.tMax = t; boss.sub = 0; }
@@ -144,10 +164,10 @@ function drawUI() {
     g.font = `500 ${12 * u}px ${UIF}`; g.fillStyle = 'rgba(235,242,255,.7)'; g.textAlign = 'right';
     g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (TH().skill ? '　E 技能（按住＋滑鼠瞄準）' : ''), SW - 110 * u, SH - 22 * u - (TH().skill ? 0 : 0));
     if (TH().skill) {                             // 技能 E：層數小圓點、冷卻圈、印記存在時發亮
-      const S = TH().skill, ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = S.armed();
+      const S = TH().skill, ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = !!(S.armed && S.armed());
       g.shadowBlur = armed ? 16 : 0; g.shadowColor = '#c084fc';
       g.fillStyle = armed ? 'rgba(150,90,230,.85)' : 'rgba(18,22,34,.6)'; g.beginPath(); g.arc(ex, ey, er, 0, 7); g.fill(); g.shadowBlur = 0;
-      if (p.charges < S.cap) { g.strokeStyle = '#d8b4fe'; g.lineWidth = 3 * u; g.beginPath(); g.arc(ex, ey, er + 2 * u, -PI / 2, -PI / 2 + TAU * p.chargeT / S.cd); g.stroke(); }
+      if (p.charges < S.cap) { g.strokeStyle = `rgb(${TH().burstColor})`; g.lineWidth = 3 * u; g.beginPath(); g.arc(ex, ey, er + 2 * u, -PI / 2, -PI / 2 + TAU * p.chargeT / S.cd); g.stroke(); }
       g.fillStyle = p.charges || armed ? '#fff' : 'rgba(255,255,255,.4)'; g.font = `900 ${16 * u}px ${UIF}`; g.textAlign = 'center'; g.fillText('E', ex, ey + 6 * u);
       const n = Math.max(S.cap, p.charges);
       for (let i = 0; i < n; i++) { const dx = ex + (i - (n - 1) / 2) * 11 * u, on = i < p.charges; g.fillStyle = on ? '#f6eeff' : 'rgba(20,10,40,.6)'; g.shadowBlur = on ? 8 : 0; g.beginPath(); g.arc(dx, ey - er - 8 * u, 3.6 * u, 0, 7); g.fill(); g.shadowBlur = 0; g.strokeStyle = 'rgba(230,210,255,.85)'; g.lineWidth = 1; g.stroke(); }
@@ -158,7 +178,7 @@ function drawUI() {
   if (skillBtn) { const v = Math.round(p.mp) + '%'; if (skillBtn.style.getPropertyValue('--p') !== v) skillBtn.style.setProperty('--p', v); skillBtn.classList.toggle('ready', p.mp >= 100); }
   if (dashBtn) dashBtn.classList.toggle('cd', p.dashCd > 0);
   if (eBtn && TH().skill) {                       // 手機技能鍵：小圓點＝層數，亮起來＝可以瞬移
-    const S = TH().skill, armed = S.armed(), n = Math.max(S.cap, p.charges), key = `${p.charges}|${armed}|${n}`;
+    const S = TH().skill, armed = !!(S.armed && S.armed()), n = Math.max(S.cap, p.charges), key = `${p.charges}|${armed}|${n}`;
     if (eBtn.dataset.k2 !== key) {
       eBtn.dataset.k2 = key;
       eDots.forEach((d, i) => d.className = i < p.charges ? 'on' : i < n ? '' : 'hide');

@@ -18,11 +18,17 @@
 // 血量剩一半：進入「天斬」18 秒 —— 無敵、跳到空中，
 //   瞬移到空中某處出招 → 後搖一結束立刻瞬移到別處再出招 → 第三次瞬移後發動居合・一閃 → 一直循環到 18 秒結束
 //   結束後它會力竭跪地好幾秒，這是最大的輸出機會；之後回到一般的第二階段打法
+//
+// 分身（影分身）：天斬開始時叫出 1 隻，天斬結束時再多叫 1 隻
+//   分身用的是同一套 AI，但只會「瞬影・五連劍氣」和「疾風連突」，前搖、後搖比本體慢一點
+//   分身打得死（血量 CLONE.hp），本體無敵的天斬期間可以先去清分身；本體倒下時分身一起消失
 // =====================================================================
 (() => {
 const S = 2.5;                                   // 用主角的火柴人骨架放大 2.5 倍來畫
 const RED = '255,70,90', WHITE = '255,255,255';
 const SKY_TIME = 18;                             // 天斬持續秒數
+const CLONE = { hp: 12, slow: 1.2 };             // 分身：血量、前搖／後搖的倍率（越大越慢）
+let clones = [];
 // 前搖、後搖秒數（第二階段 ×0.85）
 const WINDUP = { tele: .56, dash: .6, iai: .78, guard: .25, rain: .56, aqi: .34, adive: .34, arain: .4 };   // 加強：前搖縮短 20%
 const RECOVER = { tele: .65, dash: .72, iai: .8, guard: .32, rain: .65, counter: .55 };   // 加強：後搖縮短 20%
@@ -51,12 +57,13 @@ const BP = {
 };
 const REC_POSE = { tele: 'recTele', dash: 'recDash', guard: 'recGuard', rain: 'recRain', counter: 'recGuard' };
 
-function create() {
+function create() { clones = []; return base(); }
+function base() {
   return { x: 1100, y: GROUND - 150, w: 60, h: 150, vx: 0, vy: 0, face: -1, hp: 100, maxHp: 100, phase: 1,
     st: 'intro', t: 1.2, tMax: 1.2, flash: 0, last: '', shakeX: 0, alpha: 1, pose: Object.assign({}, BP.idle), ph: 0, sky: null };
 }
 const P2 = () => boss.phase === 2;
-const sp = () => P2() ? .8 : 1;
+const sp = () => boss.clone ? CLONE.slow : P2() ? .8 : 1;
 // 預判：瞄準主角「過一下子之後」會在的位置（依照主角現在的速度）
 function lead(t) { return [clamp(pcx() + player.vx * t, 30, VW - 30), clamp(pcy() + (player.ground ? 0 : player.vy * t * .5), 60, GROUND - 20)]; }
 const cx = () => boss.x + boss.w / 2, cy = () => boss.y + boss.h * .45;
@@ -64,6 +71,7 @@ const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
 function faceP() { boss.face = pcx() > cx() ? 1 : -1; }
 function moveTo(x, footY) { boss.x = clamp(x - boss.w / 2, 10, VW - 10 - boss.w); boss.y = Math.min(footY, GROUND) - boss.h; }
 function pickAttack() {
+  if (boss.clone) { const a = Math.random() < .5 ? 'tele' : 'dash'; boss.last = a; return a; }   // 分身只會這兩招
   const list = (P2() ? ['tele', 'dash', 'iai', 'guard', 'rain', 'dash', 'tele'] : ['tele', 'dash', 'iai', 'guard', 'dash']).filter(a => a !== boss.last);
   const a = list[Math.floor(Math.random() * list.length)]; boss.last = a; return a;
 }
@@ -183,18 +191,23 @@ function update(dt) {
       if (Math.random() < dt * 9) hazards.push({ fx: true, type: 'puff', x: cx() + rand(-20, 20), y: b.y + 30, vy: -50, life: .8, max: .8 });
       if (b.t <= 0) {
         b.sheathed = false;
-        if (Math.random() < (P2() ? .75 : .5)) windup(pickAttack());   // 很常直接接下一招
+        if (b.clone) { if (Math.random() < .3) windup(pickAttack()); else setBoss('idle', rand(.5, 1)); }   // 分身比較常停一下
+        else if (Math.random() < (P2() ? .75 : .5)) windup(pickAttack());   // 很常直接接下一招
         else setBoss('idle', P2() ? .15 : .25);
       }
       break;
     }
-    case 'stun': target = BP.recDash; if (b.t <= 0) setBoss('idle', .3); break;   // 被凜的 3D 奧義打中
+    case 'stun': target = BP.recDash; if (b.t <= 0) setBoss('idle', .3); break;
+
+    // ---- 分身：從紅霧裡浮現／被打倒後散掉 ----
+    case 'clone_in': target = BP.teleA; b.alpha = clamp(1 - b.t / b.tMax, 0, 1); if (b.t <= 0) { b.alpha = 1; setBoss('idle', .5); } break;
+    case 'clone_out': target = BP.spent; b.alpha = clamp(b.t / b.tMax, 0, 1); if (Math.random() < .5) burst(cx(), cy(), 2); if (b.t <= 0) b.gone = true; break;
 
     // ---- 半血：咆哮 → 天斬 ----
     case 'roar':
       target = BP.guard; b.shakeX = Math.sin(b.ph * 90) * 4; shake = Math.max(shake, 4);
       if (!b.sub) { b.sub = 1; for (let i = 0; i < 3; i++) ring(cx(), cy(), RED, i * .15); burst(cx(), cy(), 30); }
-      if (b.t <= 0) skyNext();
+      if (b.t <= 0) { spawnClone(); skyNext(); }          // 天斬開始：叫出第一隻分身
       break;
     case 'sky_out':                                         // 消失
       target = b.pose; b.alpha = Math.max(0, b.t / b.tMax);
@@ -229,7 +242,7 @@ function update(dt) {
   const body = { x: b.x + 8, y: b.y + 20, w: b.w - 16, h: b.h - 20 };
   if (overlap(p, body)) {
     if (b.st === 'dash_go') hurtPlayer(1, cx());
-    else if (!['dead', 'intro', 'tele_out', 'sky_out'].includes(b.st) && !b.sky && p.dashT <= 0 && b.alpha > .5) {
+    else if (!['dead', 'intro', 'tele_out', 'sky_out'].includes(b.st) && !b.sky && !b.clone && p.dashT <= 0 && b.alpha > .5) {
       if (pcx() < cx()) p.x = Math.min(p.x, body.x - p.w); else p.x = Math.max(p.x, body.x + body.w);
       p.x = clamp(p.x, 8, VW - 8 - p.w);
     }
@@ -258,8 +271,8 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 
 function startAttack(a) {
   const b = boss; b.alpha = 1;
-  if (a === 'tele') { b.left = P2() ? 4 : 3; setBoss('tele_out', .14); }
-  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(); }
+  if (a === 'tele') { b.left = b.clone ? 2 : P2() ? 4 : 3; setBoss('tele_out', .14); }
+  else if (a === 'dash') { b.left = b.clone ? 3 : P2() ? 5 : 4; nextDash(); }
   else if (a === 'iai') iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy());   // 在它身體的高度橫斬
   else if (a === 'guard') setBoss('guard', 1.2 * sp());
   else if (a === 'rain') { swordRain(P2() ? 11 : 8, .55); setBoss('rain', .45); }
@@ -344,6 +357,38 @@ function endSky() {
   const b = boss; b.sky = null; b.alpha = 1;
   flare(cx(), cy(), 160, WHITE, .3);
   setBoss('spent', 2.4);                                  // 力竭：跪地 2.4 秒，可以盡情打
+  spawnClone();                                           // 天斬結束：再多叫一隻分身
+}
+
+// ---------------------------------------------------------------------
+// 分身：跟本體共用同一套動作程式 —— 更新、繪圖時把全域的 boss 暫時換成分身就好
+// ---------------------------------------------------------------------
+function spawnClone() {
+  const used = [cx(), ...clones.map(c => c.x + c.w / 2)];
+  let x = pcx() > VW / 2 ? 220 : VW - 220;               // 出現在離主角比較遠的那一側
+  for (let k = 0; k < 8 && used.some(u => Math.abs(u - x) < 160); k++) x = clamp(x + (x < VW / 2 ? 170 : -170), 120, VW - 120);
+  const c = Object.assign(base(), { clone: true, hp: CLONE.hp, maxHp: CLONE.hp, phase: 2, alpha: 0, st: 'clone_in', t: .7, tMax: .7 });
+  c.x = clamp(x - c.w / 2, 10, VW - 10 - c.w); c.y = GROUND - c.h; c.face = pcx() > x ? 1 : -1;
+  clones.push(c);
+  for (let i = 0; i < 3; i++) ring(x, GROUND - 70, RED, i * .12);
+  spark(x, GROUND - 70, 24, RED, 600, PI); flare(x, GROUND - 70, 140, RED, .3);
+  tone(140, .5, 'sawtooth', .1, .5); noiseBurst(.25, .15, 1800);
+}
+function withClone(c, fn) { const real = boss; boss = c; try { fn(); } finally { boss = real; } }
+function updateAll(dt) {
+  update(dt);
+  if (boss.st === 'dead') for (const c of clones) if (c.st !== 'clone_out') withClone(c, () => setBoss('clone_out', .5));   // 本體倒下：分身一起散掉
+  for (const c of clones) withClone(c, () => update(dt));
+  clones = clones.filter(c => !c.gone);
+}
+const targets = () => clones.filter(c => c.st !== 'clone_in' && c.st !== 'clone_out');
+function targetDown(c) {                                  // 分身被打倒
+  withClone(c, () => { setBoss('clone_out', .5); burst(cx(), cy(), 20); flare(cx(), cy(), 160, RED, .25); });
+  shake = Math.max(shake, 8); noiseBurst(.3, .2, 1200); tone(300, .3, 'sawtooth', .08, .4);
+}
+function drawAll() {
+  for (const c of clones) withClone(c, draw);
+  draw();
 }
 
 // 擋格（見切）
@@ -451,7 +496,7 @@ function drawFigure(x, y, face, P0, col, back, lw, alpha, glowEye) {
   g.restore();
 }
 function draw() {
-  const b = boss, fade = b.st === 'dead' ? Math.max(0, b.t / 3) : 1;
+  const b = boss; let fade = b.st === 'dead' ? Math.max(0, b.t / 3) : 1;
   const x = b.x + b.w / 2 + b.shakeX, y = b.y + b.h;
   const wind = b.st === 'windup' || b.st === 'sky_wind' || b.st === 'iai2_wind' || b.st === 'dash_qi', kind = b.st === 'iai2_wind' ? 'iai' : b.st === 'dash_qi' ? 'tele' : wind ? (b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'arain' ? 'rain' : b.next) : null;
   // 氣場：每一招前搖的顏色、形狀都不一樣（沒有文字）
@@ -471,9 +516,19 @@ function draw() {
   } else if (b.phase === 2 && !wind) aura(RED, .12, 110);
   if (b.y + b.h < GROUND - 4) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, GROUND + 2, 30, 6, 0, 0, 7); g.fill(); }
   const white = b.flash > 0;
+  if (b.clone) {                                          // 分身：身後一層錯開、閃爍的紅色殘影，本體半透明
+    const j = Math.sin(b.ph * 23) * 4 + Math.sin(b.ph * 7) * 2;
+    drawFigure(x + j, y, b.face, b.pose, `rgba(${RED},.5)`, `rgba(${RED},.35)`, 6, b.alpha, false);
+    fade *= .78;
+  }
   drawFigure(x, y, b.face, b.pose, white ? '#ffffff' : '#14080e', white ? '#ffffff' : '#2a1220', 4.6, b.alpha * fade,
     wind || b.phase === 2 || b.st.startsWith('dash') || b.st === 'tele_aim');
   // 瞬影蓄力：刀身越來越亮
+  if (b.clone && b.st !== 'clone_out' && b.alpha > .3) {   // 分身頭上的小血條
+    const w = 64, bx = x - w / 2, by = b.y - 22;
+    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(bx - 1, by - 1, w + 2, 7);
+    g.fillStyle = `rgb(${RED})`; g.fillRect(bx, by, w * Math.max(0, b.hp / b.maxHp), 5);
+  }
   if (b.st === 'tele_aim') { const [tx, ty] = tipPos(), k = clamp(1 - b.t / b.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.4, `rgba(${RED},${.8 * k})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
 }
 function drawHazards() {
@@ -524,7 +579,8 @@ function drawHazards() {
 
 BOSSES['blade-demon'] = {
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
-  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, parry, immune, status, qiHits,
-  hint: b => b.phase === 2 ? '提示：天斬時它無敵，專心躲；第三次瞬移後一定是居合（蹲低、眼睛閃光就跳）' : '提示：看動作判斷招式 —— 刀舉過頭是劍氣、壓低拉刀是連突、蹲低不動是居合、刀立在面前是見切（別出手）'
+  create, update: updateAll, updateHazards, draw: drawAll, drawHazards, hzBox, onDamage, slashHazards, parry, immune, status, qiHits,
+  targets, targetDown, clones: () => clones,
+  hint: b => b.phase === 2 ? '提示：天斬時本體無敵，先清掉分身；第三次瞬移後一定是居合（蹲低、眼睛閃光就跳）' : '提示：看動作判斷招式 —— 刀舉過頭是劍氣、壓低拉刀是連突、蹲低不動是居合、刀立在面前是見切（別出手）'
 };
 })();

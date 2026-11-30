@@ -46,9 +46,8 @@ function drawPlayer() {
   // 衝刺和突刺時的粉紅殘像
   for (const gh of p.ghosts) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .5})`, `rgba(${TH().main},${gh.life / .2 * .3})`, 3.5);
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
-  // 紅圍巾
-  // 紫鳶：腦後的長馬尾
-  if (TH().hair) { const [hx, hy] = J.head; g.strokeStyle = '#3b2a5c'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx - p.face * 4, hy - 4);
+  // 長馬尾（角色檔案的 hair 是頭髮顏色；false＝沒有）
+  if (TH().hair) { const [hx, hy] = J.head; g.strokeStyle = TH().hair; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx - p.face * 4, hy - 4);
     g.quadraticCurveTo(hx - p.face * 14, hy - 2 + Math.sin(timer * 8) * 2, hx - p.face * 22, hy + 10 + Math.sin(timer * 8 + 1) * 3); g.stroke(); }
   g.strokeStyle = TH().scarf; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.4, y = s.y + i * .9 + Math.sin(timer * 11 + i * .8) * 1.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
@@ -61,9 +60,9 @@ function drawPlayer() {
   if (p.dodgeT > 0) stick(J, 'rgba(190,235,255,.55)', 'rgba(150,210,255,.4)', 4.2);   // 無敵幀中：身體半透明淡藍
   else stick(J, '#f4f7ff', '#a9b6d4', 4.2);
   // 第四段蓄力：劍尖越來越亮
-  if (p.atk && ATKS[p.atk.id].charge) {
-    const [c0, c1] = ATKS[p.atk.id].charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
-    if (k > 0) { const [tx, ty] = J.tip, gr = g.createRadialGradient(tx, ty, 0, tx, ty, 10 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.35, `rgba(${TH().main},${.8 * k})`); gr.addColorStop(1, `rgba(${TH().main},0)`); g.fillStyle = gr; g.fillRect(tx - 40, ty - 40, 80, 80); }
+  if (p.atk && AT(p.atk.id).charge) {
+    const [c0, c1] = AT(p.atk.id).charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
+    if (k > 0) { const [tx, ty] = chargePt(J), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 10 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.35, `rgba(${TH().main},${.8 * k})`); gr.addColorStop(1, `rgba(${TH().main},0)`); g.fillStyle = gr; g.fillRect(tx - 40, ty - 40, 80, 80); }
   }
 }
 // 劍的殘影：三層（外圈角色色 → 中間淡色 → 白色核心），發光層只畫外圈、而且畫得比較寬
@@ -90,6 +89,7 @@ function stick(J, col, back, lw) {
   P([J.hip, J.lK, J.lF], lw, col);
   g.fillStyle = col; g.beginPath(); g.arc(J.head[0], J.head[1], BONE.hr, 0, 7); g.fill();
   P([J.sh, J.aE, J.aH], lw * .85, col);
+  if (TH().drawWeapon) { TH().drawWeapon(J, col); return; }   // 角色自己的武器（例如弓）
   // 劍：細長的刀身
   const [hx, hy] = J.aH, [tx, ty] = J.tip, nx = (ty - hy) / BONE.sw, ny = -(tx - hx) / BONE.sw;
   g.fillStyle = col === '#f4f7ff' ? TH().blade : col; g.beginPath();

@@ -3,8 +3,8 @@
 // =====================================================================
 // ---- 打擊特效：墨水噴濺、斬擊線、衝擊幀 ----
 let impactT = 0, impactX = 0, impactY = 0;
-function hitFX(hb, heavy) {
-  const b = boss, p = player;
+function hitFX(hb, heavy, target) {
+  const b = target || boss, p = player;
   const x = clamp(hb.x + hb.w / 2, b.x + 10, b.x + b.w - 10), y = clamp(hb.y + hb.h / 2, b.y + 20, b.y + b.h - 10);
   inkSplash(x, y, p.face, heavy ? 34 : 14, heavy);
   // 火花往打擊方向噴、十字光芒、衝擊波圈、亮晶晶
@@ -135,10 +135,11 @@ function drawEmissive() {
     for (const gh of p.ghosts) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .9})`, `rgba(${TH().main},${gh.life / .2 * .6})`, 6);
     // 出招、瞬移、強化中：劍身發光
     const lit = p.atk || p.sdash || p.buffT > 0 || p.dashT > 0;
-    if (lit) { const [hx, hy] = p.J.aH, [tx, ty] = p.J.tip; g.strokeStyle = `rgba(${TH().main},.9)`; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx, hy); g.lineTo(tx, ty); g.stroke(); }
-    if (p.atk && ATKS[p.atk.id].charge) {
-      const [c0, c1] = ATKS[p.atk.id].charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
-      if (k > 0) { const [tx, ty] = p.J.tip; g.fillStyle = `rgba(${TH().main},${k})`; g.beginPath(); g.arc(tx, ty, 8 + 22 * k, 0, 7); g.fill(); }
+    if (lit && TH().weaponGlow) TH().weaponGlow(p.J);     // 角色自己的武器發光（例如弓）
+    else if (lit) { const [hx, hy] = p.J.aH, [tx, ty] = p.J.tip; g.strokeStyle = `rgba(${TH().main},.9)`; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx, hy); g.lineTo(tx, ty); g.stroke(); }
+    if (p.atk && AT(p.atk.id).charge) {
+      const [c0, c1] = AT(p.atk.id).charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
+      if (k > 0) { const [tx, ty] = chargePt(p.J); g.fillStyle = `rgba(${TH().main},${k})`; g.beginPath(); g.arc(tx, ty, 8 + 22 * k, 0, 7); g.fill(); }
     }
     if (p.buffT > 0) { const [hx, hy] = p.J.hip; g.fillStyle = `rgba(190,130,255,${.25 + .1 * Math.sin(timer * 9)})`; g.beginPath(); g.ellipse(hx, hy - 12, 26, 40, 0, 0, 7); g.fill(); }
   }

@@ -46,24 +46,26 @@
   .b.burst.ready .in svg { opacity: 1; }
   /* 奧義按鈕的顏色跟著角色（角色檔案裡的 burstColor／burstIn） */
   @keyframes burstGlow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(var(--bc, 255,227,154),.6); } 50% { box-shadow: 0 0 14px 4px rgba(var(--bc, 255,227,154),1); } }
-  /* 紫鳶的技能鍵：位置是原神 E 的位置（中心距右 61%、距下 13.9%、直徑 11.6%） */
+  /* 技能鍵（顏色跟著角色的 --bc）：位置是原神 E 的位置（中心距右 61%、距下 13.9%、直徑 11.6%） */
   .b.eskill { width: 11.6vh; height: 11.6vh; right: calc(env(safe-area-inset-right, 0px) + 55.2vh); bottom: calc(env(safe-area-inset-bottom, 0px) + 8.1vh); display: none;
-    background: conic-gradient(rgba(200,160,255,.4) var(--cd, 0%), rgba(0,0,0,0) 0), radial-gradient(circle, rgba(18,22,34,.38) 55%, rgba(18,22,34,.58)); }
+    background: conic-gradient(rgba(var(--bc, 200,160,255),.4) var(--cd, 0%), rgba(0,0,0,0) 0), radial-gradient(circle, rgba(18,22,34,.38) 55%, rgba(18,22,34,.58)); }
   .has-skill .b.eskill { display: flex; }   /* 有技能的角色才顯示技能鍵 */
   .b.eskill .i2 { display: none; }
   .b.eskill.armed .i1 { display: none; } .b.eskill.armed .i2 { display: block; }
-  .b.eskill.armed { border-color: #ecdcff; animation: armed .5s infinite alternate; }
+  .b.eskill.armed { border-color: rgb(var(--bc, 236,220,255)); animation: armed .5s infinite alternate; }
   @keyframes armed { from { box-shadow: 0 0 8px 2px rgba(190,130,255,.7), inset 0 0 8px rgba(190,130,255,.6); } to { box-shadow: 0 0 18px 6px rgba(200,150,255,1), inset 0 0 14px rgba(200,150,255,.9); } }
   .b.eskill.empty svg { opacity: .3; }
   .b.eskill .eknob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; display: none;
-    background: radial-gradient(circle at 38% 35%, #fff, #e2ccff 60%, #b98cf5); box-shadow: 0 0 10px rgba(190,130,255,.9); }
+    background: radial-gradient(circle at 38% 35%, #fff, rgb(var(--bc, 226,204,255)) 60%, rgb(var(--bi1, 185,140,245))); box-shadow: 0 0 10px rgba(var(--bi1, 190,130,255),.9); }
   .b.eskill.aiming .eknob { display: block; } .b.eskill.aiming svg { opacity: .2; }
   .b.eskill .dots { position: absolute; top: -1.9vh; left: 50%; transform: translateX(-50%); display: flex; gap: .8vh; }
-  .dots i { width: 1.6vh; height: 1.6vh; min-width: 7px; min-height: 7px; border-radius: 50%; border: 1px solid rgba(230,210,255,.85); background: rgba(20,10,40,.55); }
-  .dots i.on { background: #f6eeff; box-shadow: 0 0 6px 2px #c084fc; }
+  .dots i { width: 1.6vh; height: 1.6vh; min-width: 7px; min-height: 7px; border-radius: 50%; border: 1px solid rgba(var(--bc, 230,210,255),.85); background: rgba(20,10,40,.55); }
+  .dots i.on { background: #fff; box-shadow: 0 0 6px 2px rgb(var(--bi1, 192,132,252)); }
   .dots i.hide { display: none; }
   #cutText.purple { color: #f7f0ff; text-shadow: 0 0 18px #b67cff, 0 0 40px #7c3aed; }
   #cutText.purple small { color: #d8b4fe; }
+  #cutText.green { color: #f0fff8; text-shadow: 0 0 18px #34d399, 0 0 40px #047857; }
+  #cutText.green small { color: #a7f3d0; }
   /* 選角色 */
   #charSel { position: fixed; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 14px; z-index: 9; }
   #charSel[hidden] { display: none; }

@@ -102,8 +102,12 @@ const ATKS = {
         lunge: [.27, .32, 1100], cancel: .5, next: null, heavy: true, charge: [.08, .27] },
   air: { keys: [[.06, 'aira', 'io'], [.13, 'airb', 'out'], [.3, 'airb', 'io']], hits: [[.06, .13, 2, 120, -30, 100]], cancel: .3, next: null }
 };
+// 角色可以有自己的攻擊表（例如弓箭手的 atks），沒有的話就用上面這套劍的
+function AT(id) { const C = TH(); return (C.atks && C.atks[id]) || ATKS[id]; }
+// 蓄力光點的位置：劍是劍尖；角色可以自己決定（例如弓的箭頭）
+function chargePt(J) { return TH().chargePt ? TH().chargePt(J) : J.tip; }
 function atkPose(atk) {
-  const A = ATKS[atk.id];
+  const A = AT(atk.id);
   let t0 = 0, p0 = atk.from;
   for (const [t1, name, ez] of A.keys) {
     const p1 = POSES[name];
@@ -114,18 +118,26 @@ function atkPose(atk) {
 }
 // ---- 攻擊流程 ----
 // ---- 自動鎖敵（像原神）：Boss 在範圍內時，普攻自動轉向它；太遠就在預備動作時滑過去 ----
+// 可以鎖定的目標：Boss 本體＋Boss 叫出來的東西（例如劍鬼的分身），選最近的；本體無敵時優先鎖別的
 const LOCK = { range: 420, vRange: 200, chaseMax: 240 };
 function lockTarget() {
-  const p = player, b = boss;
-  if (!p || !b || b.st === 'dead' || (b.alpha !== undefined && b.alpha < .3)) return null;
-  const px = p.x + p.w / 2, bx = b.x + b.w / 2;
-  const gap = Math.max(0, Math.abs(bx - px) - b.w / 2 - p.w / 2);          // 兩個人邊緣之間的水平距離
-  const dy = Math.abs((b.y + b.h / 2) - (p.y + p.h / 2));
-  if (gap > LOCK.range || dy > LOCK.vRange + b.h / 2) return null;
-  return { dir: bx > px ? 1 : -1, gap };
+  const p = player; if (!p || !boss) return null;
+  const R = TH().lockRange || LOCK.range, V = TH().lockV || LOCK.vRange;   // 弓箭手的鎖定範圍比較大
+  const px = p.x + p.w / 2, py = p.y + p.h / 2;
+  let best = null;
+  for (const t of allTargets()) {
+    if (t.alpha !== undefined && t.alpha < .3) continue;
+    const tx = t.x + t.w / 2;
+    const gap = Math.max(0, Math.abs(tx - px) - t.w / 2 - p.w / 2);          // 兩個人邊緣之間的水平距離
+    const dy = Math.abs((t.y + t.h / 2) - py);
+    if (gap > R || dy > V + t.h / 2) continue;
+    const score = gap + (t === boss && BD.immune && BD.immune(t) ? 5000 : 0);
+    if (!best || score < best.score) best = { dir: tx > px ? 1 : -1, gap, t, score };
+  }
+  return best;
 }
 function startAtk(id) {
-  const p = player, A = ATKS[id], first = POSES[A.keys[0][1]];
+  const p = player, A = AT(id), first = POSES[A.keys[0][1]];
   const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) || (stickId !== null && Math.abs(stickX) > .22 ? Math.sign(stickX) : 0);
   const lk = id === 'cast' ? null : lockTarget();
   if (dir) p.face = dir; else if (lk) p.face = lk.dir;   // 沒按方向 → 自動面向 Boss；有按方向 → 照玩家的方向
@@ -136,16 +148,16 @@ function startAtk(id) {
     chase = clamp(lk.gap - reach + 25 - step, 0, LOCK.chaseMax);
   }
   const from = {}; for (const f of POSE_KEYS) from[f] = (f === 'hx' || f === 'hy') ? p.pose[f] : first[f] + wrapA(p.pose[f] - first[f]);
-  p.atk = { id, t: 0, from, hit: [], fx: [], queued: false, chase, chaseT: A.hits.length ? A.hits[0][0] : 0 };
+  p.atk = { id, t: 0, from, hit: [], fx: [], shot: [], queued: false, chase, chaseT: A.hits.length ? A.hits[0][0] : 0 };
   p.trailNew = true;
-  if (id === 'n4') SFX.charge(); else SFX.swing(id);
+  if (id === 'n4') SFX.charge(); else if (!TH().atks) SFX.swing(id);   // 弓箭手的聲音在射箭時才出
   if (id === 'air') { if (p.airLift) { p.vy = Math.min(p.vy, -60); p.airLift = false; } p.atkCd = .32; }   // 空中斬的小浮空每次滯空只給一次（以前連按會一直浮著）
 }
 function ghostSnap() { const p = player; if (p.J) p.ghosts.push({ J: p.J, life: .14 }); }   // 滑步時留下淡淡的殘像
 // 鎖定標記：Boss 在鎖敵範圍內時，在它身上畫四個會慢慢轉的角括號
 function drawLock() {
-  if (state !== 'play' || !lockTarget()) return;
-  const b = boss, x = b.x + b.w / 2, y = b.y + b.h * .5, r = Math.max(b.w, b.h) * .42 + 10 + Math.sin(timer * 5) * 3;
+  const lk = state === 'play' && lockTarget(); if (!lk) return;
+  const b = lk.t, x = b.x + b.w / 2, y = b.y + b.h * .5, r = Math.max(b.w, b.h) * .42 + 10 + Math.sin(timer * 5) * 3;
   g.save(); g.translate(x, y); g.rotate(timer * .8);
   g.strokeStyle = `rgba(${TH().main},.85)`; g.lineWidth = 3; g.lineCap = 'round';
   for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.beginPath(); g.moveTo(r - 12, -r); g.lineTo(r, -r); g.lineTo(r, -r + 12); g.stroke(); }
@@ -154,7 +166,7 @@ function drawLock() {
 }
 function updateAttack(dt) {
   const p = player, atk = p.atk; if (!atk) return;
-  const A = ATKS[atk.id];
+  const A = AT(atk.id);
   if (pressed.attack && atk.t > 0) atk.queued = true;   // 出招那一下的按鍵不算「預約下一段」
   atk.t += dt;
   // 往前踏步（原神的普攻也會往前移一點）
@@ -164,7 +176,7 @@ function updateAttack(dt) {
   } else if (A.lunge && atk.t >= A.lunge[0] && atk.t <= A.lunge[1]) p.vx = p.face * A.lunge[2];
   // 蓄力：光點往劍尖吸過去
   if (A.charge && atk.t > A.charge[0] && atk.t < A.charge[1] && p.J) {
-    const [tx, ty] = p.J.tip, a = rand(0, TAU), r = rand(40, 80);
+    const [tx, ty] = chargePt(p.J), a = rand(0, TAU), r = rand(40, 80);
     parts.push({ x: tx + Math.cos(a) * r, y: ty + Math.sin(a) * r, vx: -Math.cos(a) * r * 5, vy: -Math.sin(a) * r * 5, life: .2, max: .2, c: TH().main, r: rand(2, 3.5) });
   }
   // 判定：每個攻擊段只打中一次
@@ -172,11 +184,14 @@ function updateAttack(dt) {
     if (atk.t < t0 || atk.t > t1 + .012) return;
     if (!atk.fx[i]) { atk.fx[i] = true; swingFX(atk, A, i); }   // 這一刀開始揮：月牙劍光／刀芒
     const hb = { x: p.face > 0 ? p.x + p.w - 10 : p.x + 10 - w, y: p.y + dy, w, h };
-    if (!atk.hit[i] && boss.st !== 'dead' && boss.st !== 'roar' && overlap(hb, boss)) {
-      atk.hit[i] = true; damageBoss(dmg, hb); hitFX(hb, A.heavy);
+    for (const t of allTargets()) {                   // Boss 本體和分身都打得到（同一刀對每個目標只算一次）
+      if ((atk.hit[i] || []).includes(t) || !overlap(hb, t)) continue;
+      (atk.hit[i] = atk.hit[i] || []).push(t); hitTarget(t, dmg, hb); hitFX(hb, A.heavy, t);
     }
     if (BD.slashHazards) BD.slashHazards(hb);           // 打碎 Boss 丟出來的東西（由 Boss 檔案決定哪些打得碎）
   });
+  // 射擊（弓箭手）：shots＝[時間, 種類]，時間到就叫角色檔案裡的 shoot() 射出去
+  if (A.shots) A.shots.forEach(([ts, kind], i) => { if (atk.t >= ts && !atk.shot[i]) { atk.shot[i] = true; TH().shoot(kind, atk); } });
   // 劍的殘影：在出招的時間裡記錄劍身的位置
   const on = A.hits.some(([t0, t1]) => atk.t >= t0 - .01 && atk.t <= t1 + .03);
   if (on && p.J) {
@@ -204,10 +219,16 @@ function updateAttack(dt) {
 let aim = null;
 const AIM_PX = 80;                                        // 手指拖 80 像素＝拖到範圍邊緣
 function playerCenter() { const p = player; return [p.x + p.w / 2, p.y + p.h * .45]; }
-function autoTarget() {                                   // Boss 在範圍內就貼在 Boss 身上，不然放在面前
-  const p = player, b = boss, S = TH().skill, [cx, cy] = playerCenter(), bx = b.x + b.w / 2, by = b.y + b.h * .5;
-  if (Math.hypot(bx - cx, by - cy) < S.range && b.st !== 'dead') return [bx, by];
-  return [clamp(cx + p.face * S.ahead, 30, VW - 30), cy];
+function autoTarget() {                                   // 範圍內有敵人就放在最近的敵人身上（本體無敵時優先分身），不然放在面前
+  const p = player, S = TH().skill, [cx, cy] = playerCenter();
+  let best = null, bestScore = Infinity;
+  for (const t of allTargets()) {
+    const tx = t.x + t.w / 2, ty = t.y + t.h * .5, d = Math.hypot(tx - cx, ty - cy);
+    if (d > S.range) continue;                                         // 超出技能範圍
+    const score = d + (t === boss && BD.immune && BD.immune(t) ? 5000 : 0);   // 無敵的本體排最後
+    if (score < bestScore) { bestScore = score; best = [tx, ty]; }
+  }
+  return best || [clamp(cx + p.face * S.ahead, 30, VW - 30), cy];
 }
 function aimTarget() {
   if (!aim || !aim.moved) return autoTarget();
@@ -236,14 +257,15 @@ function drawAim() {
   if (!aim || !player || state !== 'play') return;
   const [cx, cy] = playerCenter(), [tx, ty] = aimTarget();
   g.save();
-  g.setLineDash([10, 8]); g.lineDashOffset = -timer * 40; g.strokeStyle = 'rgba(200,150,255,.45)'; g.lineWidth = 2;
+  const M = TH().main, L = TH().burstColor;                    // 顏色跟著角色
+  g.setLineDash([10, 8]); g.lineDashOffset = -timer * 40; g.strokeStyle = `rgba(${M},.45)`; g.lineWidth = 2;
   g.beginPath(); g.arc(cx, cy, TH().skill.range, 0, 7); g.stroke();                     // 範圍圈
-  g.fillStyle = 'rgba(168,85,247,.06)'; g.fill();
-  g.strokeStyle = 'rgba(220,190,255,.7)'; g.beginPath(); g.moveTo(cx, cy); g.lineTo(tx, ty); g.stroke();
+  g.fillStyle = `rgba(${M},.06)`; g.fill();
+  g.strokeStyle = `rgba(${L},.7)`; g.beginPath(); g.moveTo(cx, cy); g.lineTo(tx, ty); g.stroke();
   g.setLineDash([]);
-  g.translate(tx, ty); g.rotate(timer * 3); g.globalAlpha = .75;              // 預覽的印記
-  g.strokeStyle = '#e2ccff'; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 24, 0, 7); g.stroke();
-  for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.fillStyle = '#e9d8ff'; g.fillRect(-2, -31, 4, 8); }
+  g.translate(tx, ty); g.rotate(timer * 3); g.globalAlpha = .75;              // 預覽的落點
+  g.strokeStyle = `rgb(${L})`; g.lineWidth = 2.5; g.beginPath(); g.arc(0, 0, 24, 0, 7); g.stroke();
+  for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.fillStyle = `rgb(${L})`; g.fillRect(-2, -31, 4, 8); }
   g.restore();
 }
 const skillBtn = document.getElementById('skillBtn'), dashBtn = document.getElementById('dashBtn'), eBtn = document.getElementById('eBtn'), eDots = [...document.querySelectorAll('#eBtn .dots i')];
@@ -276,7 +298,7 @@ function measureBtns() { btnRects = fadeBtns.map(el => { const r = el.getBoundin
 addEventListener('resize', () => setTimeout(measureBtns, 80)); setTimeout(measureBtns, 80);
 function updateFade() {
   if (!isTouch || !btnRects.length || state === 'title') { btnRects.forEach(b => { if (b.on) { b.on = false; b.el.classList.remove('fade'); } }); return; }
-  const things = [player, boss];
+  const things = [player, ...allTargets()];
   for (const h of hazards) { const bx = h.type === 'icicle' && !h.active ? { x: h.x - 16, y: (h.landY ?? GROUND) - 40, w: 32, h: 40 } : BD.hzBox(h); if (bx && bx.h > 0) things.push(bx); }
   const scr = things.map(toScreen);
   for (const b of btnRects) {
