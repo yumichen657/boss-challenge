@@ -56,6 +56,8 @@ function drawPlayer() {
     const [hx, hy] = J.hip, ag = g.createRadialGradient(hx, hy - 10, 4, hx, hy - 10, 46 + Math.sin(timer * 9) * 4);
     ag.addColorStop(0, 'rgba(190,130,255,.4)'); ag.addColorStop(1, 'rgba(190,130,255,0)'); g.fillStyle = ag; g.fillRect(hx - 60, hy - 70, 120, 120);
   }
+  if (impactT > 0) { const o = 5; const Jr = {}, Jb = {}; for (const k in J) { Jr[k] = [J[k][0] - o, J[k][1]]; Jb[k] = [J[k][0] + o, J[k][1]]; }   // 衝擊幀：紅藍錯位
+    stick(Jr, 'rgba(255,40,80,.85)', 'rgba(255,40,80,.6)', 4.2); stick(Jb, 'rgba(60,120,255,.85)', 'rgba(60,120,255,.6)', 4.2); }
   stick(J, '#f4f7ff', '#a9b6d4', 4.2);
   // 第四段蓄力：劍尖越來越亮
   if (p.atk && ATKS[p.atk.id].charge) {

@@ -15,6 +15,7 @@ function hitFX(hb, heavy) {
   for (let i = 0; i < (heavy ? 10 : 4); i++) glint(x + rand(-30, 30), y + rand(-30, 30), TH().main, rand(-80, 80), rand(-120, -20), rand(.3, .6));
   parts.push({ cut: true, x, y, ang: (heavy ? 0 : rand(-.7, .7)) + (p.face < 0 ? PI : 0), len: heavy ? 320 : 170, life: heavy ? .22 : .14, max: heavy ? .22 : .14 });
   hitstop = Math.max(hitstop, heavy ? .14 : .06); shake = Math.max(shake, heavy ? 15 : 5);
+  animHitFX(x, y, heavy);                                // 動畫風特效（墨焰、碎片、長刺、劍雨…）
   if (heavy) { impactT = .1; impactX = x; impactY = y; SFX.heavy(); }
 }
 function inkSplash(x, y, dir, n, big) {
@@ -72,6 +73,7 @@ function shatter(x, y, n, c = '200,235,255') {
 
 // ---- 每一種粒子怎麼畫（glow＝畫在發光層上的版本） ----
 function drawPart(q, glow) {
+  if (drawAnimPart(q, glow)) return true;
   const k = q.life / q.max;
   if (q.spark) {
     const L = Math.hypot(q.vx, q.vy) * .035 + 2;
@@ -170,6 +172,7 @@ function updateParts(dt) {
   for (const q of parts) {
     q.life -= dt;
     if (q.ring || q.cut || q.star || q.bolt) continue;
+    if (updateAnimPart(q, dt)) continue;
     if (q.drag) { const f = Math.exp(-q.drag * dt); q.vx *= f; q.vy *= f; }
     q.x += q.vx * dt; q.y += q.vy * dt;
     if (q.grav) q.vy += 900 * dt; else if (q.gv) q.vy += q.gv * dt; else q.vy *= .96;
@@ -219,3 +222,162 @@ function drawParts(glow) {
   }
 }
 
+
+// =====================================================================
+// 動畫風打擊特效（參考絕區零的 ZTALK 幕後影片）
+//   巨大月牙劍光、墨焰、黑色碎片、白色長刺、巨大刀芒、劍雨、地面裂痕、場景變暗、紅藍錯位
+// =====================================================================
+let dimT = 0;                                              // 場景變暗的程度（打擊時拉高，慢慢回復）
+
+// 揮劍時：依照這一刀劍身的角度變化，畫一個比角色大很多的月牙
+function swingFX(atk, A, i) {
+  const p = player; if (!p.J) return;
+  const [t0, t1] = A.hits[i];
+  const a0 = atkPose(Object.assign({}, atk, { t: t0 })).sw, a1 = atkPose(Object.assign({}, atk, { t: t1 + .01 })).sw;
+  const ang = a => PI / 2 - p.face * a;                   // 骨架角度 → 畫面上的角度
+  if (Math.abs(a1 - a0) < .6) {                           // 角度幾乎沒變＝突刺：射出巨大刀芒
+    const [hx, hy] = p.J.aH, th = ang(a1);
+    parts.push({ pillar: true, x: hx, y: hy, ang: th, len: A.heavy ? 380 : 240, w: A.heavy ? 34 : 22, life: .3, max: .3, c: TH().main });
+    for (let k = 0; k < 3; k++) parts.push({ spike: true, x: hx + Math.cos(th) * 140, y: hy + Math.sin(th) * 140 + rand(-26, 26), ang: th + rand(-.06, .06), len: rand(260, 420), w: rand(2, 4), life: .18, max: .18 });
+    dimT = Math.max(dimT, .3);
+    return;
+  }
+  const [sx, sy] = p.J.sh, R = (BONE.ua + BONE.fa + BONE.sw) * (A.heavy ? 2.3 : 1.85);
+  const str = Array.from({ length: 16 }, () => ({ r: rand(.5, 1), u0: rand(0, .5), u1: rand(.55, 1), w: rand(.6, 1.8), a: rand(.3, .9), dark: Math.random() < .35 }));
+  parts.push({ swoosh: true, x: sx, y: sy, r: R, a0: ang(a0), a1: ang(a1), life: .28, max: .28, c: TH().main, str });
+  dimT = Math.max(dimT, .18);
+}
+// 打中時的額外特效
+function animHitFX(x, y, heavy) {
+  const p = player, dir = p.face < 0 ? PI : 0;
+  inkFlame(x, y, heavy ? 9 : 5, heavy);
+  for (let i = 0; i < (heavy ? 14 : 6); i++) debris(x, y, dir);
+  for (let i = 0; i < (heavy ? 5 : 2); i++) parts.push({ spike: true, x: x + rand(-20, 20), y: y + rand(-20, 20), ang: dir + rand(-.5, .5) + (Math.random() < .3 ? PI / 2 : 0), len: rand(heavy ? 380 : 220, heavy ? 620 : 340), w: rand(2, heavy ? 5 : 3), life: heavy ? .2 : .14, max: heavy ? .2 : .14 });
+  dimT = Math.max(dimT, heavy ? .45 : .22);
+  if (heavy) {
+    const gy = floorBelow(x, y);
+    parts.push({ crack: true, lines: makeCrack(x, gy), life: .8, max: .8 });
+    swordRain(x, gy);
+  }
+}
+function inkFlame(x, y, n, big) {                         // 墨焰：一束束往外竄、會扭動的火舌
+  const up = -PI / 2, dir = player.face < 0 ? PI : 0;
+  const tongues = Array.from({ length: n }, () => {
+    const a = Math.random() < .6 ? up + rand(-.9, .9) : dir + rand(-.8, .8);
+    return { a, len: rand(40, big ? 150 : 95), w: rand(7, big ? 20 : 13), bend: rand(-1, 1), ph: rand(0, 6) };
+  });
+  parts.push({ flame: true, x, y, tongues, life: big ? .55 : .4, max: big ? .55 : .4, c: TH().main, d: TH().deep });
+}
+function debris(x, y, dir) {                              // 黑色碎片：不規則多邊形，會旋轉、掉下來
+  const n = 3 + Math.floor(rand(0, 3)), s = rand(4, 11), pts = [];
+  for (let k = 0; k < n; k++) { const a = k / n * TAU + rand(-.3, .3); pts.push([Math.cos(a) * s * rand(.5, 1.2), Math.sin(a) * s * rand(.5, 1.2)]); }
+  const a = dir + rand(-1.1, 1.1), sp = rand(250, 750);
+  parts.push({ debris: true, x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - rand(100, 300), grav: 1, rot: rand(0, 6), vr: rand(-15, 15), pts, life: rand(.5, .9), max: .9, c: Math.random() < .3 ? TH().deep : '22,16,34' });
+}
+// 打擊點正下方的地面或樓層（不是最上面那一層）
+function floorBelow(x, y) { let fy = GROUND; for (const pl of PLATS) if (x > pl.x && x < pl.x + pl.w && pl.y >= y - 10) fy = Math.min(fy, pl.y); return fy; }
+function makeCrack(x, gy) {                               // 地面裂痕：往左右延伸的折線＋分岔
+  const lines = [];
+  for (let k = 0; k < 5; k++) {
+    const d = k % 2 ? 1 : -1, L = rand(90, 260);
+    const pts = makeBolt(x, gy, x + d * L, gy + rand(-4, 10), 12, 4).map(([px, py]) => [px, Math.max(gy - 3, py)]);
+    lines.push(pts);
+    const [bx, by] = pts[Math.floor(pts.length * rand(.3, .7))];
+    lines.push(makeBolt(bx, by, bx + d * rand(30, 70), by + rand(4, 14), 6, 3));
+  }
+  return lines;
+}
+function swordRain(x, gy) {                               // 劍雨：一排白劍從天上插進地面
+  for (let k = 0; k < 7; k++) {
+    const sx = x + (k - 3) * rand(34, 50) + rand(-10, 10);
+    parts.push({ fsword: true, x: sx, y: -60 - k * 40, gy: floorBelow(sx, gy - 20) + rand(4, 14), vy: 2600, tilt: rand(-.25, .25), life: 1.1 + k * .03, max: 1.1, delay: k * .035, c: TH().main });
+  }
+}
+// 沒有速度、或要自己控制移動的特效（在 updateParts 裡跳過一般的移動）
+function updateAnimPart(q, dt) {
+  if (q.swoosh || q.pillar || q.spike || q.crack || q.flame) return true;
+  if (q.fsword) {
+    if (q.delay > 0) { q.delay -= dt; q.life += dt; return true; }
+    if (!q.stuck) { q.y += q.vy * dt; if (q.y >= q.gy) { q.y = q.gy; q.stuck = true; shake = Math.max(shake, 3); spark(q.x, q.gy, 5, q.c, 400, .8, -PI / 2); dust(q.x, q.gy, 3); } }
+    return true;
+  }
+  return false;
+}
+function drawAnimPart(q, glow) {
+  const k = q.life / q.max, age = q.max - q.life;
+  if (q.swoosh) {
+    const head = Math.min(1, age / (q.max * .3)), dth = q.a1 - q.a0, n = 30;
+    g.save(); g.translate(q.x, q.y);
+    for (let i = 0; i < n; i++) {
+      const u0 = i / n * head, u1 = (i + 1) / n * head, w = Math.pow((i + 1) / n, 1.4);   // 尾巴細、頭粗
+      const ri = q.r * (1 - .5 * w), al = k * (.2 + .8 * w);
+      const t0 = q.a0 + dth * u0, t1 = q.a0 + dth * u1;
+      g.fillStyle = glow ? `rgba(${q.c},${al})` : `rgba(255,255,255,${al * .92})`;
+      g.beginPath(); g.arc(0, 0, q.r, t0, t1, dth < 0); g.arc(0, 0, ri, t1, t0, dth >= 0); g.closePath(); g.fill();
+    }
+    if (!glow) {
+      g.strokeStyle = `rgba(${q.c},${k})`; g.lineWidth = 3.5 * k + 1;                   // 外緣一圈角色色
+      g.beginPath(); g.arc(0, 0, q.r, q.a0 + dth * head * .25, q.a0 + dth * head, dth < 0); g.stroke();
+      for (const s of q.str) {                                                         // 月牙裡的細紋（動態模糊的感覺）
+        g.strokeStyle = s.dark ? `rgba(30,14,44,${k * s.a * .6})` : `rgba(255,255,255,${k * s.a})`; g.lineWidth = s.w;
+        g.beginPath(); g.arc(0, 0, q.r * s.r, q.a0 + dth * s.u0 * head, q.a0 + dth * s.u1 * head, dth < 0); g.stroke();
+      }
+    }
+    g.restore(); return true;
+  }
+  if (q.pillar) {                                         // 巨大刀芒：從手往前射出的白色長刀形
+    const grow = EASE.out(Math.min(1, age / (q.max * .2))), L = q.len * grow, w = q.w * (.3 + .7 * k);
+    g.save(); g.translate(q.x, q.y); g.rotate(q.ang);
+    const sh = (col, s) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, -w * s * .5); g.lineTo(L * .82, -w * s); g.lineTo(L, 0); g.lineTo(L * .82, w * s); g.lineTo(0, w * s * .5); g.closePath(); g.fill(); };
+    if (glow) sh(`rgba(${q.c},${k})`, 1.4);
+    else { sh(`rgba(${q.c},${k})`, 1.15); sh(`rgba(255,255,255,${k})`, .8); }
+    g.restore(); return true;
+  }
+  if (q.spike) {                                          // 白色長刺：又細又長、兩頭尖
+    const L = q.len * (.3 + .7 * Math.min(1, age / (q.max * .3))), w = q.w * (k * .8 + .2);
+    g.save(); g.translate(q.x, q.y); g.rotate(q.ang);
+    g.fillStyle = glow ? `rgba(255,255,255,${k * .6})` : `rgba(255,255,255,${Math.min(1, k * 1.5)})`;
+    g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w); g.lineTo(L / 2, 0); g.lineTo(0, w); g.closePath(); g.fill();
+    g.restore(); return true;
+  }
+  if (q.flame) {                                          // 墨焰
+    const t = 1 - k, grow = t < .22 ? EASE.out(t / .22) : 1 - (t - .22) / .78 * .5, thin = 1 - t * .85;
+    for (const [col, ls, ws] of glow ? [[`rgba(${q.c},${k})`, 1, 1.3]] : [[`rgba(${q.c},${Math.min(1, k * 1.6)})`, 1, 1], [`rgba(${q.d},${Math.min(1, k * 1.6)})`, .55, .45]]) {
+      g.fillStyle = col;
+      for (const f of q.tongues) {
+        const L = f.len * grow * ls, w = f.w * thin * ws, dx = Math.cos(f.a), dy = Math.sin(f.a), nx = -dy, ny = dx;
+        const wob = Math.sin(timer * 22 + f.ph) * .35 + f.bend;
+        const cx = q.x + dx * L * .55 + nx * wob * L * .25, cy = q.y + dy * L * .55 + ny * wob * L * .25;
+        const tx = q.x + dx * L + nx * wob * L * .45, ty = q.y + dy * L + ny * wob * L * .45;
+        g.beginPath(); g.moveTo(q.x + nx * w, q.y + ny * w);
+        g.quadraticCurveTo(cx + nx * w * .7, cy + ny * w * .7, tx, ty);
+        g.quadraticCurveTo(cx - nx * w * .7, cy - ny * w * .7, q.x - nx * w, q.y - ny * w);
+        g.closePath(); g.fill();
+      }
+    }
+    return true;
+  }
+  if (q.debris) {
+    if (glow) return true;
+    g.save(); g.translate(q.x, q.y); g.rotate(q.rot); g.fillStyle = `rgba(${q.c},${Math.min(1, k * 1.8)})`;
+    g.beginPath(); q.pts.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.closePath(); g.fill();
+    g.restore(); return true;
+  }
+  if (q.crack) {
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = glow ? `rgba(${TH().main},${k})` : `rgba(255,255,255,${Math.min(1, k * 1.5)})`; g.lineWidth = glow ? 5 : 2;
+    for (const ln of q.lines) { g.beginPath(); ln.forEach(([px, py], i) => i ? g.lineTo(px, py) : g.moveTo(px, py)); g.stroke(); }
+    return true;
+  }
+  if (q.fsword) {
+    if (q.delay > 0) return true;
+    const al = Math.min(1, k * 2.5);
+    g.save(); g.translate(q.x, q.y); g.rotate(q.tilt);
+    if (!q.stuck) { g.fillStyle = glow ? `rgba(${q.c},${al * .6})` : `rgba(255,255,255,${al * .35})`; g.fillRect(-2, -150, 4, 110); }   // 落下時的殘影
+    g.fillStyle = glow ? `rgba(${q.c},${al})` : `rgba(255,255,255,${al})`;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(-4, -12); g.lineTo(-3.5, -64); g.lineTo(3.5, -64); g.lineTo(4, -12); g.closePath(); g.fill();   // 劍身（尖端朝下插進地面）
+    g.fillRect(-12, -68, 24, 4); g.fillRect(-2.5, -86, 5, 18);                                                                          // 護手、劍柄
+    g.restore(); return true;
+  }
+  return false;
+}

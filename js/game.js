@@ -200,6 +200,10 @@ function draw() {
     g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
   }
   drawPlats();
+  if (dimT > 0) {                                        // 出招時場景變暗、帶一點角色色，讓特效更突出
+    g.fillStyle = `rgba(12,6,24,${dimT})`; g.fillRect(-offX - 20, -40, VW + offX * 2 + 40, VH + 400);
+    g.fillStyle = `rgba(${TH().deep},${dimT * .35})`; g.fillRect(-offX - 20, -40, VW + offX * 2 + 40, VH + 400);
+  }
   if (state !== 'title') { BD.drawHazards(); BD.draw(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); }
   g.restore();
   drawGlowLayer(sx, sy);                                 // 發光層疊上去
@@ -210,6 +214,8 @@ function draw() {
     const sc = toScreen({ x: impactX, y: impactY, w: 0, h: 0 }), inv = impactT > .05;
     if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, SW, SH); g.globalCompositeOperation = 'source-over'; }
     else { g.fillStyle = `rgba(${TH().main},.25)`; g.fillRect(0, 0, SW, SH); }
+    g.strokeStyle = inv ? '#000' : '#fff';                 // 同心圓（影片裡的靶心衝擊）
+    for (const [r, w] of [[40, 10], [95, 6], [170, 14]]) { g.lineWidth = w * UIU; g.beginPath(); g.arc(sc.x, sc.y, r * UIU * (1.6 - impactT / .1 * .6), 0, 7); g.stroke(); }
     g.fillStyle = inv ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.8)';
     for (let i = 0; i < 26; i++) {
       const a = i / 26 * TAU + rand(-.08, .08), r0 = rand(70, 140), r1 = Math.max(SW, SH), w = rand(.006, .02);
@@ -239,7 +245,7 @@ const STEP = 1 / 120;
 function frame(now) {
   let dt = Math.min(.05, (now - last) / 1000); last = now;
   for (const s of snow) { s.y += (20 + s.z * 50) * dt; s.x += Math.sin(now / 1000 + s.ph) * 8 * dt; if (s.y > VH) { s.y = -4; s.x = rand(0, VW); } }
-  impactT = Math.max(0, impactT - dt);                 // 衝擊幀用真實時間倒數（打擊停頓時也會走）
+  impactT = Math.max(0, impactT - dt); dimT = Math.max(0, dimT - dt * 1.3);                 // 衝擊幀用真實時間倒數（打擊停頓時也會走）
   if (cut) { updateCut(dt); draw(); requestAnimationFrame(frame); return; }   // 奧義演出中：2D 遊戲暫停
   if (state === 'play' || state === 'win' || state === 'lose') {
     if (hitstop > 0) { hitstop -= dt; dt = 0; }          // 打中的瞬間停頓一下，打擊感比較強

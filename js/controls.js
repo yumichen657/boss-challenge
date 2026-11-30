@@ -118,7 +118,7 @@ function startAtk(id) {
   const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) || (stickId !== null && Math.abs(stickX) > .22 ? Math.sign(stickX) : 0);
   if (dir) p.face = dir;
   const from = {}; for (const f of POSE_KEYS) from[f] = (f === 'hx' || f === 'hy') ? p.pose[f] : first[f] + wrapA(p.pose[f] - first[f]);
-  p.atk = { id, t: 0, from, hit: [], queued: false };
+  p.atk = { id, t: 0, from, hit: [], fx: [], queued: false };
   p.trailNew = true;
   if (id === 'n4') SFX.charge(); else SFX.swing(id);
   if (id === 'air') { p.vy = Math.min(p.vy, -60); p.atkCd = .32; }
@@ -138,6 +138,7 @@ function updateAttack(dt) {
   // 判定：每個攻擊段只打中一次
   A.hits.forEach(([t0, t1, dmg, w, dy, h], i) => {
     if (atk.t < t0 || atk.t > t1 + .012) return;
+    if (!atk.fx[i]) { atk.fx[i] = true; swingFX(atk, A, i); }   // 這一刀開始揮：月牙劍光／刀芒
     const hb = { x: p.face > 0 ? p.x + p.w - 10 : p.x + 10 - w, y: p.y + dy, w, h };
     if (!atk.hit[i] && boss.st !== 'dead' && boss.st !== 'roar' && overlap(hb, boss)) {
       atk.hit[i] = true; damageBoss(dmg, hb); hitFX(hb, A.heavy);
