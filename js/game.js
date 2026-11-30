@@ -30,6 +30,7 @@ function startGame() {
 
 function damageBoss(dmg, hb, fromSkill) {
   const b = boss;
+  if (!fromSkill && BD.parry && BD.parry(b, dmg, hb)) return;   // Boss 可以擋下這一擊（例如劍鬼的「見切」）
   if (player && player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;   // 紫鳶奧義：傷害 ×1.5
   if (!fromSkill) player.mp = Math.min(100, player.mp + 7 + 4 * (dmg - 1));   // 打中累積能量
   b.hp -= dmg; b.flash = .1; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 3); SFX.hit();
