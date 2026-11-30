@@ -96,15 +96,17 @@ function stick(J, col, back, lw) {
   L([hx + nx * 5, hy + ny * 5], [hx - nx * 5, hy - ny * 5], 2.5, col);                  // 護手
 }
 
-const GRAV = 1900, RUN = 270, JUMP = 730, JUMP2 = 639, DASH = 720;   // 跳躍高度 ∝ 速度²：高度 ×1.3 → 速度 ×√1.3（約 1.14）
+const GRAV = 1900, RUN = 270, JUMP = 816, JUMP2 = 714, DASH = 720;   // 跳躍高度 ∝ 速度²：再高 ×1.25 → 速度 ×√1.25（約 1.118）
+const JUMP_CUT = 331, JUMP_MIN = .12;   // 放開跳鍵後速度上限；起跳後至少維持 0.12 秒才看放開（手機輕點也有正常高度）
 function updatePlayer(dt) {
   const p = player;
-  p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt;
+  p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt; p.jumpHold -= dt;
   if (pressed.jump) p.jumpBuf = .12;
   const C = TH();
   if (C.update) C.update(dt);                            // 角色自己的每格更新（例如技能回充）
   if (C.override && C.override(dt)) { playerVisuals(dt); return; }   // 角色接管移動中（例如瞬移）：不受重力和操作影響
 
+  if (p.dashT > 0 && p.jumpBuf > 0 && (p.ground || p.coyote > 0 || p.jumps > 0)) p.dashT = 0;   // 衝刺中按跳：直接取消衝刺起跳（以前會被吃掉）
   if (p.dashT > 0) {                                    // 衝刺中：直線移動、不受重力、無敵
     p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0; p.atk = null;
     if (Math.random() < .7) parts.push({ x: p.x + p.w / 2, y: p.y + rand(8, p.h - 6), vx: -p.face * rand(40, 120), vy: rand(-20, 20), life: .3, max: .3, c: '170,210,255', r: rand(1.5, 3) });
@@ -117,12 +119,12 @@ function updatePlayer(dt) {
       if (dir && !p.atk) p.face = dir;
     }
     // 跳躍：離開地面後 0.1 秒內還能跳（土狼時間），提早按也會記住 0.12 秒（緩衝）
-    if (p.jumpBuf > 0 && (p.ground || p.coyote > 0)) { p.atk = null; p.vy = -JUMP; p.ground = false; p.coyote = 0; p.jumpBuf = 0; SFX.jump(); dust(p.x + p.w / 2, p.y + p.h, 6); }
-    else if (p.jumpBuf > 0 && p.jumps > 0) { p.atk = null; p.vy = -JUMP2; p.jumps--; p.jumpBuf = 0; SFX.jump(); ring(p.x + p.w / 2, p.y + p.h, '200,225,255'); }
-    if (!keys.jump && p.vy < -296) p.vy = -296;        // 放開跳鍵就跳比較低（260×1.14）
+    if (p.jumpBuf > 0 && (p.ground || p.coyote > 0)) { p.atk = null; p.vy = -JUMP; p.ground = false; p.coyote = 0; p.jumpBuf = 0; p.jumpHold = JUMP_MIN; p.airLift = true; SFX.jump(); dust(p.x + p.w / 2, p.y + p.h, 6); }
+    else if (p.jumpBuf > 0 && p.jumps > 0) { p.atk = null; p.vy = -JUMP2; p.jumps--; p.jumpBuf = 0; p.jumpHold = JUMP_MIN; p.airLift = true; SFX.jump(); ring(p.x + p.w / 2, p.y + p.h, '200,225,255'); }
+    if (!keys.jump && p.jumpHold <= 0 && p.vy < -JUMP_CUT) p.vy = -JUMP_CUT;   // 放開跳鍵就跳比較低（但起跳那 0.12 秒內不算）
     p.vy += GRAV * dt;
     if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.inv = Math.max(p.inv, .22); SFX.dash(); }
-      if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
+    if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
     if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
   }
   updateAttack(dt);
@@ -134,7 +136,7 @@ function updatePlayer(dt) {
   if (p.y + p.h >= GROUND) land = GROUND;
   else if (p.vy >= 0 && p.dropT <= 0) for (const pl of PLATS)        // 樓層只從上面落下才站得住
     if (p.x + p.w > pl.x + 4 && p.x < pl.x + pl.w - 4 && prevB <= pl.y + 1 && p.y + p.h >= pl.y) { land = pl.y; p.onPlat = pl; break; }
-  if (land !== null) { if (land === GROUND) p.onPlat = null; p.y = land - p.h; p.vy = 0; p.ground = true; p.jumps = 1; if (!wasGround) dust(p.x + p.w / 2, land, 4); }
+  if (land !== null) { if (land === GROUND) p.onPlat = null; p.y = land - p.h; p.vy = 0; p.ground = true; p.jumps = 1; p.airLift = true; if (!wasGround) dust(p.x + p.w / 2, land, 4); }
   else { if (wasGround) p.coyote = .1; p.ground = false; p.onPlat = null; }
 
   playerVisuals(dt);

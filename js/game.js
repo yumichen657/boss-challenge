@@ -12,7 +12,7 @@ try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.get
 function startGame() {
   cut = null; aim = null; for (const k in pressed) pressed[k] = false;
   state = 'play'; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
-  player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0,
+  player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0, jumpHold: 0, airLift: true,
     dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
     pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0,
     char: charId, charges: 0, chargeT: 0, buffT: 0 };

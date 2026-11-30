@@ -139,7 +139,7 @@ function startAtk(id) {
   p.atk = { id, t: 0, from, hit: [], fx: [], queued: false, chase, chaseT: A.hits.length ? A.hits[0][0] : 0 };
   p.trailNew = true;
   if (id === 'n4') SFX.charge(); else SFX.swing(id);
-  if (id === 'air') { p.vy = Math.min(p.vy, -60); p.atkCd = .32; }
+  if (id === 'air') { if (p.airLift) { p.vy = Math.min(p.vy, -60); p.airLift = false; } p.atkCd = .32; }   // 空中斬的小浮空每次滯空只給一次（以前連按會一直浮著）
 }
 function ghostSnap() { const p = player; if (p.J) p.ghosts.push({ J: p.J, life: .14 }); }   // 滑步時留下淡淡的殘像
 // 鎖定標記：Boss 在鎖敵範圍內時，在它身上畫四個會慢慢轉的角括號
