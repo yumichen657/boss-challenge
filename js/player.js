@@ -58,7 +58,8 @@ function drawPlayer() {
   }
   if (impactT > 0) { const o = 5; const Jr = {}, Jb = {}; for (const k in J) { Jr[k] = [J[k][0] - o, J[k][1]]; Jb[k] = [J[k][0] + o, J[k][1]]; }   // 衝擊幀：紅藍錯位
     stick(Jr, 'rgba(255,40,80,.85)', 'rgba(255,40,80,.6)', 4.2); stick(Jb, 'rgba(60,120,255,.85)', 'rgba(60,120,255,.6)', 4.2); }
-  stick(J, '#f4f7ff', '#a9b6d4', 4.2);
+  if (p.dodgeT > 0) stick(J, 'rgba(190,235,255,.55)', 'rgba(150,210,255,.4)', 4.2);   // 無敵幀中：身體半透明淡藍
+  else stick(J, '#f4f7ff', '#a9b6d4', 4.2);
   // 第四段蓄力：劍尖越來越亮
   if (p.atk && ATKS[p.atk.id].charge) {
     const [c0, c1] = ATKS[p.atk.id].charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
@@ -97,10 +98,11 @@ function stick(J, col, back, lw) {
 }
 
 const GRAV = 1900, RUN = 270, JUMP = 816, JUMP2 = 714, DASH = 720;   // 跳躍高度 ∝ 速度²：再高 ×1.25 → 速度 ×√1.25（約 1.118）
+const DODGE_INV = .3;   // 閃避無敵幀：按下衝刺後 0.3 秒內任何攻擊都打不到（衝刺本身 0.2 秒，多 0.1 秒緩衝）
 const JUMP_CUT = 331, JUMP_MIN = .12;   // 放開跳鍵後速度上限；起跳後至少維持 0.12 秒才看放開（手機輕點也有正常高度）
 function updatePlayer(dt) {
   const p = player;
-  p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt; p.jumpHold -= dt;
+  p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt; p.jumpHold -= dt; p.dodgeT -= dt;
   if (pressed.jump) p.jumpBuf = .12;
   const C = TH();
   if (C.update) C.update(dt);                            // 角色自己的每格更新（例如技能回充）
@@ -123,7 +125,7 @@ function updatePlayer(dt) {
     else if (p.jumpBuf > 0 && p.jumps > 0) { p.atk = null; p.vy = -JUMP2; p.jumps--; p.jumpBuf = 0; p.jumpHold = JUMP_MIN; p.airLift = true; SFX.jump(); ring(p.x + p.w / 2, p.y + p.h, '200,225,255'); }
     if (!keys.jump && p.jumpHold <= 0 && p.vy < -JUMP_CUT) p.vy = -JUMP_CUT;   // 放開跳鍵就跳比較低（但起跳那 0.12 秒內不算）
     p.vy += GRAV * dt;
-    if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.inv = Math.max(p.inv, .22); SFX.dash(); }
+    if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.dodgeT = DODGE_INV; p.dodged = false; SFX.dash(); }
     if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
     if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
   }
@@ -161,9 +163,19 @@ function playerVisuals(dt) {
   for (const tr of p.trails) tr.age += dt; p.trails = p.trails.filter(tr => tr.age < .17);
 }
 
+// 完美閃避：攻擊在無敵幀裡擦過去 → 子彈時間 + 衝刺冷卻立即重置（每次衝刺只觸發一次）
+function perfectDodge() {
+  const p = player, x = p.x + p.w / 2, y = p.y + p.h / 2;
+  p.dodged = true; p.dodgeT = Math.max(p.dodgeT, .35); p.dashCd = 0; dodgeSlow = .45;
+  texts.push({ x, y: p.y - 16, t: .8, m: .8, s: '閃避', col: '150,230,255' });
+  ring(x, y, '150,230,255'); ring(x, y, '220,245,255', .08); for (let i = 0; i < 6; i++) glint(x + rand(-24, 24), y + rand(-30, 20), '200,240,255');
+  tone(1500, .08, 'sine', .05); tone(2200, .12, 'sine', .03);
+}
 function hurtPlayer(dmg, fromX) {
   const p = player;
-  if (p.inv > 0 || state !== 'play') return;
+  if (state !== 'play') return;
+  if (p.dodgeT > 0) { if (!p.dodged) perfectDodge(); return; }   // 閃避無敵幀中：不受傷
+  if (p.inv > 0) return;
   p.hp -= dmg; hitsTaken++; p.inv = 1.4; p.hurtT = .25; p.atk = null;
   p.vx = (p.x + p.w / 2 < fromX ? -1 : 1) * 380; p.vy = -380; p.ground = false;
   hitstop = .12; shake = Math.max(shake, 10); flash = .25; SFX.hurt();

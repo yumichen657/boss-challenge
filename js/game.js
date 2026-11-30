@@ -11,8 +11,8 @@ try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.get
 
 function startGame() {
   cut = null; aim = null; for (const k in pressed) pressed[k] = false;
-  state = 'play'; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
-  player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0, jumpHold: 0, airLift: true,
+  state = 'play'; dodgeSlow = 0; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
+  player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0, jumpHold: 0, airLift: true, dodgeT: 0, dodged: false,
     dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
     pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0,
     char: charId, charges: 0, chargeT: 0, buffT: 0 };
@@ -255,7 +255,8 @@ function frame(now) {
   if (state === 'play' || state === 'win' || state === 'lose') {
     if (hitstop > 0) { hitstop -= dt; dt = 0; }          // 打中的瞬間停頓一下，打擊感比較強
     slowmo += (1 - slowmo) * Math.min(1, (now - last + 16) / 1000 * .8);
-    acc += dt * (state === 'play' ? 1 : slowmo);
+    let k = 1; if (dodgeSlow > 0) { dodgeSlow -= dt; k = .3; }   // 完美閃避：世界放慢到 30%
+    acc += dt * (state === 'play' ? k : slowmo);
     while (acc >= STEP) {
       acc -= STEP;
       if (state === 'play') { timer += STEP; updatePlayer(STEP); BD.update(STEP); BD.updateHazards(STEP); }

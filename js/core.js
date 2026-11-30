@@ -87,5 +87,6 @@ const SFX = {
 // ---------------------------------------------------------------------
 // 遊戲狀態
 // ---------------------------------------------------------------------
+let dodgeSlow = 0;   // 完美閃避後的子彈時間（秒，真實時間）
 let endAt = 0, state = 'title', player, boss, hazards, parts, texts, shake = 0, hitstop = 0, slowmo = 1, timer = 0, hitsTaken = 0, flash = 0;
 const snow = Array.from({ length: 220 }, () => ({ x: rand(0, VW), y: rand(0, VH), z: Math.random(), ph: rand(0, 6.28) }));
