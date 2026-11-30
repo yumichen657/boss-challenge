@@ -225,9 +225,8 @@ function drawParts(glow) {
 
 // =====================================================================
 // 動畫風打擊特效（參考絕區零的 ZTALK 幕後影片）
-//   巨大月牙劍光、墨焰、黑色碎片、白色長刺、巨大刀芒、劍雨、地面裂痕、場景變暗、紅藍錯位
+//   巨大月牙劍光、墨焰、黑色碎片、白色長刺、巨大刀芒、劍雨、地面裂痕、紅藍錯位
 // =====================================================================
-let dimT = 0;                                              // 場景變暗的程度（打擊時拉高，慢慢回復）
 
 // 揮劍時：依照這一刀劍身的角度變化，畫一個比角色大很多的月牙
 function swingFX(atk, A, i) {
@@ -239,13 +238,11 @@ function swingFX(atk, A, i) {
     const [hx, hy] = p.J.aH, th = ang(a1);
     parts.push({ pillar: true, x: hx, y: hy, ang: th, len: A.heavy ? 380 : 240, w: A.heavy ? 34 : 22, life: .3, max: .3, c: TH().main });
     for (let k = 0; k < 3; k++) parts.push({ spike: true, x: hx + Math.cos(th) * 140, y: hy + Math.sin(th) * 140 + rand(-26, 26), ang: th + rand(-.06, .06), len: rand(260, 420), w: rand(2, 4), life: .18, max: .18 });
-    dimT = Math.max(dimT, .3);
     return;
   }
   const [sx, sy] = p.J.sh, R = (BONE.ua + BONE.fa + BONE.sw) * (A.heavy ? 2.3 : 1.85);
   const str = Array.from({ length: 16 }, () => ({ r: rand(.5, 1), u0: rand(0, .5), u1: rand(.55, 1), w: rand(.6, 1.8), a: rand(.3, .9), dark: Math.random() < .35 }));
   parts.push({ swoosh: true, x: sx, y: sy, r: R, a0: ang(a0), a1: ang(a1), life: .28, max: .28, c: TH().main, str });
-  dimT = Math.max(dimT, .18);
 }
 // 打中時的額外特效
 function animHitFX(x, y, heavy) {
@@ -253,7 +250,6 @@ function animHitFX(x, y, heavy) {
   inkFlame(x, y, heavy ? 9 : 5, heavy);
   for (let i = 0; i < (heavy ? 14 : 6); i++) debris(x, y, dir);
   for (let i = 0; i < (heavy ? 5 : 2); i++) parts.push({ spike: true, x: x + rand(-20, 20), y: y + rand(-20, 20), ang: dir + rand(-.5, .5) + (Math.random() < .3 ? PI / 2 : 0), len: rand(heavy ? 380 : 220, heavy ? 620 : 340), w: rand(2, heavy ? 5 : 3), life: heavy ? .2 : .14, max: heavy ? .2 : .14 });
-  dimT = Math.max(dimT, heavy ? .45 : .22);
   if (heavy) {
     const gy = floorBelow(x, y);
     parts.push({ crack: true, lines: makeCrack(x, gy), life: .8, max: .8 });
