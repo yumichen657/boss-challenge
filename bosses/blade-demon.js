@@ -186,10 +186,10 @@ function nextDash() {                                     // 下一段衝刺的�
   setBoss('dash_aim', P2() ? .2 : .3);
 }
 function fireQi(base) {                                   // 扇形五道劍氣
-  const spd = P2() ? 520 : 420;
+  const spd = P2() ? 430 : 350;                            // 比之前慢（原本 420／520）
   for (let i = 0; i < 5; i++) {
-    const a = base + (i - 2) * .26;
-    hazards.push({ type: 'qi', x: cx(), y: cy(), vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, ang: a, life: 3 });
+    const a = base + (i - 2) * .42;                          // 每道之間的角度從 0.26 拉開到 0.42，中間的空隙更好鑽
+    hazards.push({ type: 'qi', x: cx(), y: cy(), vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, ang: a, life: 3, age: 0 });
   }
   flare(cx(), cy(), 100, RED, .2); SFX.slash(); shake = Math.max(shake, 3);
 }
@@ -222,8 +222,20 @@ function onDamage(b) {
 // ---------------------------------------------------------------------
 // 攻擊物
 // ---------------------------------------------------------------------
+// 劍氣的形狀：一個跟飛行方向垂直的大月牙（中間厚、兩端尖），半徑 QR
+const QR = 50, QSPAN = 1.05;
+function qiScale(h) { return .45 + .55 * EASE.out(Math.min(1, h.age / .14)); }   // 剛射出時從小變大
+function qiPoints(h) {                                    // 沿著月牙外緣取 7 個點，用來判定有沒有碰到
+  const R = QR * qiScale(h), ox = h.x - Math.cos(h.ang) * R * .7, oy = h.y - Math.sin(h.ang) * R * .7, pts = [];
+  for (let i = 0; i < 7; i++) { const a = h.ang + (i / 6 - .5) * 2 * QSPAN * .9; pts.push([ox + Math.cos(a) * R, oy + Math.sin(a) * R]); }
+  return pts;
+}
+function qiHits(h, box) {                                 // 只要月牙上有一點在方框裡（方框四周縮 4 像素，判定寬鬆一點）
+  const b2 = { x: box.x + 4, y: box.y + 4, w: box.w - 8, h: box.h - 8 };
+  return qiPoints(h).some(([x, y]) => x > b2.x && x < b2.x + b2.w && y > b2.y && y < b2.y + b2.h);
+}
 function hzBox(h) {
-  if (h.type === 'qi') return { x: h.x - 14, y: h.y - 14, w: 28, h: 28 };
+  if (h.type === 'qi') { const ps = qiPoints(h), xs = ps.map(q => q[0]), ys = ps.map(q => q[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) + 1, h: Math.max(...ys) - Math.min(...ys) + 1 }; }
   if (h.type === 'iai') return h.warn <= 0 && h.act > 0 ? { x: 0, y: h.y - 22, w: VW, h: 44 } : null;
   if (h.type === 'rain') return h.warn <= 0 && !h.stuck ? { x: h.x - 8, y: h.y - 70, w: 16, h: 70 } : null;
   return null;
@@ -232,7 +244,8 @@ function updateHazards(dt) {
   for (const h of hazards) {
     if (h.fx) { h.life -= dt; if (h.type === 'puff') h.y += h.vy * dt; if (h.life <= 0) h.dead = true; continue; }
     if (h.type === 'qi') {
-      h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt;
+      h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt; h.age += dt;
+      if (Math.random() < dt * 40) { const [px, py] = qiPoints(h)[Math.floor(rand(0, 7))]; parts.push({ spark: true, x: px, y: py, vx: -h.vx * .25 + rand(-40, 40), vy: -h.vy * .25 + rand(-40, 40), drag: 5, gv: 0, life: .25, max: .25, c: RED, w: 1.4 }); }   // 邊緣灑出火花
       if (h.x < -60 || h.x > VW + 60 || h.y < -60 || h.y > GROUND + 10 || h.life <= 0) h.dead = true;
       if (PLATS.some(pl => h.x > pl.x && h.x < pl.x + pl.w && h.y > pl.y && h.y < pl.y + 16)) { h.dead = true; spark(h.x, h.y, 6, RED, 300, PI); }
     } else if (h.type === 'iai') {
@@ -245,7 +258,7 @@ function updateHazards(dt) {
       if (h.y >= h.landY) { h.y = h.landY; h.stuck = .001; spark(h.x, h.landY, 8, RED, 450, .8, -PI / 2); dust(h.x, h.landY, 4); shake = Math.max(shake, 3); }
     }
     const box = hzBox(h);
-    if (box && overlap(player, box)) { hurtPlayer(1, h.x ?? cx()); if (h.type === 'qi') h.dead = true; }
+    if (box && (h.type === 'qi' ? qiHits(h, player) : overlap(player, box))) { hurtPlayer(1, h.x ?? cx()); if (h.type === 'qi') h.dead = true; }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -259,7 +272,7 @@ function iaiFlash(h) {                                    // 紅線亮滿 → �
   tone(90, .4, 'sawtooth', .2, .4); noiseBurst(.3, .3, 2500);
 }
 function slashHazards(hb) {                               // 主角揮劍可以把劍氣打掉（拼刀）
-  for (const h of hazards) if (h.type === 'qi' && !h.dead && overlap(hb, hzBox(h))) { h.dead = true; spark(h.x, h.y, 10, '255,230,160', 500, PI); flare(h.x, h.y, 60, WHITE, .15); tone(1500, .08, 'square', .05, .6); }
+  for (const h of hazards) if (h.type === 'qi' && !h.dead && qiHits(h, hb)) { h.dead = true; spark(h.x, h.y, 10, '255,230,160', 500, PI); flare(h.x, h.y, 60, WHITE, .15); tone(1500, .08, 'square', .05, .6); }
 }
 
 // ---------------------------------------------------------------------
@@ -324,11 +337,16 @@ function draw() {
 function drawHazards() {
   for (const h of hazards) {
     const k = h.life !== undefined && h.max ? clamp(h.life / h.max, 0, 1) : 1;
-    if (h.type === 'qi') {                              // 劍氣：紅邊白芯的月牙
-      g.save(); g.translate(h.x, h.y); g.rotate(h.ang);
-      g.fillStyle = `rgba(${RED},.35)`; g.fillRect(-60, -3, 50, 6);
-      g.fillStyle = `rgb(${RED})`; g.beginPath(); g.arc(-6, 0, 24, -1.25, 1.25); g.arc(-16, 0, 20, 1.1, -1.1, true); g.closePath(); g.fill();
-      g.fillStyle = '#fff'; g.beginPath(); g.arc(-6, 0, 22, -1, 1); g.arc(-12, 0, 19, .9, -.9, true); g.closePath(); g.fill();
+    if (h.type === 'qi') {                              // 劍氣：跟飛行方向垂直的大月牙，後面拖著殘影和速度線
+      const R = QR * qiScale(h), fl = .85 + .15 * Math.sin(timer * 50 + h.x);
+      g.save(); g.translate(h.x - Math.cos(h.ang) * R * .7, h.y - Math.sin(h.ang) * R * .7); g.rotate(h.ang);
+      const moon = (r, back, span, col) => { g.fillStyle = col; g.beginPath(); g.arc(0, 0, r, -span, span); g.arc(-back, 0, r * .92, span * .93, -span * .93, true); g.closePath(); g.fill(); };
+      for (let k = 3; k >= 1; k--) { g.save(); g.translate(-k * 16, 0); moon(R, R * .34, QSPAN, `rgba(${RED},${.16 / k * fl})`); g.restore(); }   // 殘影
+      g.strokeStyle = `rgba(255,255,255,${.35 * fl})`; g.lineWidth = 1.5;                                                                   // 速度線
+      for (let i = -2; i <= 2; i++) { const yy = i * R * .32, len = R * (1.1 - Math.abs(i) * .15); g.beginPath(); g.moveTo(R * .55 - len, yy); g.lineTo(R * .55 - len * .3, yy); g.stroke(); }
+      moon(R + 7, R * .46, QSPAN + .05, `rgba(${RED},${.35 * fl})`);   // 外圈光暈
+      moon(R, R * .4, QSPAN, `rgb(${RED})`);                            // 紅色本體
+      moon(R - 2, R * .22, QSPAN * .9, `rgba(255,255,255,${fl})`);      // 白色刀芯
       g.restore();
     } else if (h.type === 'iai') {
       if (h.warn > 0) {                                  // 紅線越來越粗、閃得越來越快
@@ -377,7 +395,7 @@ function drawHazards() {
 
 BOSSES['blade-demon'] = {
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
-  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, parry,
+  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, parry, qiHits,
   hint: b => b.phase === 2 ? '提示：居合會有兩條紅線，看清楚哪一條先亮；見切時千萬別出手' : '提示：劍氣可以用劍打掉；看到「見切」就先別攻擊，等它收招'
 };
 })();
