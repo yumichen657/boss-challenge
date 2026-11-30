@@ -362,7 +362,7 @@ function endCut() {
   flashEl.style.transition = 'opacity .45s'; flashEl.style.opacity = 0; setTimeout(() => flashEl.style.transition = '', 500);
   const b = boss;
   if (b.st.startsWith('slam') || b.y + b.h < GROUND) b.y = GROUND - b.h;   // 如果 Boss 在空中，先放回地面
-  player.inv = Math.max(player.inv, 1);
+  skillInv(BURST_INV);   // 奧義結束後再給 1 秒無敵
   for (let i = 0; i < 40; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1);
   flare(b.x + b.w / 2, b.y + b.h / 2, 300, '150,210,255', .45); spark(b.x + b.w / 2, b.y + b.h / 2, 40, '170,220,255', 1100, PI);
   parts.push({ ring: true, big: true, x: b.x + b.w / 2, y: b.y + b.h / 2, life: .45, max: .45, c: '170,220,255' });

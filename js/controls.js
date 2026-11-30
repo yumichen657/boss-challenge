@@ -220,7 +220,7 @@ function aimTarget() {
 function beginAim(src) {
   const p = player, S = p && TH().skill;
   if (state !== 'play' || cut || !S || (S.busy && S.busy())) return false;
-  if (S.armed && S.armed()) { S.recast(); return false; }   // 已經放好了：直接觸發第二段
+  if (S.armed && S.armed()) { S.recast(); skillInv(SKILL_INV); return false; }   // 已經放好了：直接觸發第二段
   if (p.charges <= 0) { tone(200, .08, 'square', .04); return false; }
   aim = { src, dx: 0, dy: 0, moved: false };
   return true;
@@ -229,7 +229,7 @@ function releaseAim() {
   if (!aim) return;
   const t = aimTarget(); aim = null;
   const S = TH().skill;
-  if (state === 'play' && S && player.charges > 0 && !(S.armed && S.armed())) S.cast(t[0], t[1]);
+  if (state === 'play' && S && player.charges > 0 && !(S.armed && S.armed())) { S.cast(t[0], t[1]); skillInv(SKILL_INV); }
 }
 addEventListener('mousemove', e => { if (aim && aim.src !== 'touch') { aim.src = 'mouse'; aim.wx = e.clientX / scale - offX; aim.wy = e.clientY / scale - offY; aim.moved = true; } });
 function drawAim() {

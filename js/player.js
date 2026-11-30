@@ -98,7 +98,9 @@ function stick(J, col, back, lw) {
 }
 
 const GRAV = 1900, RUN = 270, JUMP = 816, JUMP2 = 714, DASH = 720;   // 跳躍高度 ∝ 速度²：再高 ×1.25 → 速度 ×√1.25（約 1.118）
-const DODGE_INV = .3;   // 閃避無敵幀：按下衝刺後 0.3 秒內任何攻擊都打不到（衝刺本身 0.2 秒，多 0.1 秒緩衝）
+const DODGE_INV = .3, SKILL_INV = .35, BURST_INV = 1;   // 無敵幀：閃避 0.3 秒（衝刺 0.2 秒＋0.1 緩衝）、技能 0.35 秒、奧義 1 秒（所有角色共用）
+// 技能／奧義的無敵幀：跟閃避用同一個計時器（身體一樣會變半透明淡藍），但不會觸發完美閃避
+function skillInv(t) { const p = player; if (p.dodgeT <= 0) p.dodged = true; p.dodgeT = Math.max(p.dodgeT, t); }
 const JUMP_CUT = 331, JUMP_MIN = .12;   // 放開跳鍵後速度上限；起跳後至少維持 0.12 秒才看放開（手機輕點也有正常高度）
 function updatePlayer(dt) {
   const p = player;
@@ -126,7 +128,7 @@ function updatePlayer(dt) {
     if (!keys.jump && p.jumpHold <= 0 && p.vy < -JUMP_CUT) p.vy = -JUMP_CUT;   // 放開跳鍵就跳比較低（但起跳那 0.12 秒內不算）
     p.vy += GRAV * dt;
     if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.dodgeT = DODGE_INV; p.dodged = false; SFX.dash(); }
-    if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
+    if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { skillInv(BURST_INV); if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
     if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
   }
   updateAttack(dt);
