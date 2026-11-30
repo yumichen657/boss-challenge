@@ -113,15 +113,44 @@ function atkPose(atk) {
   return Object.assign({}, p0);
 }
 // ---- 攻擊流程 ----
+// ---- 自動鎖敵（像原神）：Boss 在範圍內時，普攻自動轉向它；太遠就在預備動作時滑過去 ----
+const LOCK = { range: 420, vRange: 200, chaseMax: 240 };
+function lockTarget() {
+  const p = player, b = boss;
+  if (!p || !b || b.st === 'dead' || (b.alpha !== undefined && b.alpha < .3)) return null;
+  const px = p.x + p.w / 2, bx = b.x + b.w / 2;
+  const gap = Math.max(0, Math.abs(bx - px) - b.w / 2 - p.w / 2);          // 兩個人邊緣之間的水平距離
+  const dy = Math.abs((b.y + b.h / 2) - (p.y + p.h / 2));
+  if (gap > LOCK.range || dy > LOCK.vRange + b.h / 2) return null;
+  return { dir: bx > px ? 1 : -1, gap };
+}
 function startAtk(id) {
   const p = player, A = ATKS[id], first = POSES[A.keys[0][1]];
   const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) || (stickId !== null && Math.abs(stickX) > .22 ? Math.sign(stickX) : 0);
-  if (dir) p.face = dir;
+  const lk = id === 'cast' ? null : lockTarget();
+  if (dir) p.face = dir; else if (lk) p.face = lk.dir;   // 沒按方向 → 自動面向 Boss；有按方向 → 照玩家的方向
+  // 夠不到就滑過去：要補的距離 ＝ 和 Boss 的距離 －（這一招的攻擊範圍 － 一點餘裕）－ 這招本來就會往前踏的距離
+  let chase = 0;
+  if (lk && p.face === lk.dir && p.ground && A.hits.length) {
+    const reach = Math.max(...A.hits.map(h => h[3])) - 10, step = A.lunge ? A.lunge[2] * (A.lunge[1] - A.lunge[0]) : 0;
+    chase = clamp(lk.gap - reach + 25 - step, 0, LOCK.chaseMax);
+  }
   const from = {}; for (const f of POSE_KEYS) from[f] = (f === 'hx' || f === 'hy') ? p.pose[f] : first[f] + wrapA(p.pose[f] - first[f]);
-  p.atk = { id, t: 0, from, hit: [], fx: [], queued: false };
+  p.atk = { id, t: 0, from, hit: [], fx: [], queued: false, chase, chaseT: A.hits.length ? A.hits[0][0] : 0 };
   p.trailNew = true;
   if (id === 'n4') SFX.charge(); else SFX.swing(id);
   if (id === 'air') { p.vy = Math.min(p.vy, -60); p.atkCd = .32; }
+}
+function ghostSnap() { const p = player; if (p.J) p.ghosts.push({ J: p.J, life: .14 }); }   // 滑步時留下淡淡的殘像
+// 鎖定標記：Boss 在鎖敵範圍內時，在它身上畫四個會慢慢轉的角括號
+function drawLock() {
+  if (state !== 'play' || !lockTarget()) return;
+  const b = boss, x = b.x + b.w / 2, y = b.y + b.h * .5, r = Math.max(b.w, b.h) * .42 + 10 + Math.sin(timer * 5) * 3;
+  g.save(); g.translate(x, y); g.rotate(timer * .8);
+  g.strokeStyle = `rgba(${TH().main},.85)`; g.lineWidth = 3; g.lineCap = 'round';
+  for (let i = 0; i < 4; i++) { g.rotate(PI / 2); g.beginPath(); g.moveTo(r - 12, -r); g.lineTo(r, -r); g.lineTo(r, -r + 12); g.stroke(); }
+  g.fillStyle = 'rgba(255,255,255,.85)'; g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fill();
+  g.restore();
 }
 function updateAttack(dt) {
   const p = player, atk = p.atk; if (!atk) return;
@@ -129,7 +158,10 @@ function updateAttack(dt) {
   if (pressed.attack && atk.t > 0) atk.queued = true;   // 出招那一下的按鍵不算「預約下一段」
   atk.t += dt;
   // 往前踏步（原神的普攻也會往前移一點）
-  if (A.lunge && atk.t >= A.lunge[0] && atk.t <= A.lunge[1]) p.vx = p.face * A.lunge[2];
+  if (atk.chase > 0 && atk.t <= atk.chaseT) {               // 鎖敵滑步：在預備動作的時間裡滑到攻擊範圍內
+    p.vx = p.face * atk.chase / atk.chaseT;
+    if (Math.random() < .5) ghostSnap();
+  } else if (A.lunge && atk.t >= A.lunge[0] && atk.t <= A.lunge[1]) p.vx = p.face * A.lunge[2];
   // 蓄力：光點往劍尖吸過去
   if (A.charge && atk.t > A.charge[0] && atk.t < A.charge[1] && p.J) {
     const [tx, ty] = p.J.tip, a = rand(0, TAU), r = rand(40, 80);

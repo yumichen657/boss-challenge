@@ -201,7 +201,7 @@ function draw() {
     g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
   }
   drawPlats();
-  if (state !== 'title') { BD.drawHazards(); BD.draw(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); }
+  if (state !== 'title') { BD.drawHazards(); BD.draw(); drawLock(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); }
   g.restore();
   drawGlowLayer(sx, sy);                                 // 發光層疊上去
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
