@@ -1,6 +1,6 @@
 // =====================================================================
 // Boss：劍鬼・朧月（blade-demon）
-// 拿刀的劍士。很「多動」：招式一招接一招，而且頭上不會告訴你招式名稱，
+// 拿刀的劍士（血量 100）。很「多動」：招式一招接一招，而且頭上不會告訴你招式名稱，
 // 也沒有紅線、紅圈這些輔助線 —— 要看它的「前搖動作」判斷接下來是哪一招
 //
 // 招式和前搖（出招前的準備動作）／後搖（出完招的破綻）：
@@ -24,8 +24,8 @@ const S = 2.5;                                   // 用主角的火柴人骨架�
 const RED = '255,70,90', WHITE = '255,255,255';
 const SKY_TIME = 18;                             // 天斬持續秒數
 // 前搖、後搖秒數（第二階段 ×0.85）
-const WINDUP = { tele: .7, dash: .75, iai: .95, guard: .3, rain: .7, aqi: .45, adive: .45, arain: .5 };
-const RECOVER = { tele: .8, dash: .9, iai: 1.0, guard: .4, rain: .8, counter: .7 };
+const WINDUP = { tele: .56, dash: .6, iai: .78, guard: .25, rain: .56, aqi: .34, adive: .34, arain: .4 };   // 加強：前搖縮短 20%
+const RECOVER = { tele: .65, dash: .72, iai: .8, guard: .32, rain: .65, counter: .55 };   // 加強：後搖縮短 20%
 
 // ---- 劍鬼的姿勢（角度規則和主角一樣：0 朝下、π/2 朝前、π 朝上） ----
 const BP = {
@@ -52,11 +52,13 @@ const BP = {
 const REC_POSE = { tele: 'recTele', dash: 'recDash', guard: 'recGuard', rain: 'recRain', counter: 'recGuard' };
 
 function create() {
-  return { x: 1100, y: GROUND - 150, w: 60, h: 150, vx: 0, vy: 0, face: -1, hp: 75, maxHp: 75, phase: 1,
+  return { x: 1100, y: GROUND - 150, w: 60, h: 150, vx: 0, vy: 0, face: -1, hp: 100, maxHp: 100, phase: 1,
     st: 'intro', t: 1.2, tMax: 1.2, flash: 0, last: '', shakeX: 0, alpha: 1, pose: Object.assign({}, BP.idle), ph: 0, sky: null };
 }
 const P2 = () => boss.phase === 2;
-const sp = () => P2() ? .85 : 1;
+const sp = () => P2() ? .8 : 1;
+// 預判：瞄準主角「過一下子之後」會在的位置（依照主角現在的速度）
+function lead(t) { return [clamp(pcx() + player.vx * t, 30, VW - 30), clamp(pcy() + (player.ground ? 0 : player.vy * t * .5), 60, GROUND - 20)]; }
 const cx = () => boss.x + boss.w / 2, cy = () => boss.y + boss.h * .45;
 const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
 function faceP() { boss.face = pcx() > cx() ? 1 : -1; }
@@ -103,7 +105,7 @@ function update(dt) {
       break;
     case 'tele_aim':                                        // 出現後舉刀蓄力，刀身越來越亮
       faceP(); target = BP.aim;
-      if (b.aimA == null) b.aimA = Math.atan2(pcy() - cy(), pcx() - cx());
+      { const [lx, ly] = lead(.35); b.aimA = Math.atan2(ly - cy(), lx - cx()); }   // 一直追著主角預判的位置瞄準，射出那一刻才定下來
       if (b.t <= 0) { fireQi(b.aimA); b.left--; if (b.left > 0) setBoss('tele_out', .16); else recover('tele'); }
       break;
 
@@ -115,7 +117,7 @@ function update(dt) {
       break;
     case 'dash_go': {
       target = BP.dashB;
-      const fx0 = cx(), fy0 = b.y + b.h, dx = b.dx - fx0, dy = b.dy - fy0, L = Math.hypot(dx, dy), v = (P2() ? 2300 : 1900) * dt;
+      const fx0 = cx(), fy0 = b.y + b.h, dx = b.dx - fx0, dy = b.dy - fy0, L = Math.hypot(dx, dy), v = (P2() ? 2500 : 2100) * dt;
       if (Math.random() < .9) fx({ type: 'ghost', x: b.x, y: b.y, face: b.face, pose: Object.assign({}, BP.dashB), max: .25 });
       if (L <= v) {
         moveTo(b.dx, b.dy);
@@ -123,13 +125,33 @@ function update(dt) {
         spark(b.dx, b.dy - 60, 10, RED, 600, PI); flare(b.dx, b.dy - 60, 90, RED, .2); shake = Math.max(shake, 5);
         b.left--;
         if (b.sky) skyRecover();                            // 天斬中的俯衝：只有一段
-        else if (b.left > 0) nextDash(); else { b.vx = b.face * 420; recover('dash'); }
+        else if (b.left > 0) nextDash();
+        else if (Math.random() < (P2() ? .6 : .4)) setBoss('dash_qi', .26 * sp());   // 連突的最後一段：有時候直接轉身補一發劍氣
+        else { b.vx = b.face * 420; recover('dash'); }
       } else { b.x += dx / L * v; b.y += dy / L * v; }
       break;
     }
 
     // ---- 居合・一閃 ----
-    case 'iai_strike': target = BP.iaiB; if (b.t <= 0) { if (b.sky) skyRecover(); else recover('iai'); } break;
+    case 'dash_qi':                                         // 衝刺停下 → 轉身舉刀 → 劍氣（刀舉過頭就是要射了）
+      faceP(); target = BP.teleA;
+      if (b.t <= 0) { const [lx, ly] = lead(.3); fireQi(Math.atan2(ly - cy(), lx - cx())); b.vx = 0; recover('dash'); }
+      break;
+    case 'iai_strike':
+      target = BP.iaiB;
+      if (b.t <= 0) {
+        if (P2() && !b.iai2) {                              // 第二階段：居合是兩刀，第二刀砍在「主角現在的高度」
+          b.iai2 = true; b.glint = false;
+          const y2 = clamp(pcy(), 260, GROUND - 26), x2 = cx() < VW / 2 ? 90 : VW - 90;
+          b.iaiY = y2; moveTo(x2, y2 + b.h * .55); faceP(); burst(cx(), cy(), 10); SFX.blink();
+          setBoss('iai2_wind', .5);
+        } else { b.iai2 = false; if (b.sky) skyRecover(); else recover('iai'); }
+      }
+      break;
+    case 'iai2_wind':                                       // 第二刀的前搖：一樣蹲低不動、眼睛閃光
+      target = BP.iaiA; faceP(); windupFX('iai', 1 - b.t / b.tMax);
+      if (b.t <= 0) iaiStrike(b.iaiY);
+      break;
 
     // ---- 見切 ----
     case 'guard': target = BP.guard; faceP(); if (Math.random() < dt * 8) glint(cx() + b.face * 10, b.y + rand(10, 60), WHITE, 0, -40, .3); if (b.t <= 0) recover('guard'); break;
@@ -143,7 +165,7 @@ function update(dt) {
         b.hitDone = true;
         const hb = { x: b.face > 0 ? b.x + b.w - 10 : b.x - 120, y: b.y + 20, w: 130, h: 120 };
         fx({ type: 'crescent', x: cx() + b.face * 30, y: b.y + 70, r: 110, a0: b.face > 0 ? -1.6 : PI + 1.6, a1: b.face > 0 ? 1.2 : PI - 1.2, max: .25 });
-        if (overlap(player, hb)) hurtPlayer(1, cx());
+        if (overlap(player, hb)) hurtPlayer(2, cx());   // 被見切反擊：2 點
         SFX.slash();
       }
       if (b.t <= 0) recover('counter');
@@ -161,7 +183,7 @@ function update(dt) {
       if (Math.random() < dt * 9) hazards.push({ fx: true, type: 'puff', x: cx() + rand(-20, 20), y: b.y + 30, vy: -50, life: .8, max: .8 });
       if (b.t <= 0) {
         b.sheathed = false;
-        if (Math.random() < (P2() ? .55 : .35)) windup(pickAttack());   // 很常直接接下一招
+        if (Math.random() < (P2() ? .75 : .5)) windup(pickAttack());   // 很常直接接下一招
         else setBoss('idle', P2() ? .15 : .25);
       }
       break;
@@ -182,11 +204,15 @@ function update(dt) {
       const k = clamp(1 - b.t / b.tMax, 0, 1);
       faceP(); target = { aqi: BP.teleA, adive: BP.dashA, arain: BP.rain, iai: BP.iaiA }[b.next];
       windupFX(b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'arain' ? 'rain' : 'iai', k);
-      if (b.next === 'arain' && !b.rainSet) { b.rainSet = true; swordRain(5, .55); }
+      if (b.next === 'arain' && !b.rainSet) { b.rainSet = true; swordRain(7, .5); }
       if (b.t <= 0) skyAttack(b.next);
       break;
     }
-    case 'sky_rec': target = BP.recRain; if (b.t <= 0) skyNext(); break;   // 天斬中的後搖：很短，結束就立刻瞬移
+    case 'sky_rec':
+      target = BP.recRain;
+      if (b.volley) { b.volley.t -= dt; if (b.volley.t <= 0) { fireQi(b.volley.a); b.volley = null; b.t = Math.max(b.t, .25); } }   // 第二波劍氣（角度錯開半格，剛好補在第一波的空隙）
+      if (b.t <= 0 && !b.volley) skyNext();
+      break;   // 天斬中的後搖：很短，結束就立刻瞬移
     case 'spent':                                           // 天斬結束：力竭跪地（大破綻）
       target = BP.spent;
       if (Math.random() < dt * 14) hazards.push({ fx: true, type: 'puff', x: cx() + rand(-25, 25), y: b.y + 50, vy: -60, life: .9, max: .9 });
@@ -195,7 +221,7 @@ function update(dt) {
     case 'dead': target = BP.dead; b.shakeX = Math.sin(b.ph * 60) * 2; break;
   }
   // 從空中落下（瞬移、衝刺結束後）
-  const floating = ['tele_out', 'tele_aim', 'dash_aim', 'dash_go', 'counter_in', 'sky_out', 'sky_wind', 'sky_rec', 'roar'].includes(b.st) || (b.st === 'iai_strike' && b.sky);
+  const floating = ['tele_out', 'tele_aim', 'dash_aim', 'dash_go', 'counter_in', 'sky_out', 'sky_wind', 'sky_rec', 'roar', 'iai2_wind'].includes(b.st) || (b.st === 'iai_strike' && (b.sky || b.iai2));
   if (!floating && b.y + b.h < GROUND) { b.vy += 2600 * dt; b.y = Math.min(GROUND - b.h, b.y + b.vy * dt); if (b.y + b.h >= GROUND) { b.vy = 0; dust(cx(), GROUND, 8); } } else if (!floating) b.vy = 0;
   // 姿勢：衝刺、反擊直接套用（要俐落），其他時候平滑過渡
   b.pose = b.st === 'dash_go' || b.st === 'counter_go' || b.st === 'iai_strike' ? Object.assign({}, target) : lerpPose(b.pose, target, 1 - Math.exp(-dt * (b.st === 'windup' || b.st === 'sky_wind' ? 14 : 10)), true);
@@ -232,11 +258,11 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 
 function startAttack(a) {
   const b = boss; b.alpha = 1;
-  if (a === 'tele') { b.left = P2() ? 3 : 2; setBoss('tele_out', .16); }
-  else if (a === 'dash') { b.left = P2() ? 4 : 3; nextDash(); }
+  if (a === 'tele') { b.left = P2() ? 4 : 3; setBoss('tele_out', .14); }
+  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(); }
   else if (a === 'iai') iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy());   // 在它身體的高度橫斬
-  else if (a === 'guard') setBoss('guard', 1.4 * sp());
-  else if (a === 'rain') { swordRain(8, .6); setBoss('rain', .5); }
+  else if (a === 'guard') setBoss('guard', 1.2 * sp());
+  else if (a === 'rain') { swordRain(P2() ? 11 : 8, .55); setBoss('rain', .45); }
 }
 function pickSpot(airOnly) {                              // 找一個離主角 300～420 的位置
   const b = boss;
@@ -249,16 +275,16 @@ function pickSpot(airOnly) {                              // 找一個離主角 
 }
 function nextDash() {                                     // 下一段衝刺的目標：主角現在的位置（再往前多衝一點）
   const b = boss, fx0 = cx(), fy0 = b.y + b.h;
-  let tx = pcx(), ty = player.y + player.h;
+  let [tx, ty] = lead(.18); ty += player.h / 2;          // 預判主角的位置
   const dx = tx - fx0, dy = ty - fy0, L = Math.hypot(dx, dy) || 1;
   tx = clamp(tx + dx / L * 140, 40, VW - 40); ty = clamp(ty + dy / L * 60, 300, GROUND);
   b.dx = tx; b.dy = ty; b.face = tx > fx0 ? 1 : -1;
-  setBoss('dash_aim', P2() ? .22 : .3);
+  setBoss('dash_aim', P2() ? .18 : .24);
 }
 function fireQi(base) {                                   // 扇形五道劍氣
-  const spd = P2() ? 430 : 350;
+  const spd = P2() ? 460 : 380;
   for (let i = 0; i < 5; i++) {
-    const a = base + (i - 2) * .42;
+    const a = base + (i - 2) * .38;
     hazards.push({ type: 'qi', x: cx(), y: cy(), vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, ang: a, life: 3, age: 0 });
   }
   flare(cx(), cy(), 100, RED, .2); SFX.slash(); shake = Math.max(shake, 3);
@@ -305,19 +331,19 @@ function skyAppear() {
 }
 function skyAttack(a) {
   const b = boss;
-  if (a === 'aqi') { fireQi(Math.atan2(pcy() - cy(), pcx() - cx())); skyRecover(); }
+  if (a === 'aqi') { const [lx, ly] = lead(.35), an = Math.atan2(ly - cy(), lx - cx()); fireQi(an); b.volley = { t: .22, a: an + .19 }; skyRecover(); }   // 兩波交錯的劍氣
   else if (a === 'adive') {                               // 俯衝到主角的位置
-    b.left = 1; b.dx = clamp(pcx(), 40, VW - 40); b.dy = Math.min(GROUND, player.y + player.h + 20); b.face = b.dx > cx() ? 1 : -1;
+    b.left = 1; b.dx = lead(.2)[0]; b.dy = Math.min(GROUND, player.y + player.h + 20); b.face = b.dx > cx() ? 1 : -1;
     b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash();
   }
   else if (a === 'arain') skyRecover();
   else if (a === 'iai') iaiStrike(GROUND - 26);
 }
-function skyRecover() { setBoss('sky_rec', .42); }
+function skyRecover() { setBoss('sky_rec', .34); }
 function endSky() {
   const b = boss; b.sky = null; b.alpha = 1;
   flare(cx(), cy(), 160, WHITE, .3);
-  setBoss('spent', 3.2);                                  // 力竭：跪地 3.2 秒，可以盡情打
+  setBoss('spent', 2.4);                                  // 力竭：跪地 2.4 秒，可以盡情打
 }
 
 // 擋格（見切）
@@ -377,7 +403,7 @@ function updateHazards(dt) {
       if (h.y >= h.landY) { h.y = h.landY; h.stuck = .001; spark(h.x, h.landY, 8, RED, 450, .8, -PI / 2); dust(h.x, h.landY, 4); shake = Math.max(shake, 3); }
     }
     const box = hzBox(h);
-    if (box && (h.type === 'qi' ? qiHits(h, player) : overlap(player, box))) { hurtPlayer(1, h.x ?? cx()); if (h.type === 'qi') h.dead = true; }
+    if (box && (h.type === 'qi' ? qiHits(h, player) : overlap(player, box))) { hurtPlayer(h.type === 'iai' ? 2 : 1, h.x ?? cx()); if (h.type === 'qi') h.dead = true; }   // 居合 2 點
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -427,7 +453,7 @@ function drawFigure(x, y, face, P0, col, back, lw, alpha, glowEye) {
 function draw() {
   const b = boss, fade = b.st === 'dead' ? Math.max(0, b.t / 3) : 1;
   const x = b.x + b.w / 2 + b.shakeX, y = b.y + b.h;
-  const wind = b.st === 'windup' || b.st === 'sky_wind', kind = wind ? (b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'arain' ? 'rain' : b.next) : null;
+  const wind = b.st === 'windup' || b.st === 'sky_wind' || b.st === 'iai2_wind' || b.st === 'dash_qi', kind = b.st === 'iai2_wind' ? 'iai' : b.st === 'dash_qi' ? 'tele' : wind ? (b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'arain' ? 'rain' : b.next) : null;
   // 氣場：每一招前搖的顏色、形狀都不一樣（沒有文字）
   const aura = (c, a, r) => { const ag = g.createRadialGradient(x, y - 75, 8, x, y - 75, r); ag.addColorStop(0, `rgba(${c},${a})`); ag.addColorStop(1, `rgba(${c},0)`); g.fillStyle = ag; g.fillRect(x - r, y - 75 - r, r * 2, r * 2); };
   if (wind) {
