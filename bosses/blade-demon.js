@@ -19,7 +19,8 @@
 //   瞬移到空中某處出招 → 後搖一結束立刻瞬移到別處再出招 → 第三次瞬移後發動居合・一閃 → 一直循環到 18 秒結束
 //   結束後它會力竭跪地好幾秒，這是最大的輸出機會；之後回到一般的第二階段打法
 //
-// 分身（影分身）：天斬開始時叫出 1 隻，天斬結束時再多叫 1 隻
+// 分身（影分身）：整個 18 秒天斬期間場上都維持 2 隻；天斬結束後到打倒本體為止都維持 3 隻
+//   分身被打倒後，隔 CLONE.respawn 秒會再補一隻回來（打掉分身可以換到一小段喘息時間）
 //   分身用的是同一套 AI，但只會「瞬影・五連劍氣」和「疾風連突」，前搖、後搖比本體慢一點
 //   分身打得死（血量 CLONE.hp），本體無敵的天斬期間可以先去清分身；本體倒下時分身一起消失
 // =====================================================================
@@ -27,7 +28,7 @@
 const S = 2.5;                                   // 用主角的火柴人骨架放大 2.5 倍來畫
 const RED = '255,70,90', WHITE = '255,255,255';
 const SKY_TIME = 18;                             // 天斬持續秒數
-const CLONE = { hp: 12, slow: 1.2 };             // 分身：血量、前搖／後搖的倍率（越大越慢）
+const CLONE = { hp: 12, slow: 1.2, inSky: 2, after: 3, respawn: 2.5 };   // 分身：血量、前搖／後搖倍率（越大越慢）、天斬中隻數、天斬後隻數、補一隻要幾秒
 let clones = [];
 // 前搖、後搖秒數（第二階段 ×0.85）
 const WINDUP = { tele: .56, dash: .6, iai: .78, guard: .25, rain: .56, aqi: .34, adive: .34, arain: .4 };   // 加強：前搖縮短 20%
@@ -207,7 +208,7 @@ function update(dt) {
     case 'roar':
       target = BP.guard; b.shakeX = Math.sin(b.ph * 90) * 4; shake = Math.max(shake, 4);
       if (!b.sub) { b.sub = 1; for (let i = 0; i < 3; i++) ring(cx(), cy(), RED, i * .15); burst(cx(), cy(), 30); }
-      if (b.t <= 0) { spawnClone(); skyNext(); }          // 天斬開始：叫出第一隻分身
+      if (b.t <= 0) { skyNext(); fillClones(); }          // 天斬開始：一口氣叫出分身（要先離開 roar 狀態，wantClones 才會算 2）
       break;
     case 'sky_out':                                         // 消失
       target = b.pose; b.alpha = Math.max(0, b.t / b.tMax);
@@ -357,7 +358,7 @@ function endSky() {
   const b = boss; b.sky = null; b.alpha = 1;
   flare(cx(), cy(), 160, WHITE, .3);
   setBoss('spent', 2.4);                                  // 力竭：跪地 2.4 秒，可以盡情打
-  spawnClone();                                           // 天斬結束：再多叫一隻分身
+  b.skyDone = true; fillClones();                        // 天斬結束：分身補到 3 隻
 }
 
 // ---------------------------------------------------------------------
@@ -374,9 +375,20 @@ function spawnClone() {
   spark(x, GROUND - 70, 24, RED, 600, PI); flare(x, GROUND - 70, 140, RED, .3);
   tone(140, .5, 'sawtooth', .1, .5); noiseBurst(.25, .15, 1800);
 }
+const aliveClones = () => clones.filter(c => c.st !== 'clone_out').length;
+function wantClones() {                                   // 現在場上應該要有幾隻分身
+  const b = boss;
+  if (b.st === 'dead') return 0;
+  if (b.sky && b.st !== 'roar') return CLONE.inSky;
+  return b.skyDone ? CLONE.after : 0;
+}
+function fillClones() { while (aliveClones() < wantClones()) spawnClone(); boss.cloneCd = CLONE.respawn; }
 function withClone(c, fn) { const real = boss; boss = c; try { fn(); } finally { boss = real; } }
 function updateAll(dt) {
   update(dt);
+  // 分身不夠就補：少幾隻就每 CLONE.respawn 秒補一隻
+  if (aliveClones() < wantClones()) { boss.cloneCd = (boss.cloneCd ?? CLONE.respawn) - dt; if (boss.cloneCd <= 0) { spawnClone(); boss.cloneCd = CLONE.respawn; } }
+  else boss.cloneCd = CLONE.respawn;
   if (boss.st === 'dead') for (const c of clones) if (c.st !== 'clone_out') withClone(c, () => setBoss('clone_out', .5));   // 本體倒下：分身一起散掉
   for (const c of clones) withClone(c, () => update(dt));
   clones = clones.filter(c => !c.gone);
@@ -580,7 +592,7 @@ function drawHazards() {
 BOSSES['blade-demon'] = {
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
   create, update: updateAll, updateHazards, draw: drawAll, drawHazards, hzBox, onDamage, slashHazards, parry, immune, status, qiHits,
-  targets, targetDown, clones: () => clones,
-  hint: b => b.phase === 2 ? '提示：天斬時本體無敵，先清掉分身；第三次瞬移後一定是居合（蹲低、眼睛閃光就跳）' : '提示：看動作判斷招式 —— 刀舉過頭是劍氣、壓低拉刀是連突、蹲低不動是居合、刀立在面前是見切（別出手）'
+  targets, targetDown, clones: () => clones, setClones: v => { clones = v; },   // setClones：錄影／測試工具讀檔用
+  hint: b => b.phase === 2 ? '提示：天斬時本體無敵，先清分身（倒下 2.5 秒後會補回來）；第三次瞬移後一定是居合（蹲低、眼睛閃光就跳）' : '提示：看動作判斷招式 —— 刀舉過頭是劍氣、壓低拉刀是連突、蹲低不動是居合、刀立在面前是見切（別出手）'
 };
 })();
