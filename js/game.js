@@ -167,7 +167,7 @@ function drawUI() {
     g.shadowBlur = 4; g.shadowColor = 'rgba(0,0,0,.65)';
     g.textAlign = 'center'; g.fillStyle = full ? '#fff' : 'rgba(255,255,255,.45)'; g.font = `900 ${20 * u}px ${UIF}`; g.fillText('L', cx, cy + 7 * u);
     g.font = `500 ${12 * u}px ${UIF}`; g.fillStyle = 'rgba(235,242,255,.7)'; g.textAlign = 'right';
-    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (TH().skill ? '　E 技能（按住＋滑鼠瞄準）' : ''), SW - 110 * u, SH - 22 * u - (TH().skill ? 0 : 0));
+    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (TH().skill ? (TH().skill.hold ? '　E 技能（按住）' : '　E 技能（按住＋滑鼠瞄準）') : '') + '　Esc 暫停', SW - 110 * u, SH - 22 * u);
     if (TH().skill) {                             // 技能 E：層數小圓點、冷卻圈、印記存在時發亮
       const S = TH().skill, ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = !!(S.armed && S.armed());
       g.shadowBlur = armed ? 16 : 0; g.shadowColor = '#c084fc';
@@ -259,7 +259,7 @@ function draw() {
   if (state === 'title') {
     drawCenterText([[LEVEL.name, 64, '#eef4ff', 130], [`第 ${LEVEL.id} 關・橫向動作 Boss 戰`, 20, '#9fb6e8', 170],
       [isTouch ? '點選角色開始' : `點選角色，或按 ${Object.keys(CHARACTERS).map((_, i) => i + 1).join('／')} 選角色開始`, 20, '#ffe7a8', 214],   // 數字跟著角色數量
-      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義' : '←→ 移動　空白 跳　J 普攻（四段）　K 衝刺　E 技能　L 奧義', 14, '#c9d6f5', 244]]);
+      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義・左上角 暫停' : '←→ 移動　空白 跳　J 普攻　K 衝刺　E 技能　L 奧義　Esc 暫停', 14, '#c9d6f5', 244]]);
   } else {
     drawUI();
     if (state === 'win' && boss.t < 2) drawCenterText([['討伐成功！', 56, '#ffe7a8', 130], [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 175],
@@ -274,8 +274,59 @@ function draw() {
 // ---------------------------------------------------------------------
 let last = performance.now(), acc = 0;
 const STEP = 1 / 120;
+// ---------------------------------------------------------------------
+// 暫停：左上角的按鈕、Esc／P、切到別的 App 或分頁時也會自動暫停
+// ---------------------------------------------------------------------
+const pauseBtn = document.getElementById('pauseBtn'), pauseMenu = document.getElementById('pauseMenu');
+const pmMain = pauseMenu.querySelector('.pm-main'), pmHelp = pauseMenu.querySelector('.pm-help');
+function clearInputs() {                                  // 暫停時把按住的鍵全部放開（不然繼續時角色會一直往同一邊跑）
+  for (const k in keys) keys[k] = false;
+  for (const k in pressed) pressed[k] = false;
+  if (aim) { const S = TH().skill; const hold = aim.hold; aim = null; if (hold && S && S.release) S.release(); }
+  stickId = null; stickX = 0; sKnob.style.transform = ''; sBase.style.left = ''; sBase.style.top = ''; sBase.classList.remove('active');
+}
+function pauseGame() {
+  if (state !== 'play' || paused || cut) return;
+  paused = true; clearInputs();
+  const C = TH(), t = timer;
+  document.getElementById('pmInfo').textContent = `第 ${LEVEL.id} 關 ${LEVEL.name}・${C.name}・${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+  document.getElementById('pmSound').textContent = muted ? '音效：關' : '音效：開';
+  document.getElementById('pmKeys').innerHTML = isTouch
+    ? '<b>左邊搖桿</b><span>左右移動</span><b>大的按鈕</b><span>普攻（連按接連段）</span><b>上面的按鈕</b><span>跳（空中再按＝二段跳）</span><b>下面的按鈕</b><span>衝刺（有無敵幀）</span>' +
+      (C.skill ? `<b>技能鍵</b><span>${C.skill.hold ? '按住（放開就結束）' : '按住拖動瞄準，放開施放'}</span>` : '') + '<b>左下的大圓鈕</b><span>奧義（能量滿才能用）</span>'
+    : '<b>← →／A D</b><span>左右移動</span><b>空白鍵／W／↑</b><span>跳（空中再按＝二段跳）</span><b>J／X</b><span>普攻（連按接連段）</span><b>K／C／Shift</b><span>衝刺（有無敵幀）</span>' +
+      (C.skill ? `<b>E</b><span>技能（${C.skill.hold ? '按住' : '按住＋滑鼠瞄準，放開施放'}）</span>` : '') + '<b>L／Q</b><span>奧義（能量滿才能用）</span><b>Esc／P</b><span>暫停</span><b>1～' + Object.keys(CHARACTERS).length + '</b><span>選角色（選角畫面）</span>';
+  pmMain.hidden = false; pmHelp.hidden = true; pauseMenu.hidden = false;
+  document.body.classList.add('paused');
+}
+function resumeGame() {
+  if (!paused) return;
+  paused = false; pauseMenu.hidden = true; document.body.classList.remove('paused');
+  clearInputs();
+}
+function togglePause() { if (paused) resumeGame(); else pauseGame(); }
+pauseBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pauseGame(); });
+pauseMenu.addEventListener('pointerdown', e => e.stopPropagation());   // 點選單不要穿透到遊戲畫面
+pauseMenu.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const act = b.dataset.act; audioInit();
+  if (act === 'resume') resumeGame();
+  else if (act === 'restart') { resumeGame(); startGame(); }
+  else if (act === 'chars') {                             // 回到這一關的選角畫面
+    resumeGame(); state = 'title'; hazards = []; PLATS = LEVEL.plats || []; if (boss) { boss.dk = 0; boss.domain = null; }
+  }
+  else if (act === 'levels') location.href = 'index.html';  // 回主畫面（選擇關卡）
+  else if (act === 'sound') { muted = !muted; try { localStorage.setItem('fg-mute', muted ? '1' : '0'); } catch (e) {} b.textContent = muted ? '音效：關' : '音效：開'; }
+  else if (act === 'help') { pmMain.hidden = true; pmHelp.hidden = false; }
+  else if (act === 'back') { pmMain.hidden = false; pmHelp.hidden = true; }
+});
+document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });   // 切到別的 App、分頁 → 自動暫停
+if (isTouch && fsBtn.classList.contains('can')) document.body.classList.add('fs-can');
+
 function frame(now) {
   let dt = Math.min(.05, (now - last) / 1000); last = now;
+  document.body.classList.toggle('playing', state === 'play');
+  if (paused) { draw(); requestAnimationFrame(frame); return; }   // 暫停中：只畫畫面，什麼都不動
   for (const s of snow) { s.y += (20 + s.z * 50) * dt; s.x += Math.sin(now / 1000 + s.ph) * 8 * dt; if (s.y > VH) { s.y = -4; s.x = rand(0, VW); } }
   impactT = Math.max(0, impactT - dt);                 // 衝擊幀用真實時間倒數（打擊停頓時也會走）
   if (cut) { updateCut(dt); draw(); requestAnimationFrame(frame); return; }   // 奧義演出中：2D 遊戲暫停

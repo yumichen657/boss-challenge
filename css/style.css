@@ -87,6 +87,31 @@
     background: rgba(18,22,34,.45); border: 1.5px solid rgba(255,255,255,.45); display: none; align-items: center; justify-content: center; }
   #fsBtn svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; }
   .touch #fsBtn.can { display: flex; }
+  /* 暫停鍵：左上角（手機上全螢幕鍵的右邊） */
+  #pauseBtn { position: fixed; z-index: 7; top: calc(10px + env(safe-area-inset-top)); left: calc(max(12px, env(safe-area-inset-left))); width: 38px; height: 38px; border-radius: 10px;
+    background: rgba(18,22,34,.45); border: 1.5px solid rgba(255,255,255,.45); display: none; align-items: center; justify-content: center; cursor: pointer; }
+  #pauseBtn svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; }
+  .playing #pauseBtn { display: flex; }
+  .fs-can #pauseBtn { left: calc(max(12px, env(safe-area-inset-left)) + 46px); }
+  .paused .touchui .b, .paused #stickBase, .paused #pauseBtn { opacity: 0; pointer-events: none; }
+  /* 暫停選單 */
+  #pauseMenu { position: fixed; inset: 0; z-index: 9; display: flex; align-items: center; justify-content: center; background: rgba(4,7,20,.62); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  #pauseMenu[hidden] { display: none; }
+  .pm-panel { width: min(440px, 88vw); max-height: 92vh; overflow-y: auto; padding: clamp(12px, 3.5vh, 26px) clamp(16px, 3vw, 28px); border-radius: 16px;
+    background: linear-gradient(180deg, rgba(28,36,66,.96), rgba(14,19,40,.96)); border: 1.5px solid rgba(160,185,255,.35); box-shadow: 0 20px 60px rgba(0,0,0,.5); color: #e8f0ff; text-align: center; }
+  .pm-title { font: 900 clamp(26px, 7vh, 40px) "Noto Serif TC", "Songti TC", serif; letter-spacing: .3em; margin-left: .3em; }
+  .pm-info { font-size: clamp(11px, 2.6vh, 14px); color: #9fb0d8; margin: 2px 0 clamp(8px, 2.5vh, 18px); }
+  .pm-main { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(6px, 1.6vh, 10px); }
+  .pm-panel button { font: 700 clamp(13px, 3.2vh, 16px) "Noto Sans TC", system-ui, sans-serif; color: #e8f0ff; padding: clamp(7px, 2vh, 11px) 10px; border-radius: 10px;
+    background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.18); cursor: pointer; }
+  .pm-panel button:hover, .pm-panel button:active { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.4); }
+  .pm-panel .pm-big { grid-column: 1 / -1; background: rgba(255,214,107,.18); border-color: rgba(255,214,107,.6); color: #ffe7a8; font-size: clamp(15px, 3.8vh, 19px); }
+  .pm-main[hidden], .pm-help[hidden] { display: none; }   /* 不然 display: grid 會蓋掉 hidden */
+  .pm-main button:last-child { grid-column: 1 / -1; }
+  .pm-help { text-align: left; }
+  .pm-keys { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: clamp(12px, 2.9vh, 14px); margin-bottom: 12px; }
+  .pm-keys b { color: #ffe7a8; white-space: nowrap; }
+  .pm-help button { width: 100%; }
   #fx3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 3; opacity: 0; pointer-events: none; transition: opacity .12s; }
   #fx3d.on { opacity: 1; }
   #cutText { position: fixed; left: 50%; top: 18%; z-index: 4; pointer-events: none; opacity: 0; white-space: nowrap;

@@ -32,6 +32,27 @@
 
   <div id="charSel"></div>
 
+  <!-- 暫停：左上角的按鈕（電腦也可以按 Esc 或 P）＋暫停選單 -->
+  <div id="pauseBtn" title="暫停（Esc）"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></div>
+  <div id="pauseMenu" hidden>
+    <div class="pm-panel">
+      <div class="pm-title">暫停</div>
+      <div class="pm-info" id="pmInfo"></div>
+      <div class="pm-main">
+        <button data-act="resume" class="pm-big">▶ 繼續</button>
+        <button data-act="restart">↻ 重新開始</button>
+        <button data-act="chars">換角色</button>
+        <button data-act="levels">選擇關卡</button>
+        <button data-act="sound" id="pmSound">音效：開</button>
+        <button data-act="help">操作說明</button>
+      </div>
+      <div class="pm-help" hidden>
+        <div class="pm-keys" id="pmKeys"></div>
+        <button data-act="back">返回</button>
+      </div>
+    </div>
+  </div>
+
   <div class="rotate"><div style="font-size:42px">📱↻</div>請把手機轉成橫向</div>
 
   <!-- 載入順序很重要：核心 → 特效 → 主角 → 操作 → 角色 → Boss → 關卡 → 3D → 遊戲本體 -->

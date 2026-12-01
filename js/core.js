@@ -47,8 +47,10 @@ const toScreen = r => ({ x: (r.x + offX) * scale, y: (r.y + offY) * scale, w: r.
 // ---------------------------------------------------------------------
 let ac = null;
 function audioInit() { goFullscreen(); if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } }
+let muted = false;                                       // 音效開關（暫停選單裡切換，會記住）
+try { muted = localStorage.getItem('fg-mute') === '1'; } catch (e) {}
 function tone(freq, dur, type = 'square', vol = .15, slide = 0) {
-  if (!ac) return;
+  if (!ac || muted) return;
   const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime;
   o.type = type; o.frequency.setValueAtTime(freq, t);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * slide), t + dur);
@@ -56,7 +58,7 @@ function tone(freq, dur, type = 'square', vol = .15, slide = 0) {
   o.connect(v); v.connect(ac.destination); o.start(t); o.stop(t + dur);
 }
 function noiseBurst(dur, vol = .2, hp = 800) {
-  if (!ac) return;
+  if (!ac || muted) return;
   const n = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate), d = n.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   const s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
@@ -88,5 +90,6 @@ const SFX = {
 // 遊戲狀態
 // ---------------------------------------------------------------------
 let dodgeSlow = 0;   // 完美閃避後的子彈時間（秒，真實時間）
+let paused = false;                                      // 暫停中：遊戲不更新，只畫畫面
 let endAt = 0, state = 'title', player, boss, hazards, parts, texts, shake = 0, hitstop = 0, slowmo = 1, timer = 0, hitsTaken = 0, flash = 0;
 const snow = Array.from({ length: 220 }, () => ({ x: rand(0, VW), y: rand(0, VH), z: Math.random(), ph: rand(0, 6.28) }));

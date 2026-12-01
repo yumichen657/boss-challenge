@@ -12,7 +12,7 @@ const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'ri
 function press(k) { if (!keys[k]) pressed[k] = true; keys[k] = true; audioInit(); if (canRestart()) startGame(); }
 function canRestart() { return state === 'title' || ((state === 'win' || state === 'lose') && performance.now() - endAt > 1800); }
 function release(k) { keys[k] = false; }
-addEventListener('keydown', e => { if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) beginAim('key'); return; } const dg = /^Digit([1-9])$/.exec(e.code); if (dg) { const id = Object.keys(CHARACTERS)[dg[1] - 1]; if (id) { pickChar(id); audioInit(); if (canRestart()) startGame(); } return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
+addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) togglePause(); return; } if (paused) return; if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) beginAim('key'); return; } const dg = /^Digit([1-9])$/.exec(e.code); if (dg) { const id = Object.keys(CHARACTERS)[dg[1] - 1]; if (id) { pickChar(id); audioInit(); if (canRestart()) startGame(); } return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
 addEventListener('keyup', e => { if (e.code === 'KeyE') { releaseAim(); return; } const k = KEYMAP[e.code]; if (k) release(k); });
 document.querySelectorAll('.b').forEach(b => {
   const k = b.dataset.k; if (!k) return;
