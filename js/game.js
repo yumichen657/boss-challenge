@@ -234,7 +234,7 @@ function draw() {
   }
   if (BD.drawBack) BD.drawBack();
   drawPlats();
-  if (state !== 'title') { BD.drawHazards(); BD.draw(); drawLock(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); }
+  if (state !== 'title') { BD.drawHazards(); BD.draw(); drawLock(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); if (BD.drawFront) BD.drawFront(); }   // drawFront：Boss 蓋在最上面的畫面效果（例如領域的暗角）
   g.restore();
   drawGlowLayer(sx, sy);                                 // 發光層疊上去
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
