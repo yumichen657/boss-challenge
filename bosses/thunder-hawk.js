@@ -11,7 +11,14 @@
 //   狂風：翅膀往後拉 → 用力一搧，把你往外推，同時送出貼著地面、平台高度的風刃
 // 半血：把你拉進「雷霆領域」30 秒 —— 上面的平台全部消失，雷鷹瘋狂連續出招：
 //   飛到角落 → 連發三發「雷羽彈」（大小是牠身體的 70%）→ 馬上衝到另一個角落再三發 → 朝你衝撞
-//   第一輪固定是「右上三發 → 左上三發 → 衝撞」，之後隨機組合（1～3 個角落連發＋衝撞）
+//   第一輪固定是「右上三發 → 左上三發 → 衝撞」，之後從 6 招裡隨機組一串（開頭 → 1～2 招 → 衝撞或橫掃收尾）：
+//     角落連發：飛到角落，三發雷羽彈（每發重新瞄準）
+//     衝撞：翅膀收起、眼睛一閃 → 朝你直線衝下來，落地停一下（砍得到）
+//     追蹤落雷：仰頭、頭頂冒電 → 6 道落雷一道一道劈在你腳下（不用等它劈完，雷鷹馬上出下一招）
+//     地走雷：翅膀往下一拍 → 兩道電流從左右兩邊沿著地面衝過來（跳過去；也是邊劈邊出下一招）
+//     雷環彈幕：飛到正上方、身體聚出大雷球 → 一圈雷彈往四面八方射，連兩圈、角度錯開
+//     低空橫掃：飛到地面的一側、翅膀壓低 → 貼地從一邊衝到另一邊（跳過去），有時候折返再掃一次
+//   剩 15 秒「狂怒」：巨眼變紅、出招再快 20%、每一串多一招、追蹤落雷多一道
 //   領域裡牠不是無敵的，但只有衝撞落地停住的那一下砍得到（弓箭手可以遠射）
 // 領域結束：領域碎掉、平台回來，雷鷹力竭掉到地上 2.5 秒，之後進入「雷暴」：
 //   平台會輪流帶電（先冒電光 1 秒，再通電）、天上會自己落雷、俯衝會在路徑上留下電流、前搖／後搖變快
@@ -25,7 +32,9 @@ const RECOVER = { dive: 1.05, feather: .6, thunder: .7, gust: .55 };
 const HOVER_Y = [300, 380];                               // 盤旋高度（身體中心）：站在上層平台跳起來砍得到；手機畫面上方大約只看得到 y≈190 以下（還有血條），所以不能飛太高
 const sp = () => boss.phase === 2 ? .82 : 1;              // 雷暴：前搖、後搖變快
 // 雷霆領域：持續秒數、角落位置（手機畫面上方有血條，所以不能太高）、連發間隔、雷羽彈速度
-const DOMAIN = { time: 30, corners: { TL: [190, 315], TR: [VW - 190, 315], TC: [VW / 2, 300] }, gap: .17, spd: 780, ramSpd: 2150 };
+const DOMAIN = { time: 30, corners: { TL: [190, 315], TR: [VW - 190, 315], TC: [VW / 2, 300] }, gap: .17, spd: 780, ramSpd: 2150,
+  rageAt: 15, sweepSpd: 1500, waveSpd: 620, ring: 16, ringSpd: 360, chase: 6 };
+const rs = () => boss.domain && boss.domain.rage ? .8 : 1;   // 狂怒：前搖再快 20%
 const ORB = { len: 82, ht: 38 };                          // 雷羽彈大小＝雷鷹身體（116×54）的 70%
 
 function create() {
@@ -173,7 +182,7 @@ function update(dt) {
       flyTo(b.hx, b.hy, dt, 11); faceP();
       wp = { a1: PI + .25, a2: PI + .05, head: .1, legs: .2, glow: .6 }; tilt = clamp(b.vx / 3000, -.35, .35) * b.face;
       if (Math.random() < .7) fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt, max: .18 });
-      if (b.t <= 0) setBoss('dm_aim', .2);
+      if (b.t <= 0) { if (b.mv === 'ring') setBoss('dm_ring_aim', .5 * rs()); else setBoss('dm_aim', .2 * rs()); }
       break;
     case 'dm_aim':                                         // 翅膀張開，嘴前面聚出雷羽彈
       flyTo(b.hx, b.hy, dt, 6); faceP();
@@ -184,7 +193,7 @@ function update(dt) {
     case 'dm_fire':                                        // 連發三發，每一發都重新瞄準
       flyTo(b.hx, b.hy, dt, 6); faceP();
       wp = { a1: PI + .9 - .5 * (b.t / DOMAIN.gap), a2: PI + .5, head: .2, legs: 0, glow: 1 };
-      if (b.t <= 0) { fireOrb(); b.left--; if (b.left > 0) { b.t = b.tMax = DOMAIN.gap; } else nextDomainMove(); }
+      if (b.t <= 0) { fireOrb(); b.left--; if (b.left > 0) { b.t = b.tMax = DOMAIN.gap * rs(); } else nextDomainMove(); }
       break;
     case 'dm_ram_aim':                                     // 衝撞前：翅膀收起、往後拉一點、眼睛一閃
       flyTo(b.hx - b.face * 30, b.hy - 20, dt, 5); faceP();
@@ -206,6 +215,56 @@ function update(dt) {
       }
       break;
     }
+    // ---- 追蹤落雷、地走雷：施法很短，放出去之後馬上接下一招 ----
+    case 'dm_cast': {
+      flyTo(b.hx, b.hy, dt, 4); faceP();
+      const k = 1 - b.t / b.tMax;
+      if (b.cast === 'chase') { wp = { a1: PI + .55, a2: PI + .25, head: -.8, legs: 0, glow: 1 }; if (Math.random() < dt * 25) bolt(cx() + rand(-40, 40), cy() - 120, cx() + b.face * 50, cy() - 25, CYAN, 1.6, .1, 0); }
+      else { wp = { a1: PI + 1.2 - 2.3 * EASE.out(k), a2: PI + .9 - 2.2 * EASE.out(k), head: .2, legs: .2, glow: 1 }; }
+      if (b.t <= 0) {
+        if (b.cast === 'chase') { hazards.push({ type: 'chaser', n: DOMAIN.chase + (b.domain && b.domain.rage ? 1 : 0), t: 0, every: .24 }); thunderSound(false); }
+        else { for (const dir of [1, -1]) hazards.push({ type: 'gwave', x: dir > 0 ? -30 : VW + 30, dir, life: 4 }); SFX.slam(); shake = Math.max(shake, 8); for (let i = 0; i < 3; i++) ring(cx(), cy(), CYAN, i * .08); }
+        nextDomainMove();
+      }
+      break;
+    }
+    // ---- 雷環彈幕 ----
+    case 'dm_ring_aim':                                    // 正上方：身體周圍聚出一顆大雷球
+      flyTo(b.hx, b.hy, dt, 5); faceP();
+      wp = { a1: PI + 1.25, a2: PI + 1.0, head: -.3, legs: .3, glow: 1 };
+      if (Math.random() < dt * 40) { const a = rand(0, TAU), r = rand(80, 160); spark(cx() + Math.cos(a) * r, cy() + Math.sin(a) * r, 1, CYAN, 120, .3, a + PI); }
+      if (b.t <= 0) { fireRing(0); b.left = 1; setBoss('dm_ring', .3 * rs()); }
+      break;
+    case 'dm_ring':
+      flyTo(b.hx, b.hy, dt, 5); wp = { a1: PI - .4, a2: PI - .7, head: .1, legs: .3, glow: 1 };
+      if (b.t <= 0) { if (b.left > 0) { fireRing(.5); b.left--; b.t = b.tMax = .25; } else nextDomainMove(); }
+      break;
+    // ---- 低空橫掃 ----
+    case 'dm_sw_prep': {                                   // 飛到地面的一側，翅膀壓低、地上冒火花
+      const sx = b.swDir > 0 ? 80 : VW - 80;
+      flyTo(sx, GROUND - 40, dt, 9); b.face = b.swDir;
+      wp = { a1: PI - .45 + .1 * Math.sin(b.ph * 30), a2: PI - .75, head: .15, legs: .5, glow: 1 }; tilt = .15 * b.face;
+      if (Math.random() < dt * 30) spark(cx() + rand(-60, 60), GROUND, 1, CYAN, 300, .6, -PI / 2);
+      if (b.t <= 0) { setCenter(sx, GROUND - 40); screech(); SFX.dash(); setBoss('dm_sw_go', 3); }
+      break;
+    }
+    case 'dm_sw_go': {                                     // 貼地衝過去
+      b.x += b.swDir * DOMAIN.sweepSpd * dt; b.y = GROUND - 40 - b.h / 2;
+      wp = { a1: PI + .15, a2: PI, head: .2, legs: .3, glow: 1 }; tilt = 0;
+      fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt: 0, max: .2 });
+      if (Math.random() < .6) spark(cx() - b.swDir * 50, GROUND, 1, CYAN, 400, .5, -PI / 2 - b.swDir * .6);
+      if (overlap(p, b)) hurtPlayer(1, cx());
+      if ((b.swDir > 0 && cx() >= VW - 80) || (b.swDir < 0 && cx() <= 80)) {
+        if (!b.swBack && Math.random() < .45) { b.swBack = true; b.swDir *= -1; b.face = b.swDir; setBoss('dm_sw_turn', .32 * rs()); }   // 折返再掃一次
+        else { b.swBack = false; nextDomainMove(); }
+      }
+      break;
+    }
+    case 'dm_sw_turn':
+      wp = { a1: PI - .45 + .1 * Math.sin(b.ph * 30), a2: PI - .75, head: .15, legs: .5, glow: 1 };
+      if (Math.random() < dt * 30) spark(cx() + rand(-60, 60), GROUND, 1, CYAN, 300, .6, -PI / 2);
+      if (b.t <= 0) { screech(); setBoss('dm_sw_go', 3); }
+      break;
     case 'dm_land':                                        // 撞到地面後停一下（領域裡唯一砍得到的時候）
       wp = { a1: PI - .9, a2: PI - 1.3, head: .35, legs: .6, glow: .3 }; tilt = .1 * b.face;
       if (b.t <= 0) nextDomainMove();
@@ -238,6 +297,7 @@ function update(dt) {
     shake = Math.max(shake, 1.3);
     d.rumble -= dt; if (d.rumble <= 0) { d.rumble = rand(1.5, 3); tone(rand(40, 60), 1.2, 'sawtooth', .07, .6); d.flash = 1; }
     d.flash = Math.max(0, d.flash - dt * 2.5);
+    if (!d.rage && d.t <= DOMAIN.rageAt) { d.rage = true; d.flash = 1; screech(); thunderSound(true); shake = Math.max(shake, 12); }   // 狂怒
     if (d.t <= 0 || b.st === 'dead') endDomain();
   } else b.dk = Math.max(0, b.dk - dt * 1.2);
 }
@@ -310,16 +370,29 @@ function nextDomainMove() {                               // 從出招順序裡�
   const b = boss, d = b.domain; if (!d) return;
   if (!d.queue.length) {
     if (d.first) { d.queue = ['TR', 'TL', 'ram']; d.first = false; }     // 第一輪：右上三發 → 左上三發 → 衝撞
-    else {
-      const n = 1 + Math.floor(rand(0, 3)); let last = d.last;
-      for (let i = 0; i < n; i++) { const opts = ['TL', 'TR', 'TC'].filter(c => c !== last); last = opts[Math.floor(rand(0, opts.length))]; d.queue.push(last); }
-      d.queue.push('ram');
-      if (Math.random() < .3) d.queue.unshift('ram');                   // 偶爾一開始就先撞一次
+    else {                                                               // 開頭 → 中間 1～2 招（狂怒多 1 招）→ 衝撞或橫掃收尾
+      const pick = a => a[Math.floor(rand(0, a.length))];
+      d.queue.push(pick(['V', 'V', 'C', 'W', 'O']));
+      const mids = 1 + Math.floor(rand(0, 2)) + (d.rage ? 1 : 0);
+      for (let i = 0; i < mids; i++) { let m; do m = pick(['V', 'V', 'O', 'C', 'W']); while (m === d.queue[d.queue.length - 1] && m !== 'V'); d.queue.push(m); }
+      d.queue.push(pick(['ram', 'ram', 'S']));
     }
   }
   const m = d.queue.shift();
-  if (m === 'ram') { b.hx = cx(); b.hy = Math.min(cy(), 330); setBoss('dm_ram_aim', .36); }
-  else { [b.hx, b.hy] = DOMAIN.corners[m]; d.last = m; setBoss('dm_move', .26); SFX.dash(); }
+  b.mv = 'volley';
+  if (m === 'ram') { b.hx = cx(); b.hy = Math.min(cy(), 330); setBoss('dm_ram_aim', .36 * rs()); }
+  else if (m === 'C' || m === 'W') { b.cast = m === 'C' ? 'chase' : 'waves'; b.hx = cx(); b.hy = Math.min(cy(), 340); setBoss('dm_cast', .34 * rs()); }
+  else if (m === 'O') { [b.hx, b.hy] = DOMAIN.corners.TC; b.mv = 'ring'; setBoss('dm_move', .3); SFX.dash(); }
+  else if (m === 'S') { b.swDir = pcx() > VW / 2 ? 1 : -1; b.swBack = false; setBoss('dm_sw_prep', .55 * rs()); }   // 從離你遠的那一側掃過來
+  else {                                                                 // 角落連發（V＝隨機選一個跟上次不一樣的角落）
+    const c = m === 'V' ? (() => { const o = ['TL', 'TR', 'TC'].filter(k => k !== d.last); return o[Math.floor(rand(0, o.length))]; })() : m;
+    [b.hx, b.hy] = DOMAIN.corners[c]; d.last = c; setBoss('dm_move', .26); SFX.dash();
+  }
+}
+function fireRing(offset) {                               // 一圈雷彈：平均分佈，第二圈錯開半格
+  const n = DOMAIN.ring + (boss.domain && boss.domain.rage ? 4 : 0);
+  for (let i = 0; i < n; i++) { const a = (i + offset) / n * TAU; hazards.push({ type: 'ball', x: cx(), y: cy(), vx: Math.cos(a) * DOMAIN.ringSpd, vy: Math.sin(a) * DOMAIN.ringSpd, life: 4 }); }
+  flare(cx(), cy(), 200, CYAN, .25); tone(300, .3, 'sawtooth', .1, 2); noiseBurst(.2, .15, 2000); shake = Math.max(shake, 6);
 }
 function fireOrb() {
   const [bx, by] = beak(), [tx, ty] = lead(.25), a = Math.atan2(ty - by, tx - bx);
@@ -377,6 +450,26 @@ function updateHazards(dt) {
   const p = player;
   for (const h of hazards) {
     if (h.fx) { h.life -= dt; if (h.life <= 0) h.dead = true; continue; }
+    if (h.type === 'chaser') {                               // 追蹤落雷：每 0.24 秒在主角腳下（預判一點點）放一道落雷
+      h.t -= dt;
+      if (h.t <= 0) { hazards.push({ type: 'bolt', x: clamp(lead(.15)[0], 30, VW - 30), warn: .5, wt: .5, act: .22 }); h.n--; h.t = h.every; tone(1500, .05, 'square', .03); }
+      if (h.n <= 0) h.dead = true;
+      continue;
+    }
+    if (h.type === 'gwave') {                                // 地走雷：沿著地面跑的電流牆（高 48，跳得過去）
+      h.x += h.dir * DOMAIN.waveSpd * dt; h.life -= dt;
+      if (Math.random() < dt * 40) spark(h.x, GROUND - rand(0, 40), 1, CYAN, 250, .6, -PI / 2 - h.dir * .5);
+      if (h.life <= 0 || h.x < -60 || h.x > VW + 60) h.dead = true;
+      if (overlap(player, { x: h.x - 14, y: GROUND - 48, w: 28, h: 48 })) hurtPlayer(1, h.x);
+      continue;
+    }
+    if (h.type === 'ball') {                                 // 雷環的小雷彈
+      h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt;
+      if (h.life <= 0 || h.x < -40 || h.x > VW + 40 || h.y < -60 || h.y > GROUND + 10) h.dead = true;
+      const nx = clamp(h.x, player.x, player.x + player.w), ny = clamp(h.y, player.y, player.y + player.h);
+      if (!h.dead && (nx - h.x) ** 2 + (ny - h.y) ** 2 < 11 * 11) { hurtPlayer(1, h.x); h.dead = true; }
+      continue;
+    }
     if (h.type === 'orb') {                                  // 雷羽彈：直線飛、身邊一直冒電
       h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt; h.age += dt;
       if (Math.random() < dt * 30) spark(h.x + rand(-20, 20), h.y + rand(-12, 12), 1, CYAN, 220, PI);
@@ -510,6 +603,12 @@ function draw() {
   const fy = floorBelow(cx(), b.y + b.h), hgt = Math.max(0, fy - (b.y + b.h)), k = clamp(1 - hgt / 600, .2, 1);
   g.fillStyle = `rgba(0,0,0,${.3 * k})`; g.beginPath(); g.ellipse(cx(), fy + 2, 70 * k, 9 * k, 0, 0, TAU); g.fill();
   drawBird(cx(), cy(), b.face, b.tilt, b.wp, b.flash > 0, b.alpha * fade);
+  if (b.st === 'dm_ring_aim') {                           // 雷環：身體周圍聚出一顆大雷球
+    const k = clamp(1 - b.t / b.tMax, 0, 1), r = 40 + 90 * k;
+    const gr = g.createRadialGradient(cx(), cy(), 0, cx(), cy(), r); gr.addColorStop(0, `rgba(255,255,255,${.3 + .4 * k})`); gr.addColorStop(.5, `rgba(${CYAN},${.25 + .35 * k})`); gr.addColorStop(1, `rgba(${CYAN},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(cx(), cy(), r, 0, TAU); g.fill();
+    g.strokeStyle = `rgba(${WHITE},${.6 * k})`; g.lineWidth = 2; g.beginPath(); g.arc(cx(), cy(), 150 - 90 * k, 0, TAU); g.stroke();   // 往內收的圈
+  }
   if (b.st === 'dm_aim' || (b.st === 'dm_fire' && b.left > 0)) {   // 嘴前面聚出雷球（越來越大）
     const [bx, by] = beak(), k = b.st === 'dm_aim' ? 1 - b.t / b.tMax : 1 - b.t / DOMAIN.gap, r = 10 + 26 * clamp(k, 0, 1);
     const gr = g.createRadialGradient(bx, by, 0, bx, by, r * 1.8); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.35, `rgba(${CYAN},.8)`); gr.addColorStop(1, `rgba(${CYAN},0)`);
@@ -523,7 +622,18 @@ function draw() {
 function drawHazards() {
   for (const h of hazards) {
     const k = h.max ? clamp(h.life / h.max, 0, 1) : 1;
-    if (h.type === 'orb') {                                // 雷羽彈：一根巨大的雷光羽刃（長 82、寬 38），後面拖著電光
+    if (h.type === 'gwave') {                              // 地走雷：一道貼地的電流牆
+      const x = h.x, top = GROUND - 48;
+      const gr = g.createLinearGradient(x - h.dir * 120, 0, x, 0); gr.addColorStop(0, `rgba(${CYAN},0)`); gr.addColorStop(1, `rgba(${CYAN},.45)`);
+      g.fillStyle = gr; g.fillRect(Math.min(x, x - h.dir * 120), top + 10, 120, 38);
+      g.strokeStyle = 'rgba(240,252,255,.95)'; g.lineWidth = 2.5; g.beginPath();
+      for (let i = 0; i <= 8; i++) { const yy = GROUND - i * 6, xx = x + Math.sin(timer * 60 + i * 2.1) * 7; i ? g.lineTo(xx, yy) : g.moveTo(xx, yy); }
+      g.stroke();
+      g.fillStyle = `rgba(${CYAN},.35)`; g.beginPath(); g.ellipse(x, GROUND - 24, 22, 30, 0, 0, TAU); g.fill();
+    } else if (h.type === 'ball') {                       // 小雷彈
+      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, 20); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.4, `rgba(${CYAN},.8)`); gr.addColorStop(1, `rgba(${CYAN},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, 20, 0, TAU); g.fill();
+    } else if (h.type === 'orb') {                         // 雷羽彈：一根巨大的雷光羽刃（長 82、寬 38），後面拖著電光
       const grow = clamp(h.age / .08, .4, 1), L = ORB.len * grow, H = ORB.ht * grow;
       g.save(); g.translate(h.x, h.y); g.rotate(h.ang);
       const tr = g.createLinearGradient(-L * 1.9, 0, 0, 0); tr.addColorStop(0, `rgba(${CYAN},0)`); tr.addColorStop(1, `rgba(${CYAN},.45)`);
@@ -618,7 +728,7 @@ let rainT = performance.now();
 // 雷霆領域的畫面（純畫面效果）：旋轉的雷雲漩渦、正中間一隻巨大的眼睛、遠方一直打雷、帶電的地面
 const farBolts = [];
 function drawDomain(k, dt) {
-  const b = boss, d = b.domain, fl = d ? d.flash : 0;
+  const b = boss, d = b.domain, fl = d ? d.flash : 0, rage = d && d.rage;
   g.save(); g.globalAlpha = k;
   let gr = g.createLinearGradient(0, 0, 0, VH);
   gr.addColorStop(0, '#03020a'); gr.addColorStop(.55, '#0c0820'); gr.addColorStop(1, '#170d33');
@@ -628,21 +738,21 @@ function drawDomain(k, dt) {
   const vx = VW / 2, vy = 430;                              // 漩渦中心放在畫面正中間（手機畫面上方會被血條蓋住）
   for (let i = 0; i < 16; i++) {
     const r = 70 + i * 52, dir = i % 2 ? 1 : -1, st = timer * (.9 - i * .04) * dir + i * 1.7;
-    g.strokeStyle = `rgba(${i % 3 ? '70,80,190' : '130,90,230'},${.08 + .05 * (i % 4) + fl * .08})`; g.lineWidth = 26 - i;
+    g.strokeStyle = `rgba(${rage ? (i % 3 ? '150,50,90' : '200,70,80') : i % 3 ? '70,80,190' : '130,90,230'},${.08 + .05 * (i % 4) + fl * .08})`; g.lineWidth = 26 - i;   // 狂怒時變紅
     g.beginPath(); g.ellipse(vx, vy, r, r * .42, 0, st, st + 1.4 + (i % 3) * .5); g.stroke();
   }
   // 漩渦中間的巨眼：慢慢睜開、偶爾眨一下，瞳孔看著主角
   const open = clamp((DOMAIN.time - (d ? d.t : 0)) / 2, 0, 1) * (Math.sin(timer * .7) > .97 ? .15 : 1), ew = 170, eh = 62 * open;
   if (eh > 1) {
     g.fillStyle = 'rgba(10,8,30,.7)'; g.beginPath(); g.ellipse(vx, vy, ew + 14, eh + 12, 0, 0, TAU); g.fill();
-    gr = g.createRadialGradient(vx, vy, 0, vx, vy, ew); gr.addColorStop(0, `rgba(${CYAN},.32)`); gr.addColorStop(.6, 'rgba(60,90,200,.22)'); gr.addColorStop(1, 'rgba(20,20,60,.15)');
+    gr = g.createRadialGradient(vx, vy, 0, vx, vy, ew); gr.addColorStop(0, rage ? 'rgba(255,80,80,.4)' : `rgba(${CYAN},.32)`); gr.addColorStop(.6, rage ? 'rgba(160,30,60,.3)' : 'rgba(60,90,200,.22)'); gr.addColorStop(1, 'rgba(20,20,60,.15)');
     g.save(); g.beginPath(); g.ellipse(vx, vy, ew, eh, 0, 0, TAU); g.clip();
     g.fillStyle = gr; g.fillRect(vx - ew, vy - eh, ew * 2, eh * 2);
     const px = vx + clamp((player.x - vx) * .06, -60, 60), py = vy + clamp((player.y - vy) * .03, -12, 12);
     g.fillStyle = 'rgba(255,240,170,.45)'; g.beginPath(); g.ellipse(px, py, 16, eh * .95, 0, 0, TAU); g.fill();   // 金色豎瞳（淡一點，不要搶走雷羽彈的注意力）
     g.fillStyle = 'rgba(5,4,15,.95)'; g.beginPath(); g.ellipse(px, py, 5, eh * .85, 0, 0, TAU); g.fill();
     g.restore();
-    g.strokeStyle = `rgba(${CYAN},.5)`; g.lineWidth = 2; g.beginPath(); g.ellipse(vx, vy, ew, eh, 0, 0, TAU); g.stroke();
+    g.strokeStyle = rage ? 'rgba(255,90,90,.6)' : `rgba(${CYAN},.5)`; g.lineWidth = 2; g.beginPath(); g.ellipse(vx, vy, ew, eh, 0, 0, TAU); g.stroke();
   }
   // 遠方的閃電（不會傷人）
   if (Math.random() < dt * 3.5) { const x = rand(0, VW), y1 = rand(200, 520); farBolts.push({ pts: makeBolt(x, -20, x + rand(-120, 120), y1, 60, 5), life: .25 }); }
@@ -715,9 +825,9 @@ function drawPlat(pl) {                                    // 石板平台：上
 BOSSES['thunder-hawk'] = {
   name: '雷鷹・霹靂', name2: '雷鷹・霹靂・雷暴',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards,
-  status: b => b.domain ? `雷霆領域 ${Math.max(0, b.domain.t).toFixed(1)}s` : (b.st === 'landed' || b.st === 'dm_land') ? '落地！' : b.st === 'spent' || b.st === 'dm_out' ? '力竭！' : '',
+  status: b => b.domain ? `雷霆領域${b.domain.rage ? '・狂怒' : ''} ${Math.max(0, b.domain.t).toFixed(1)}s` : (b.st === 'landed' || b.st === 'dm_land') ? '落地！' : b.st === 'spent' || b.st === 'dm_out' ? '力竭！' : '',
   drawFront,
   paintBG, drawBack, drawPlat, noSnow: true, band: ['#2a2d47', '#14162a'],
-  hint: b => b.domain ? '提示：雷霆領域裡雷羽彈三發一組、每發都會重新瞄準 —— 一直移動、在發射的瞬間衝刺；牠衝撞落地會停一下，那時候打' : b.phase === 2 ? '提示：平台先閃藍光才會通電，看到就換位置；落雷打到平台會停，可以躲在平台底下' : '提示：它在空中時跳上平台打；俯衝落地後會停一下，那是最好的輸出時機；翅膀收起、眼睛一閃就是要俯衝了'
+  hint: b => b.domain ? '提示：領域裡要一直動 —— 雷羽彈三發一組會重新瞄準；追蹤落雷會劈在你腳下；地上的電流和低空橫掃要跳過；雷環從縫隙鑽過去。牠衝撞落地會停一下，那時候打' : b.phase === 2 ? '提示：平台先閃藍光才會通電，看到就換位置；落雷打到平台會停，可以躲在平台底下' : '提示：它在空中時跳上平台打；俯衝落地後會停一下，那是最好的輸出時機；翅膀收起、眼睛一閃就是要俯衝了'
 };
 })();
