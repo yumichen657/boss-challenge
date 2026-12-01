@@ -233,7 +233,9 @@ CHARACTERS.lan = {
   tag: '綠・弓箭遠程',
   desc: '普攻：射箭，自動瞄準遠處的敵人；第四段是蓄力貫穿箭<br>技能「嵐羽爆矢」：往後跳開＋爆裂箭，會炸掉劍氣（存 2 層）<br>奧義「萬箭天墜」：箭雨追著敵人打',
   main: MAIN, deep: '6,95,70',
-  scarf: '#10b981', blade: '#eafff6', hair: '#1d3b31',
+  scarf: '#10b981', blade: '#eafff6',
+  // 外觀（js/body.js）：綠色短上衣、深綠短髮、背著箭筒
+  look: { hair: '#1d3b31', hairStyle: 'short', coat: '#14532d', coat2: '#34d399', trim: '#d1fae5', pants: '#3b3226', boots: '#2a2018', belt: '#8a5a2b', eye: '#065f46', tails: 7, quiver: true },
   burstColor: LIGHT, burstIn: [MAIN, '6,78,59'],
   lockRange: 700, lockV: 360,                            // 弓箭手可以鎖定更遠的敵人
   atks: LATKS, shoot, drawWeapon: drawBow, weaponGlow, chargePt,

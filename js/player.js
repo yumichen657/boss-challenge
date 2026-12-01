@@ -43,12 +43,9 @@ function skeleton(p, P0) {
 function drawPlayer() {
   const p = player, J = p.J; if (!J) return;
   drawTrails(false);
-  // 衝刺和突刺時的粉紅殘像
-  for (const gh of p.ghosts) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .5})`, `rgba(${TH().main},${gh.life / .2 * .3})`, 3.5);
+  // 衝刺和突刺時的殘像（角色色的剪影）
+  for (const gh of p.ghosts) silhouette(gh.J, TH().main, gh.life / .2 * .5);
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
-  // 長馬尾（角色檔案的 hair 是頭髮顏色；false＝沒有）
-  if (TH().hair) { const [hx, hy] = J.head; g.strokeStyle = TH().hair; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx - p.face * 4, hy - 4);
-    g.quadraticCurveTo(hx - p.face * 14, hy - 2 + Math.sin(timer * 8) * 2, hx - p.face * 22, hy + 10 + Math.sin(timer * 8 + 1) * 3); g.stroke(); }
   g.strokeStyle = TH().scarf; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
   g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.4, y = s.y + i * .9 + Math.sin(timer * 11 + i * .8) * 1.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
   if (p.buffT > 0) {                                   // 奧義強化中：紫色光暈
@@ -56,9 +53,9 @@ function drawPlayer() {
     ag.addColorStop(0, 'rgba(190,130,255,.4)'); ag.addColorStop(1, 'rgba(190,130,255,0)'); g.fillStyle = ag; g.fillRect(hx - 60, hy - 70, 120, 120);
   }
   if (impactT > 0) { const o = 5; const Jr = {}, Jb = {}; for (const k in J) { Jr[k] = [J[k][0] - o, J[k][1]]; Jb[k] = [J[k][0] + o, J[k][1]]; }   // 衝擊幀：紅藍錯位
-    stick(Jr, 'rgba(255,40,80,.85)', 'rgba(255,40,80,.6)', 4.2); stick(Jb, 'rgba(60,120,255,.85)', 'rgba(60,120,255,.6)', 4.2); }
-  if (p.dodgeT > 0) stick(J, 'rgba(190,235,255,.55)', 'rgba(150,210,255,.4)', 4.2);   // 無敵幀中：身體半透明淡藍
-  else stick(J, '#f4f7ff', '#a9b6d4', 4.2);
+    silhouette(Jr, '255,40,80', .85); silhouette(Jb, '60,120,255', .85); }
+  if (p.dodgeT > 0) { g.globalAlpha = .45; drawBody(J); g.globalAlpha = 1; silhouette(J, '190,235,255', .35); }   // 無敵幀中：身體半透明＋淡藍
+  else drawBody(J);                                    // 畫成人（js/body.js）
   // 第四段蓄力：劍尖越來越亮
   if (p.atk && AT(p.atk.id).charge) {
     const [c0, c1] = AT(p.atk.id).charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);

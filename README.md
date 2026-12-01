@@ -75,6 +75,7 @@ css/style.css          畫面樣式（按鈕、搖桿、角色卡…）
 js/core.js             核心：畫面大小、工具函式、音效、遊戲狀態、角色／Boss 登記表
 js/effects.js          特效：打擊特效、火花、光芒、閃電、粒子、發光層
 js/player.js           主角：火柴人骨架、移動姿勢、物理（跑、跳、衝刺）、受傷
+js/body.js             角色外觀：把骨架畫成人（頭髮、臉、外套、褲子、靴子、武器）；殘影、閃避的剪影也在這裡
 js/controls.js         操作：鍵盤、搖桿、按鈕、普攻四段連擊、技能的長按拖動瞄準
 js/fx3d.js             自己寫的 3D 引擎（WebGL2）；原本給凜的 3D 奧義用，凜刪掉後暫時沒有角色使用
 js/game.js             遊戲本體：讀關卡、開始、Boss 受傷、場景、介面、主迴圈
@@ -96,7 +97,8 @@ bosses/blade-demon.js  Boss：劍鬼・朧月（第 2 關）
 |---|---|
 | `name`、`tag`、`desc` | 名字、卡片上的短標籤、說明（可以用 `<br>` 換行） |
 | `main`、`deep` | 特效的主色、深色，格式是 `'R,G,B'` |
-| `scarf`、`blade`、`hair` | 圍巾顏色、劍的顏色、馬尾顏色（`false`＝沒有馬尾） |
+| `scarf`、`blade` | 圍巾顏色、劍的顏色 |
+| `look` | 外觀配色（js/body.js）：`skin` 膚色、`hair` 髮色、`hairStyle`（`'pony'` 馬尾／`'short'` 短髮）、`coat`／`coat2`／`trim` 外套、`pants`、`boots`、`belt`、`eye`、`tails` 衣襬長度、`quiver` 背箭筒；沒寫的用預設 |
 | `burstColor`、`burstIn` | 奧義按鈕外圈、按鈕裡面的顏色 |
 | `skill` | 技能（沒有就寫 `null`）：`cap` 層數、`cd` 回一層秒數、`range` 範圍、`ahead` 自動瞄準距離、`cast(x, y)`、`icon`（技能鍵圖示的 SVG）；選用：`armed()`、`recast()`、`busy()`（兩段式技能才需要） |
 | `atks`、`shoot(kind)`（選用） | 自己的攻擊表（不寫就用劍的四段）；攻擊表裡的 `shots: [[時間, 種類]]` 時間到會呼叫 `shoot()` |
