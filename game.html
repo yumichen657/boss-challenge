@@ -49,5 +49,10 @@
   <script src="levels.js"></script>
   <script src="js/fx3d.js"></script>
   <script src="js/game.js"></script>
+  <!-- 3D 角色：three.js＋three-vrm（放在 lib/，MIT 授權）；模組會在上面的程式都跑完之後才載入 -->
+  <script type="importmap">
+    { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/", "@pixiv/three-vrm": "./lib/three-vrm.module.min.js" } }
+  </script>
+  <script type="module" src="js/model3d.js"></script>
 </body>
 </html>

@@ -132,7 +132,10 @@ function drawEmissive() {
   if (TH().drawWorld) TH().drawWorld();
   if (p && p.J) {
     drawTrails(true);
-    for (const gh of p.ghosts) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .9})`, `rgba(${TH().main},${gh.life / .2 * .6})`, 6);
+    for (const gh of p.ghosts) {                          // 殘影發光：3D 模式用拍下來的殘影圖，2D 模式用線條
+      if (gh.snap) { g.globalAlpha = gh.life / .2 * .8; g.drawImage(gh.snap.cv, gh.snap.x, gh.snap.y, gh.snap.w, gh.snap.h); g.globalAlpha = 1; }
+      else if (!(window.M3D && M3D.ready())) stick(gh.J, `rgba(${TH().main},${gh.life / .2 * .9})`, `rgba(${TH().main},${gh.life / .2 * .6})`, 6);
+    }
     // 出招、瞬移、強化中：劍身發光
     const lit = p.atk || p.sdash || p.buffT > 0 || p.dashT > 0;
     if (lit && TH().weaponGlow) TH().weaponGlow(p.J);     // 角色自己的武器發光（例如弓）

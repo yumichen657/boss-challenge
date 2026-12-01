@@ -32,7 +32,7 @@ function runPose(ph, k) {
 function skeleton(p, P0) {
   const f = p.face, bx = p.x + p.w / 2, by = p.y + p.h;
   const d = (a, L) => [f * Math.sin(a) * L, Math.cos(a) * L], add = (a, v) => [a[0] + v[0], a[1] + v[1]];
-  const hip = [bx + f * P0.hx, by + P0.hy], neck = add(hip, d(P0.t, BONE.to)), head = add(neck, d(P0.t, BONE.hr + 2)), sh = add(hip, d(P0.t, BONE.to - 3));
+  const hip = [bx + f * P0.hx, by + P0.hy], neck = add(hip, d(P0.t, BONE.to)), head = add(neck, d(P0.t, BONE.hr + 2)), sh = add(hip, d(P0.t, BONE.to - (BONE.shd ?? 3)));   // shd：肩膀比脖子低多少（3D 模型會改這個）
   const aE = add(sh, d(P0.aU, BONE.ua)), aH = add(aE, d(P0.aL, BONE.fa)), tip = add(aH, d(P0.sw, BONE.sw));
   const bE = add(sh, d(P0.bU, BONE.ua)), bH = add(bE, d(P0.bL, BONE.fa));
   const lK = add(hip, d(P0.lT, BONE.th)), lF = add(lK, d(P0.lS, BONE.sh)), rK = add(hip, d(P0.rT, BONE.th)), rF = add(rK, d(P0.rS, BONE.sh));
@@ -43,19 +43,34 @@ function skeleton(p, P0) {
 function drawPlayer() {
   const p = player, J = p.J; if (!J) return;
   drawTrails(false);
-  // 衝刺和突刺時的殘像（角色色的剪影）
-  for (const gh of p.ghosts) silhouette(gh.J, TH().main, gh.life / .2 * .5);
+  const use3D = window.M3D && M3D.ready();            // 3D 模型載入好了就畫 3D（js/model3d.js），不然畫 2D 的人
+  if (use3D) M3D.draw(J, false);                       // 先算好這一幀的 3D 畫面（還沒貼上去）
+  // 衝刺和突刺時的殘像（角色色的剪影）：3D 模式是拍下那一幀的 3D 畫面染色
+  for (const gh of p.ghosts) {
+    const a = gh.life / .2 * .5;
+    if (use3D && !gh.tried) { gh.tried = true; gh.snap = M3D.snapshot(TH().main); }   // 新的殘影：拍下這一幀（最多差 1/120 秒）
+    if (gh.snap) { g.globalAlpha = a; g.drawImage(gh.snap.cv, gh.snap.x, gh.snap.y, gh.snap.w, gh.snap.h); g.globalAlpha = 1; }
+    else silhouette(gh.J, TH().main, a);
+  }
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
-  g.strokeStyle = TH().scarf; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
-  g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.4, y = s.y + i * .9 + Math.sin(timer * 11 + i * .8) * 1.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  if (!use3D) {                                        // 圍巾（3D 模型有自己的衣服，就不畫）
+    g.strokeStyle = TH().scarf; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.4, y = s.y + i * .9 + Math.sin(timer * 11 + i * .8) * 1.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+  }
   if (p.buffT > 0) {                                   // 奧義強化中：紫色光暈
     const [hx, hy] = J.hip, ag = g.createRadialGradient(hx, hy - 10, 4, hx, hy - 10, 46 + Math.sin(timer * 9) * 4);
     ag.addColorStop(0, 'rgba(190,130,255,.4)'); ag.addColorStop(1, 'rgba(190,130,255,0)'); g.fillStyle = ag; g.fillRect(hx - 60, hy - 70, 120, 120);
   }
-  if (impactT > 0) { const o = 5; const Jr = {}, Jb = {}; for (const k in J) { Jr[k] = [J[k][0] - o, J[k][1]]; Jb[k] = [J[k][0] + o, J[k][1]]; }   // 衝擊幀：紅藍錯位
-    silhouette(Jr, '255,40,80', .85); silhouette(Jb, '60,120,255', .85); }
-  if (p.dodgeT > 0) { g.globalAlpha = .45; drawBody(J); g.globalAlpha = 1; silhouette(J, '190,235,255', .35); }   // 無敵幀中：身體半透明＋淡藍
-  else drawBody(J);                                    // 畫成人（js/body.js）
+  if (use3D) {
+    if (impactT > 0) { M3D.tint('255,40,80', .85, -5); M3D.tint('60,120,255', .85, 5); }   // 衝擊幀：紅藍錯位
+    if (p.dodgeT > 0) { M3D.blit(.45); M3D.tint('190,235,255', .35); } else M3D.blit(1);   // 無敵幀中：半透明＋淡藍
+    if (TH().drawWeapon) TH().drawWeapon(J, '#f4f7ff');   // 2D 武器（例如弓）畫在 3D 角色上面
+  } else {
+    if (impactT > 0) { const o = 5; const Jr = {}, Jb = {}; for (const k in J) { Jr[k] = [J[k][0] - o, J[k][1]]; Jb[k] = [J[k][0] + o, J[k][1]]; }   // 衝擊幀：紅藍錯位
+      silhouette(Jr, '255,40,80', .85); silhouette(Jb, '60,120,255', .85); }
+    if (p.dodgeT > 0) { g.globalAlpha = .45; drawBody(J); g.globalAlpha = 1; silhouette(J, '190,235,255', .35); }   // 無敵幀中：身體半透明＋淡藍
+    else drawBody(J);                                  // 畫成人（js/body.js）
+  }
   // 第四段蓄力：劍尖越來越亮
   if (p.atk && AT(p.atk.id).charge) {
     const [c0, c1] = AT(p.atk.id).charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
@@ -158,7 +173,8 @@ function playerVisuals(dt) {
   p.scarf.unshift({ x: p.J.neck[0], y: p.J.neck[1] + 2 }); if (p.scarf.length > 11) p.scarf.pop();
   // 殘像、劍的殘影隨時間消失
   if (p.dashT > 0 || p.sdash || (p.atk && p.atk.id === 'n4' && p.atk.t > .26 && p.atk.t < .38)) { p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = .022; p.ghosts.push({ J: p.J, life: .2 }); } }
-  for (const gh of p.ghosts) gh.life -= dt; p.ghosts = p.ghosts.filter(gh => gh.life > 0);
+  for (const gh of p.ghosts) { gh.life -= dt; if (gh.life <= 0 && gh.snap && window.M3D) M3D.release(gh.snap); }
+  p.ghosts = p.ghosts.filter(gh => gh.life > 0);
   for (const tr of p.trails) tr.age += dt; p.trails = p.trails.filter(tr => tr.age < .17);
 }
 
