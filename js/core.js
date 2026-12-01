@@ -3,6 +3,10 @@
 // 其他檔案都會用到這裡的東西，所以要最先載入
 // =====================================================================
 const cv = document.getElementById('game'); let g = cv.getContext('2d');   // g 會暫時切換到發光層，所以用 let
+// 保險：半徑算出負數時（極少數特效的邊界情況）瀏覽器會直接報錯、整個畫面停住，這裡一律把半徑夾到 0 以上
+{ const P = CanvasRenderingContext2D.prototype, arc0 = P.arc, ell0 = P.ellipse;
+  P.arc = function (x, y, r, a0, a1, ccw) { return arc0.call(this, x, y, r > 0 ? r : 0, a0, a1, ccw); };
+  P.ellipse = function (x, y, rx, ry, rot, a0, a1, ccw) { return ell0.call(this, x, y, rx > 0 ? rx : 0, ry > 0 ? ry : 0, rot, a0, a1, ccw); }; }
 const VW = 1440, VH = 810, GROUND = 740;          // 場地大小（比原本大 1.5 倍＝鏡頭拉遠），實際會依螢幕縮放
 let scale = 1, dpr = 1, SW = 960, SH = 540, offX = 0, offY = 0, UIU = 1, BAND = 0;
 // 填滿整個螢幕：用螢幕寬度決定縮放，畫面比較寬的手機就把上方天空裁掉一點（最多 200），

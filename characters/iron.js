@@ -180,7 +180,7 @@ function ironBurst() {
   const p = player;
   p.mp = 0; p.atk = null; p.guard = null;
   hitstop = .3; shake = 14; SFX.burst2(); tone(70, 1, 'sawtooth', .2, .5);
-  cutText.innerHTML = '<small>奧 義</small>山崩'; cutText.classList.remove('purple', 'green'); cutText.classList.add('orange');
+  cutText.innerHTML = '<small>奧 義</small>山崩'; cutText.classList.remove('purple', 'green', 'red'); cutText.classList.add('orange');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
   setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
   flashEl.style.background = '#fdba74'; flashEl.style.transition = 'none'; flashEl.style.opacity = .6;
