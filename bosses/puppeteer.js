@@ -10,7 +10,7 @@
 // 所有狀態都存在 boss（木偶在 boss.pups 裡）和 hazards 裡（錄影工具才能存檔／讀檔）
 // =====================================================================
 (() => {
-const HP = 130, PUP_HP = 18, HOVER = 365;
+const HP = 170, PUP_HP = 18, HOVER = 365;
 const SILK = '226,232,255', CRIM = '190,40,70', GOLD = '240,200,120', WOOD = '#b98a5a', WOOD2 = '#8a5f3a';
 const P2 = () => boss.phase === 2, K = () => P2() ? .82 : 1;
 const cx = () => boss.x + boss.w / 2, cy = () => boss.y + boss.h / 2;
@@ -62,7 +62,7 @@ function update(dt) {
         tone(1800, .1, 'triangle', .05, .7); setBoss('cast', .5);
       }
       break;
-    case 'cast': hand = 1; if (b.t <= 0) { b.atkT = rand(1.9, 2.7) * K(); setBoss('idle', 0); } break;
+    case 'cast': hand = 1; if (b.t <= 0) { b.atkT = rand(1.6, 2.3) * K(); setBoss('idle', 0); } break;
     // ---- 牽絲（第二階段）----
     case 'tele_yank': pull = k; drift(30); if (b.t <= 0) { fireYank(); setBoss('cast', .4); } break;
 
@@ -108,7 +108,7 @@ function updatePup(q, dt) {
   switch (q.st) {
     case 'rise': if (q.t <= 0) setP(q, 'idle', .5); break;
     case 'down': q.down -= dt; if (q.down <= 0 && b.st !== 'dead' && b.st !== 'fall' && b.st !== 'exposed') revive(q); break;
-    case 'idle': faceTo(q); if (q.t <= 0) setP(q, 'walk', rand(.4, .9) * K()); break;
+    case 'idle': faceTo(q); if (q.t <= 0) setP(q, 'walk', rand(.3, .6) * K()); break;
     case 'walk': {
       faceTo(q);
       if (q.kind === 'sword') { if (Math.abs(d) > 150) q.x += Math.sign(d) * (P2() ? 150 : 120) * dt; }
@@ -121,7 +121,7 @@ function updatePup(q, dt) {
       break;
     }
     // 劍偶：衝刺斬
-    case 'tele_lunge': faceTo(q); arm = k; if (q.t <= 0) { q.vx = q.face * 820; SFX.dash(); setP(q, 'lunge', .34); } break;
+    case 'tele_lunge': faceTo(q); arm = k; if (q.t <= 0) { q.vx = q.face * 900; SFX.dash(); setP(q, 'lunge', .34); } break;
     case 'lunge': {
       arm = -1; q.x += q.vx * dt; q.vx *= Math.exp(-dt * 2.5); q.x = clamp(q.x, 20, VW - 20 - q.w);
       const hb = { x: q.face > 0 ? q.x + q.w - 6 : q.x - 70, y: q.y + 10, w: 76, h: 60 };
@@ -139,7 +139,7 @@ function updatePup(q, dt) {
       break;
     }
     // 炮偶：拋物線砲彈
-    case 'tele_fire': faceTo(q); arm = k; if (Math.random() < dt * 25 * k) spark(qc + q.face * 40, q.y + 28, 1, GOLD, 120, PI); if (q.t <= 0) { fireCannon(q); setP(q, 'recover', 1.0 * K()); } break;
+    case 'tele_fire': faceTo(q); arm = k; if (Math.random() < dt * 25 * k) spark(qc + q.face * 40, q.y + 28, 1, GOLD, 120, PI); if (q.t <= 0) { fireCannon(q); setP(q, 'recover', .8 * K()); } break;
     case 'recover': if (q.t <= 0) setP(q, 'idle', rand(.2, .5)); break;
   }
   q.arm += (arm - q.arm) * (1 - Math.exp(-dt * 14));

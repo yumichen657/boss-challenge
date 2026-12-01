@@ -1,17 +1,17 @@
 // =====================================================================
 // Boss：齒輪機兵（第 6 關）
 // 工廠裡的蒸汽巨型機器人。前搖全部用動作表現（沒有文字、沒有輔助線）：
-//   火箭拳：手臂往後拉、拳頭冒白煙 → 拳頭飛出去（高度＝你所在的那一層），飛到底停一下再飛回來（來回都會打到）
-//   眼雷射：頭往下低、獨眼越來越亮 → 雷射打在遠處地上，往牠自己這邊掃過來（像跳繩，掃到腳邊時跳起來）
+//   火箭拳：手臂往後拉、拳頭冒白煙 → 兩隻拳頭一前一後飛出去（高度＝你所在的那一層），飛到底停一下再飛回來（來回都會打到）
+//   眼雷射：頭往下低、獨眼越來越亮 → 雷射打在遠處地上，往牠自己這邊掃過來再掃回去（像跳繩，掃到腳邊時跳起來）
 //   跳壓：整台蹲低、腳下噴蒸氣 → 跳起來追著你，砸下來往左右送出兩道震波
 //   飛彈：肩膀的艙門打開 → 飛彈往上飛出畫面 → 一顆一顆掉下來（地上的影子越來越大＝快到了）
 //   蒸氣爆發：沒有破綻的時候一直砍牠 → 全身閥門噴白氣、抖 → 身體周圍炸開一圈蒸氣（要退開）
 //   第二階段（剩一半）「過載」：眼睛變紅、全身冒蒸氣；多一招蒸汽衝刺（身體前傾、背上噴火 → 衝到牆邊撞上去），
-//   兩隻拳頭都會飛、雷射會掃回去（還會一邊丟飛彈）、飛彈變多；但是每出三招會「過熱」：胸口打開、冒煙癱一下（大破綻）
+//   拳頭間隔更短、雷射來回三趟（還會一邊丟飛彈）、飛彈變多；但是每出三招會「過熱」：胸口打開、冒煙癱一下（大破綻）
 // 所有狀態都存在 boss 和 hazards 裡（錄影工具才能存檔／讀檔）
 // =====================================================================
 (() => {
-const HP = 170;
+const HP = 270;
 const IRON = '#454b58', IRON2 = '#5d6575', DARK = '#2a2e38', BRASS = '#c8973c', BRASS2 = '#f0c46a';
 const STEAM = '230,235,245', FIRE = '255,150,60', EYE1 = '255,170,70', EYE2 = '255,60,60';
 const W1 = { rocket: .8, laser: .9, stomp: .75, missile: .8, charge: .7, vent: .38 };
@@ -52,18 +52,18 @@ function update(dt) {
 
   switch (b.st) {
     case 'intro': eye = k; if (b.t <= 0) { SFX.slam(); setBoss('idle', .4); } break;
-    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.3, .6) * K()); break;
+    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.2, .4) * K()); break;
     case 'walk': {
       faceP(); if (Math.abs(pcx() - cx()) > 200) { b.x += b.face * (P2() ? 95 : 75) * dt; b.walkPh += dt * 6; if (Math.sin(b.walkPh) > .97) { shake = Math.max(shake, 2); } }
       b.x = clamp(b.x, 20, VW - 20 - b.w);
-      if (b.t <= 0) { b.chain = P2() ? 1 + (Math.random() < .5 ? 1 : 0) : (Math.random() < .5 ? 1 : 0); startAttack(); }
+      if (b.t <= 0) { b.chain = P2() ? 2 : 1 + (Math.random() < .3 ? 1 : 0); startAttack(); }
       break;
     }
     // ---- 火箭拳 ----
     case 'tele_rocket':
-      faceP(); ab0 = k; lean = -.3 * k; if (P2()) ab1 = k;
+      faceP(); ab0 = k; lean = -.3 * k; ab1 = k * (P2() ? 1 : .6);
       if (Math.random() < dt * 25) { const [sx, sy] = shoulder(0); puff(sx - b.face * 40, sy + 20, 1, -40); }
-      if (b.t <= 0) { launchFist(0); if (P2()) b.fist2 = .35; setBoss('rocket_wait', 4); }
+      if (b.t <= 0) { launchFist(0); b.fist2 = P2() ? .3 : .55; setBoss('rocket_wait', 4); }
       break;
     case 'rocket_wait':
       lean = .2; ab1 = P2() && b.fist2 > 0 ? 1 : 0;
@@ -77,14 +77,14 @@ function update(dt) {
       faceP(); head = k; eye = .4 + .6 * k; crouch = .1 * k;
       if (Math.random() < dt * 20 * k) { const [ex, ey] = eyePos(); spark(ex, ey, 1, P2() ? EYE2 : EYE1, 200, PI); }
       if (b.t <= 0) {
-        b.gdir = -b.face; b.gx = b.face > 0 ? VW - 20 : 20; b.sweeps = P2() ? 2 : 1;
+        b.gdir = -b.face; b.gx = b.face > 0 ? VW - 20 : 20; b.sweeps = P2() ? 3 : 2;
         if (P2()) for (let i = 0; i < 3; i++) { const [sx, sy] = shoulder(i % 2); hazards.push({ type: 'missile', x: sx, y: sy - 30, vy: -800, vx: rand(-60, 60) }, { type: 'drop', x: 0, y: -80, vy: 0, delay: 1.0 + i * .5, off: rand(-300, 300) }); }   // 過載：一邊掃雷射一邊丟飛彈
         tone(900, .6, 'sawtooth', .06, .5); setBoss('laser', 3);
       }
       break;
     case 'laser': {
       head = 1; eye = 1.2; crouch = .1;
-      const near = cx() + b.face * 110, far = b.face > 0 ? VW - 20 : 20, spd = P2() ? 760 : 640;
+      const near = cx() + b.face * 110, far = b.face > 0 ? VW - 20 : 20, spd = P2() ? 800 : 720;
       b.gx += b.gdir * spd * dt;
       if (Math.random() < .7) spark(b.gx, GROUND - 2, 1, P2() ? EYE2 : EYE1, 300, .8, -PI / 2);
       const [ex, ey] = eyePos();
@@ -119,10 +119,10 @@ function update(dt) {
     case 'tele_missile':
       faceP(); hatch = k; lean = -.15 * k;
       if (b.t <= 0) {
-        const n = P2() ? 8 : 5;
+        const n = P2() ? 8 : 6;
         for (let i = 0; i < n; i++) {
           const [sx, sy] = shoulder(i % 2); hazards.push({ type: 'missile', x: sx + rand(-10, 10), y: sy - 30, vy: -700 - i * 40, vx: rand(-60, 60) });
-          hazards.push({ type: 'drop', x: 0, y: -80, vy: 0, delay: .9 + i * (P2() ? .2 : .26), off: i === 0 ? 0 : rand(-420, 420) });
+          hazards.push({ type: 'drop', x: 0, y: -80, vy: 0, delay: .9 + i * (P2() ? .18 : .22), off: i === 0 ? 0 : rand(-380, 380) });
         }
         noiseBurst(.4, .2, 1200); tone(400, .5, 'sawtooth', .07, 2.5); setBoss('missile_hold', .6);
       }
@@ -194,7 +194,7 @@ function launchFist(side) {                                 // 拳頭飛出去�
   const b = boss, [sx, sy] = shoulder(side), feet = player.ground ? player.y + player.h : surfaceY(pcx());
   const y = clamp(feet - 34, 300, GROUND - 34);
   b.fistOut[side] = true;
-  hazards.push({ type: 'fist', side, x: sx + b.face * 60, y: sy + 30, ty: y, vx: b.face * 980, ph: 'out', t: 0, dir: b.face, rot: 0 });
+  hazards.push({ type: 'fist', side, x: sx + b.face * 60, y: sy + 30, ty: y, vx: b.face * 1080, ph: 'out', t: 0, dir: b.face, rot: 0 });
   SFX.dash(); noiseBurst(.25, .2, 700); puff(sx, sy + 30, 4, -20);
 }
 function segDist(px, py, x0, y0, x1, y1) {
@@ -252,7 +252,7 @@ function slashHazards(hb) {                                // 飛彈掉下來時
 function onDamage(b) {
   if (['idle', 'walk', 'rocket_wait', 'missile_hold'].includes(b.st) || (b.st.startsWith('tele_') && b.st !== 'tele_vent')) {
     b.hitN = (b.hitN || 0) + 1;
-    if (b.hitN >= (P2() ? 3 : 4)) { b.hitN = 0; b.chain = 0; setBoss('tele_vent', W1.vent); }
+    if (b.hitN >= 3) { b.hitN = 0; b.chain = 0; setBoss('tele_vent', W1.vent); }
   }
   if (b.phase === 1 && b.hp <= HP / 2) {
     b.phase = 2; b.chain = 0; b.heatN = 0; hazards = hazards.filter(h => h.type === 'wave'); b.fistOut = [false, false]; b.fist2 = 0;

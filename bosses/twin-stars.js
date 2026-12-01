@@ -63,10 +63,10 @@ function update(dt) {
   updateSun(b, dt); updateMoon(m, dt);
 }
 function chimeUp() { tone(660, .5, 'sine', .07, 1.5); tone(990, .5, 'sine', .05, 1.5); }
-function canAct(q) {                                         // 另一隻出招一陣子之後（第一階段 1 秒、第二階段 0.45 秒）就可以接著一起出
+function canAct(q) {                                         // 另一隻出招一陣子之後（第一階段 0.7 秒、第二階段 0.3 秒）就可以接著一起出
   const o = other(q); if (!up(o)) return true;
   if (!ATTACK_ST(o.st)) return true;
-  return o.atkAge > (stage() === 2 ? .45 : 1.0);
+  return o.atkAge > (stage() === 2 ? .3 : .7);
 }
 function startAtk(q, a) { q.last = a; q.move = a; q.atkAge = 0; faceQ(q); setQ(q, 'tele_' + a, WIND[a] * K(q)); }
 const WIND = { dash: .6, rise: .55, disk: .6, cres: .6, drop: .55, star: .7 };
@@ -78,7 +78,7 @@ function updateSun(b, dt) {
   if (b.st !== 'fallen' && b.st !== 'dead' && b.y + b.h < GROUND) { b.vy = (b.vy || 0) + 2400 * dt; b.y = Math.min(GROUND - b.h, b.y + b.vy * dt); } else b.vy = 0;
   switch (b.st) {
     case 'intro': glow = k; if (b.t <= 0) setQ(b, 'idle', .4); break;
-    case 'idle': faceQ(b); if (b.t <= 0) setQ(b, 'walk', rand(.3, .6) * K(b)); break;
+    case 'idle': faceQ(b); if (b.t <= 0) setQ(b, 'walk', rand(.2, .45) * K(b)); break;
     case 'walk': {
       faceQ(b); const d = pcx() - qcx(b);
       if (Math.abs(d) > 170) { b.x += Math.sign(d) * 230 * dt; b.x = clamp(b.x, 20, VW - 20 - b.w); }
@@ -90,7 +90,7 @@ function updateSun(b, dt) {
     }
     // 烈日斬
     case 'tele_dash': sw = -2.4 * k; crouch = k; glow = k; if (Math.random() < dt * 30 * k) spark(qcx(b) - b.face * 30, b.y + 40, 1, FIRE, 200, PI);
-      if (b.t <= 0) { b.vx = b.face * 1150; SFX.dash(); noiseBurst(.3, .2, 900); setQ(b, 'dash', .36); }
+      if (b.t <= 0) { b.vx = b.face * 1250; SFX.dash(); noiseBurst(.3, .2, 900); setQ(b, 'dash', .36); }
       break;
     case 'dash': {
       sw = 1.4; crouch = .4; glow = 1; b.x += b.vx * dt; b.vx *= Math.exp(-dt * 3); b.x = clamp(b.x, 20, VW - 20 - b.w);
@@ -123,7 +123,7 @@ function updateSun(b, dt) {
     case 'ec_cast':
       sw = 3.1; glow = 1; b.face = 1; b.waveT -= dt;
       if (b.waveT <= 0) {
-        b.waveT = stage() === 2 ? .8 : .95; b.waveN++;
+        b.waveT = stage() === 2 ? .75 : .8; b.waveN++;
         const high = stage() === 2 && b.waveN % 3 === 0;      // 第二階段：每三道有一道是「高的」（站在地上別跳）
         hazards.push({ type: 'wave', x: qcx(b) + 30, high, sp: stage() === 2 ? 500 : 460 });
         tone(high ? 300 : 160, .3, 'sawtooth', .06, 1.4);
@@ -154,7 +154,7 @@ function updateMoon(m, dt) {
       faceQ(m); goTo(spot() - m.w / 2, hoverY, 170);
       if (m.t <= 0 && canAct(m)) { const l = ['cres', 'drop', 'star', 'cres'].filter(a => a !== m.last && !(a === 'star' && hazards.filter(h => h.type === 'star').length >= 2)); startAtk(m, l[Math.floor(rand(0, l.length))]); }
       break;
-    case 'idle': faceQ(m); goTo(m.x, hoverY, 120); if (m.t <= 0) setQ(m, 'drift', rand(.6, 1.0) * K(m)); break;
+    case 'idle': faceQ(m); goTo(m.x, hoverY, 120); if (m.t <= 0) setQ(m, 'drift', rand(.4, .75) * K(m)); break;
     // 弦月
     case 'tele_cres': faceQ(m); staff = 1; glow = k; if (Math.random() < dt * 30 * k) { const [sx, sy] = staffTip(m); spark(sx, sy, 1, SILVER, 140, PI); }
       if (m.t <= 0) {
@@ -174,7 +174,7 @@ function updateMoon(m, dt) {
       break;
     // 星引
     case 'tele_star': staff = 2; glow = k; m.spin = (m.spin || 0) + dt * 12;
-      if (m.t <= 0) { const n = stage() === 2 ? 3 : 2, [sx, sy] = staffTip(m); for (let i = 0; i < n; i++) hazards.push({ type: 'star', x: sx, y: sy, vx: rand(-200, 200), vy: rand(-220, -80), life: 3.6, max: 3.6 }); tone(400, .6, 'triangle', .06, 2); afterMoon(m, .6); }
+      if (m.t <= 0) { const n = stage() === 2 ? 4 : 3, [sx, sy] = staffTip(m); for (let i = 0; i < n; i++) hazards.push({ type: 'star', x: sx, y: sy, vx: rand(-200, 200), vy: rand(-220, -80), life: 3.2, max: 3.2 }); tone(400, .6, 'triangle', .06, 2); afterMoon(m, .6); }
       break;
     case 'recover': staff = .3; goTo(m.x, hoverY, 80); if (m.t <= 0) setQ(m, 'idle', rand(.2, .4) * K(m)); break;
     case 'blink_out': m.alpha = clamp(m.t / m.tMax, 0, 1); if (m.t <= 0) { m.x = m.bx; m.y = m.by; faceQ(m); setQ(m, 'blink_in', .2); spark(qcx(m), qcy(m), 10, SILVER, 300, PI); } break;
@@ -184,7 +184,7 @@ function updateMoon(m, dt) {
     case 'ec_move': glow = 1; goTo(VW - 150, 360, 700); m.face = -1; if (m.t <= 0) { m.dropT = .6; setQ(m, 'ec_cast', 7); } break;
     case 'ec_cast':
       look = 1; glow = 1; m.face = -1; m.dropT -= dt;
-      if (m.dropT <= 0) { m.dropT = stage() === 2 ? .6 : .7; hazards.push({ type: 'drop', x: clamp(pcx() + player.vx * .25, 30, VW - 30), y: 230, vy: 200 });
+      if (m.dropT <= 0) { m.dropT = stage() === 2 ? .55 : .62; hazards.push({ type: 'drop', x: clamp(pcx() + player.vx * .25, 30, VW - 30), y: 230, vy: 200 });
         if (stage() === 2 && Math.random() < .5) hazards.push({ type: 'drop', x: clamp(pcx() + (Math.random() < .5 ? -1 : 1) * rand(110, 170), 30, VW - 30), y: 230, vy: 200 });   // 第二階段：有時候一次落兩滴
         tone(1600, .12, 'sine', .04, .6); }
       break;
@@ -200,7 +200,7 @@ function updateMoon(m, dt) {
   m.staff += (staff - m.staff) * s; m.glow += (glow - m.glow) * s; m.look += (look - m.look) * s;
 }
 function afterMoon(m, rec) {                                // 出完招：有時候會瞬移到你的另一邊
-  if (Math.random() < .4) { m.bx = clamp(pcx() + (qcx(m) < pcx() ? 1 : -1) * 280 - m.w / 2, 60, VW - 110); m.by = HOVER - 45; SFX.blink(); setQ(m, 'blink_out', .25); }
+  if (Math.random() < .55) { m.bx = clamp(pcx() + (qcx(m) < pcx() ? 1 : -1) * 280 - m.w / 2, 60, VW - 110); m.by = HOVER - 45; SFX.blink(); setQ(m, 'blink_out', .25); }
   else setQ(m, 'recover', rec * K(m));
 }
 function staffTip(m) { const a = -1.2 - m.staff * .4; return [qcx(m) + m.face * (22 + Math.cos(a) * 10), m.y + 10 + Math.sin(a) * 40 - m.staff * 6]; }
@@ -253,7 +253,7 @@ function updateHazards(dt) {
       h.rot += dt * 20;
       if (h.ph === 'out') { h.t -= dt; h.x += h.vx * dt; h.vx *= Math.exp(-dt * 2.2); if (h.t <= 0 || h.x < 20 || h.x > VW - 20) { h.ph = 'turn'; h.t = .22; } }
       else if (h.ph === 'turn') { h.t -= dt; h.y += ((GROUND - 112) - h.y) * Math.min(1, dt * 14); if (h.t <= 0) h.ph = 'back'; }
-      else { const tx = qcx(b), dx = tx - h.x; h.x += Math.sign(dx) * Math.min(Math.abs(dx), 900 * dt); h.y += ((GROUND - 112) - h.y) * Math.min(1, dt * 10); if (Math.abs(dx) < 20) h.dead = true; }
+      else { const tx = qcx(b), dx = tx - h.x; h.x += Math.sign(dx) * Math.min(Math.abs(dx), 1000 * dt); h.y += ((GROUND - 112) - h.y) * Math.min(1, dt * 10); if (Math.abs(dx) < 20) h.dead = true; }
     } else if (h.type === 'cres') { h.life -= dt; h.x += h.vx * dt; h.y += h.vy * dt; if (h.life <= 0 || h.y > GROUND || h.x < -40 || h.x > VW + 40) h.dead = true; }
     else if (h.type === 'drop') {
       h.vy += 1500 * dt; h.y += h.vy * dt;
@@ -267,7 +267,7 @@ function updateHazards(dt) {
     else if (h.type === 'ember') { h.t -= dt; if (h.t <= 0) h.dead = true; }
     else if (h.type === 'star') {                            // 星引：慢慢追你，時間到就爆
       h.life -= dt; const dx = pcx() - h.x, dy = pcy() - h.y, L = Math.hypot(dx, dy) || 1;
-      h.vx += dx / L * 260 * dt; h.vy += dy / L * 260 * dt; const v = Math.hypot(h.vx, h.vy), mx = 170; if (v > mx) { h.vx *= mx / v; h.vy *= mx / v; }
+      h.vx += dx / L * 260 * dt; h.vy += dy / L * 260 * dt; const v = Math.hypot(h.vx, h.vy), mx = 200; if (v > mx) { h.vx *= mx / v; h.vy *= mx / v; }
       h.x += h.vx * dt; h.y = Math.min(GROUND - 20, h.y + h.vy * dt);
       if (h.life <= 0) { h.dead = true; hazards.push({ type: 'boom', x: h.x, y: h.y, t: .3 }); flare(h.x, h.y, 160, BLUE, .25); noiseBurst(.25, .2, 1200); }
     } else if (h.type === 'boom') { h.t -= dt; if (h.t <= 0) h.dead = true; }

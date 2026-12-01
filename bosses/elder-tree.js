@@ -11,7 +11,7 @@
 // 所有狀態都存在 boss（小芽在 boss.sprouts 裡）和 hazards 裡（錄影工具才能存檔／讀檔）
 // =====================================================================
 (() => {
-const HP = 180, TX = 820, TW = 190, TH = 300;
+const HP = 300, TX = 820, TW = 190, TH = 300;
 const LEAF = '110,190,90', LEAF2 = '70,140,60', ROT = '170,110,220', ROT2 = '110,60,160', GLOW = '190,255,150', BARK = '#5b4030', BARK2 = '#3d2a1f';
 const P2 = () => boss.phase === 2, K = () => P2() ? .85 : 1;
 const W1 = { sweep: .85, roots: .7, seeds: .8, leaves: .9, burst: .45 };
@@ -48,7 +48,7 @@ function update(dt) {
     case 'intro': eye = k; if (b.t <= 0) setBoss('idle', .6); break;
     case 'idle':
       if (b.close > 1.3) { b.close = 0; b.chain = 0; startAttack('burst'); break; }
-      if (b.t <= 0) { b.chain = P2() ? 1 : (Math.random() < .4 ? 1 : 0); startAttack(); }
+      if (b.t <= 0) { b.chain = P2() ? 2 : (Math.random() < .6 ? 1 : 0); startAttack(); }
       break;
 
     // ---- 枝掃 ----
@@ -114,7 +114,7 @@ function update(dt) {
 
     case 'recover': eye = .3;
       if (b.close > 1.3 && b.t < b.tMax * .6) { b.close = 0; b.chain = 0; startAttack('burst'); break; }   // 一直黏著砍：後搖還沒結束就炸
-      if (b.t <= 0) { if (b.chain > 0) { b.chain--; startAttack(); } else setBoss('idle', rand(.35, .6) * K()); } break;
+      if (b.t <= 0) { if (b.chain > 0) { b.chain--; startAttack(); } else setBoss('idle', rand(.25, .45) * K()); } break;
     case 'roar':                                           // 枯朽：葉子變紫、樹皮裂開
       sway = 1; eye = 1.2; shake = Math.max(shake, 4);
       if (b.t < 1.3 && !b.sub) { b.sub = 1; p.vx = (pcx() < tcx() ? -1 : 1) * 560; p.vy = -320; p.ground = false; for (let i = 0; i < 3; i++) ring(b.x + 60, GROUND - 200, ROT, i * .15); }

@@ -11,7 +11,7 @@
 // 所有狀態都存在 boss 和 hazards 裡（錄影工具才能存檔／讀檔）
 // =====================================================================
 (() => {
-const HP = 140;
+const HP = 240;
 const LAVA = '255,120,40', EMBER = '255,190,90', HOT = '255,230,160';
 const W1 = { stab: .85, sweep: .7, burrow: .7, spit: .85, pillar: .75 };   // 前搖秒數
 const P2 = () => boss.phase === 2, K = () => P2() ? .82 : 1;
@@ -57,12 +57,12 @@ function update(dt) {
 
   switch (b.st) {
     case 'intro': if (b.t <= 0) setBoss('idle', .5); break;
-    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.3, .6) * K()); break;
+    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.2, .45) * K()); break;
     case 'walk': {
       faceP(); const d = Math.abs(pcx() - cx());
       if (d > 170) { b.x += b.face * (P2() ? 105 : 80) * dt; b.walkPh += dt * 9; }
       b.x = clamp(b.x, 20, VW - 20 - b.w);
-      if (b.t <= 0) { b.chain = P2() ? 2 : Math.random() < .6 ? 1 : 0; startAttack(); }
+      if (b.t <= 0) { b.chain = P2() ? 2 : Math.random() < .4 ? 2 : 1; startAttack(); }
       break;
     }
     // ---- 尾針突刺 ----
@@ -83,7 +83,7 @@ function update(dt) {
       if (b.t <= 0) {
         if (b.sy > GROUND - 30) { shake = 6; dust(b.sx, GROUND, 10); spark(b.sx, GROUND - 4, 10, EMBER, 400, .9, -PI / 2); }
         if (b.combo > 0) { b.combo--; setBoss('tele_stab', .42); }       // 熔核：拔出來馬上再刺一次
-        else setBoss('stuck', b.sy > GROUND - 30 ? 1.1 : .75);
+        else setBoss('stuck', b.sy > GROUND - 30 ? .95 : .6);
       }
       break;
     }
@@ -95,7 +95,7 @@ function update(dt) {
     // ---- 雙鉗橫掃 ----
     case 'tele_sweep':
       faceP(); lean = -.9 * k; claw = k; b.shakeX = Math.sin(b.t * 70) * 2 * k;
-      if (b.t <= 0) { b.vx = b.face * (P2() ? 820 : 720); SFX.dash(); setBoss('sweep', .42); }
+      if (b.t <= 0) { b.vx = b.face * (P2() ? 880 : 800); SFX.dash(); setBoss('sweep', .42); }
       break;
     case 'sweep': {
       lean = .5; claw = -1; b.x += b.vx * dt; b.vx *= Math.exp(-dt * 3); b.walkPh += dt * 30;
@@ -208,7 +208,7 @@ function update(dt) {
   }
 }
 function fireSpit() {
-  const b = boss, n = P2() ? 6 : 4, x0 = b.tip.x, y0 = b.tip.y;
+  const b = boss, n = P2() ? 7 : 5, x0 = b.tip.x, y0 = b.tip.y;
   const targets = [pcx()]; for (let i = 1; i < n; i++) targets.push(clamp(pcx() + rand(-480, 480), 60, VW - 60));
   targets.forEach((tx, i) => {
     const T = .95 + i * .12, vx = (tx - x0) / T, vy = ((GROUND - 20) - y0 - .5 * 1400 * T * T) / T;
