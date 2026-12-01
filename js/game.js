@@ -347,7 +347,7 @@ function frame(now) {
     acc += dt * (state === 'play' ? k : slowmo);
     while (acc >= STEP) {
       acc -= STEP;
-      if (state === 'play') { timer += STEP; updatePlayer(STEP); BD.update(STEP); BD.updateHazards(STEP); }
+      if (state === 'play') { timer += STEP; if (!(BD.freezePlayer && BD.freezePlayer())) updatePlayer(STEP); BD.update(STEP); BD.updateHazards(STEP); }   // freezePlayer：時停中主角不能動
       else if (state === 'win') { BD.update(STEP); boss.t -= STEP; }
       updateParts(STEP);
       for (const k in pressed) pressed[k] = false;
