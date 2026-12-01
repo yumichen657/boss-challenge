@@ -3,13 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Boss Challenge</title>
 <meta name="theme-color" content="#04060f">
+<!-- 加入主畫面（iPhone：Safari 分享 →「加入主畫面」；Android：選單 →「安裝應用程式」）之後，從主畫面打開就是全螢幕 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Boss 挑戰">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <style>
   :root { --bg: #060b1f; --card: rgba(16,24,52,.82); --line: rgba(160,200,255,.25); --fg: #eaf0ff; --dim: #9fb0d6; --gold: #ffd98a; }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 70% 10%, #1c2c5c 0%, var(--bg) 60%); color: var(--fg);
     font-family: "Noto Sans TC", system-ui, "PingFang TC", sans-serif;
     padding: max(28px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left)); }
@@ -23,14 +31,19 @@
   .id { font: 700 12px ui-monospace, monospace; color: var(--gold); letter-spacing: .08em; }
   .name { font-size: 22px; font-weight: 900; margin-top: 4px; }
   footer { margin-top: 30px; color: var(--dim); font-size: 13px; line-height: 1.7; }
+  .tip { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 18px; padding: 12px 14px; border-radius: 12px; background: rgba(255,217,138,.1); border: 1.5px solid rgba(255,217,138,.45); line-height: 1.6; font-size: 14px; }
+  .tip svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .tip button { margin-left: auto; flex: none; background: none; border: none; color: var(--dim); font-size: 18px; cursor: pointer; padding: 0 4px; }
+  .tip[hidden] { display: none; }
 </style>
 </head>
 <body>
 <main>
   <h1>Boss Challenge</h1>
   <p class="sub">橫向動作 Boss 戰・選一關開始（進去後再選角色）</p>
+  <div class="tip" id="iosTip" hidden><span><b style="color:var(--gold)">iPhone 玩家：</b>Safari 不能直接全螢幕。點下方的「分享」<svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg>→「加入主畫面」，之後從主畫面的圖示打開，就是全螢幕、沒有網址列。<br>記得把手機的靜音開關關掉，才聽得到音效。</span><button aria-label="關閉">✕</button></div>
   <div class="grid" id="list"></div>
-  <footer>手機請轉橫向遊玩。電腦：←→ 移動、空白鍵 跳、J 普攻、K 衝刺、E 技能、L 奧義。</footer>
+  <footer>手機請轉橫向遊玩。電腦：←→ 移動、空白鍵 跳、J 普攻、K 衝刺、E 技能、L 奧義、Esc 暫停。</footer>
 </main>
 <!-- 關卡清單直接讀 levels.js：新增關卡後這裡會自動多一格 -->
 <script src="levels.js"></script>
@@ -44,6 +57,12 @@
     a.querySelector('.name').textContent = lv.name;
     list.appendChild(a);
   }
+  // iPhone（不是從主畫面打開的時候）：顯示「加入主畫面」的提示
+  const ios = /iPhone|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  let closed = false; try { closed = localStorage.getItem('fg-iostip') === '1'; } catch (e) {}
+  const tip = document.getElementById('iosTip');
+  if (ios && !standalone && !closed) tip.hidden = false;
+  tip.querySelector('button').onclick = () => { tip.hidden = true; try { localStorage.setItem('fg-iostip', '1'); } catch (e) {} };
 </script>
 </body>
 </html>

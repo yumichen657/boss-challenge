@@ -7,9 +7,17 @@ const VW = 1440, VH = 810, GROUND = 740;          // 場地大小（比原本大
 let scale = 1, dpr = 1, SW = 960, SH = 540, offX = 0, offY = 0, UIU = 1, BAND = 0;
 // 填滿整個螢幕：用螢幕寬度決定縮放，畫面比較寬的手機就把上方天空裁掉一點（最多 200），
 // 再寬的話左右用背景補；比較方的平板則是上方多露出一些天空
+// 瀏海、動態島、Home 指示條的安全區域（iPhone 橫拿時左右會有缺口）：用一個看不到的 div 量 env(safe-area-inset-*)
+const safeProbe = document.createElement('div');
+safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+document.documentElement.appendChild(safeProbe);
+let SAFE = { t: 0, r: 0, b: 0, l: 0 };
 function fit() {
   dpr = Math.min(window.devicePixelRatio || 1, 3);
   SW = innerWidth; SH = innerHeight;
+  document.documentElement.style.setProperty('--vh', SH / 100 + 'px');   // 實際看得到的高度（iPhone Safari 的 vh 會算錯）
+  const cs = getComputedStyle(safeProbe);
+  SAFE = { t: parseFloat(cs.paddingTop) || 0, r: parseFloat(cs.paddingRight) || 0, b: parseFloat(cs.paddingBottom) || 0, l: parseFloat(cs.paddingLeft) || 0 };
   // 手機：畫面最下面留一條「操作區」（加厚的冰地），地面線畫在操作區上緣，戰鬥區整個往上抬
   const touchUI = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
   BAND = touchUI ? Math.round(Math.min(64, SH * .15)) : 0;
@@ -22,7 +30,7 @@ function fit() {
   const f3 = document.getElementById('fx3d'), d3 = Math.min(dpr, 2);
   if (f3) { f3.width = Math.round(SW * d3); f3.height = Math.round(SH * d3); }
 }
-addEventListener('resize', fit); fit();
+addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 250)); fit();   // iPhone 轉向後尺寸會晚一點才更新
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 if (isTouch) document.body.classList.add('touch');
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -46,7 +54,14 @@ const toScreen = r => ({ x: (r.x + offX) * scale, y: (r.y + offY) * scale, w: r.
 // 音效：用 Web Audio 現場合成，不需要音檔
 // ---------------------------------------------------------------------
 let ac = null;
-function audioInit() { goFullscreen(); if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } }
+function audioInit() {
+  goFullscreen();
+  if (!ac) {
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    if (ac) { try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, 22050); s.connect(ac.destination); s.start(0); } catch (e) {} }   // iPhone：要在點擊的當下放一個無聲的聲音，之後的音效才會出來
+  }
+  if (ac && ac.state !== 'running') ac.resume?.().catch(() => {});   // iPhone 切出去再回來，音效會被暫停：點一下就恢復
+}
 let muted = false;                                       // 音效開關（暫停選單裡切換，會記住）
 try { muted = localStorage.getItem('fg-mute') === '1'; } catch (e) {}
 function tone(freq, dur, type = 'square', vol = .15, slide = 0) {

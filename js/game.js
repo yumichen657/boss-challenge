@@ -147,7 +147,7 @@ function drawUI() {
   g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(bx + bw / 2 - 1, by - 3, 2, 7 * u + 6);   // 第二階段的分界
   // ---- 玩家：畫面下方中間 ----
   p.hs = p.hs ?? p.hp; p.hs += (p.hp - p.hs) * .08;
-  const pw = Math.min(240 * u, SW * .2), px = (SW - pw) / 2, py = SH - 22 * u - 6;
+  const pw = Math.min(240 * u, SW * .2), px = (SW - pw) / 2, py = SH - 22 * u - 6 - SAFE.b * .6;   // 避開 iPhone 底部的 Home 指示條
   const low = p.hp <= 2;
   bar(px, py, pw, 6 * u, p.hp / p.maxHp, p.hs / p.maxHp, low ? '#e0443c' : '#76c85a', low ? '#ff7a5c' : '#b4ee7a');
   g.shadowBlur = 4; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#fff';
@@ -156,7 +156,7 @@ function drawUI() {
   if (p.buffT > 0) { g.textAlign = 'right'; g.fillStyle = '#d8b4fe'; g.fillText(`傷害 ×1.5　${p.buffT.toFixed(1)}s`, px + pw, py - 7 * u - 16 * u); }
   // ---- 右上：時間 ----
   g.textAlign = 'right'; g.font = `600 ${13 * u}px ui-monospace, monospace`; g.fillStyle = 'rgba(235,242,255,.8)';
-  g.fillText(formatTime(timer), SW - 16 * u, 26 * u);
+  g.fillText(formatTime(timer), SW - 16 * u - SAFE.r, 26 * u + SAFE.t);   // 避開 iPhone 的瀏海／動態島
   // ---- 電腦版：右下角的奧義能量圈和按鍵提示 ----
   if (!isTouch) {
     const cx = SW - 60 * u, cy = SH - 60 * u, r = 30 * u, full = p.mp >= 100;
@@ -198,7 +198,8 @@ const formatTime = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padS
 function drawCenterText(lines) {
   g.fillStyle = 'rgba(4,6,15,.55)'; g.fillRect(0, 0, SW, SH);
   g.textAlign = 'center'; g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 6;
-  lines.forEach(([txt, size, col, y]) => { g.font = `${size > 30 ? 900 : 700} ${size * UIU}px ${UIF}`; g.fillStyle = col; g.fillText(txt, SW / 2, SH / 2 + (y - 270) * UIU); });
+  const k = Math.min(UIU, SH / 540);                       // 矮的螢幕（iPhone 橫拿）要縮更小，標題才不會超出畫面上緣
+  lines.forEach(([txt, size, col, y]) => { g.font = `${size > 30 ? 900 : 700} ${size * k}px ${UIF}`; g.fillStyle = col; g.fillText(txt, SW / 2, SH / 2 + (y - 270) * k); });
   g.shadowBlur = 0;
 }
 
@@ -277,6 +278,15 @@ const STEP = 1 / 120;
 // ---------------------------------------------------------------------
 // 暫停：左上角的按鈕、Esc／P、切到別的 App 或分頁時也會自動暫停
 // ---------------------------------------------------------------------
+// iPhone（不是從主畫面打開）：選角畫面上提示「加入主畫面」才能全螢幕；關掉之後就不再出現
+(() => {
+  const tip = document.getElementById('iosTip'), ios = /iPhone|iPod/.test(navigator.userAgent);
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+  let closed = false; try { closed = localStorage.getItem('fg-iostip') === '1'; } catch (e) {}
+  if (ios && !standalone && !closed) tip.hidden = false;
+  tip.querySelector('button').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); tip.hidden = true; try { localStorage.setItem('fg-iostip', '1'); } catch (e) {} });
+  tip.addEventListener('pointerdown', e => e.stopPropagation());
+})();
 const pauseBtn = document.getElementById('pauseBtn'), pauseMenu = document.getElementById('pauseMenu');
 const pmMain = pauseMenu.querySelector('.pm-main'), pmHelp = pauseMenu.querySelector('.pm-help');
 function clearInputs() {                                  // 暫停時把按住的鍵全部放開（不然繼續時角色會一直往同一邊跑）

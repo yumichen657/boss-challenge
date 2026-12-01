@@ -8,6 +8,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#04060f">
+<!-- 加入主畫面（iPhone：Safari 分享 →「加入主畫面」；Android：選單 →「安裝應用程式」）之後，從主畫面打開就是全螢幕 -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Boss 挑戰">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -52,6 +57,9 @@
       </div>
     </div>
   </div>
+
+  <!-- iPhone 的 Safari 不能全螢幕：提示玩家加入主畫面（只在選角畫面出現，可以關掉） -->
+  <div id="iosTip" hidden><span>iPhone 想全螢幕玩：點 Safari 的「分享」<svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg>→「加入主畫面」，再從主畫面打開</span><button aria-label="關閉">✕</button></div>
 
   <div class="rotate"><div style="font-size:42px">📱↻</div>請把手機轉成橫向</div>
 

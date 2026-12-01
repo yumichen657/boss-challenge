@@ -163,7 +163,11 @@ function drawGlowLayer(sx, sy) {
   // 疊回主畫面：模糊的大光暈＋比較銳利的小光暈，都用「相加」
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter';
   if (canFilter) { g.filter = `blur(${Math.round(4 * dpr)}px)`; g.globalAlpha = .95; g.drawImage(glowCv, 0, 0, cv.width, cv.height); g.filter = 'none'; }
-  g.globalAlpha = canFilter ? .55 : .8; g.drawImage(glowCv, 0, 0, cv.width, cv.height);
+  else {                                                      // 舊版 Safari 不支援畫布的 blur：把光暈往四個方向錯開疊 4 次，模擬模糊
+    const o = 4 * dpr; g.globalAlpha = .26;
+    for (const [dx, dy] of [[-o, -o], [o, -o], [-o, o], [o, o]]) g.drawImage(glowCv, dx, dy, cv.width, cv.height);
+  }
+  g.globalAlpha = canFilter ? .55 : .5; g.drawImage(glowCv, 0, 0, cv.width, cv.height);
   g.restore();
 }
 
