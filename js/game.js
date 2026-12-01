@@ -49,6 +49,7 @@ function damageBoss(dmg, hb, fromSkill) {
   const tl = fromSkill ? 1.4 : .8;
   texts.push({ x: hx + rand(-12, 12), y: hy - 10, t: tl, m: tl, s: String(dmg), big: fromSkill, heavy: dmg >= 3, col: fromSkill ? '255,214,107' : dmg >= 3 ? '255,236,170' : player.buffT > 0 ? '225,200,255' : null });
   if (BD.onDamage) BD.onDamage(b);                       // Boss 自己決定被打時要不要換階段
+  if (b.hp <= 0 && BD.onLethal && BD.onLethal(b)) { b.hp = 0; return; }   // Boss 檔案可以擋下「死亡」（例如雙子：另一隻還活著就只是倒下）
   if (b.hp <= 0) { b.hp = 0; setBoss('dead', 3); state = 'win'; slowmo = .25; endAt = performance.now(); shake = 18; SFX.win();
     for (let i = 0; i < 60; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1); }
 }
@@ -142,8 +143,15 @@ function drawUI() {
   g.shadowBlur = 0;
   const imm = BD.immune && BD.immune(b);
   bar(bx, by, bw, 7 * u, b.hp / b.maxHp, b.hs / b.maxHp, imm ? '#9aa6c0' : b.phase === 2 ? '#c0306a' : '#d8453f', imm ? '#e6ecf8' : b.phase === 2 ? '#ff6f8a' : '#ff8a5c');
+  const B2 = BD.bar2 && BD.bar2(); let sy = by + 7 * u + 18 * u;   // 第二條血條（例如雙子的另一隻）：{ name, hp, max, hs, gray }
+  if (B2) {
+    const y2 = by + 7 * u + 20 * u;
+    g.shadowBlur = 4; g.textAlign = 'left'; g.font = `700 ${11 * u}px ${UIF}`; g.fillStyle = '#d6e4ff'; g.fillText(B2.name, bx, y2 - 4 * u); g.shadowBlur = 0;
+    bar(bx, y2, bw, 5 * u, B2.hp / B2.max, (B2.hs ?? B2.hp) / B2.max, B2.gray ? '#9aa6c0' : '#4a6fd8', B2.gray ? '#e6ecf8' : '#8fb4ff');
+    sy = y2 + 5 * u + 18 * u;
+  }
   const stt = BD.status && BD.status(b);                   // Boss 的狀態文字（例如「無敵 12.3s」）
-  if (stt) { g.shadowBlur = 4; g.textAlign = 'center'; g.font = `700 ${13 * u}px ${UIF}`; g.fillStyle = '#e6ecf8'; g.fillText(stt, SW / 2, by + 7 * u + 18 * u); g.shadowBlur = 0; }
+  if (stt) { g.shadowBlur = 4; g.textAlign = 'center'; g.font = `700 ${13 * u}px ${UIF}`; g.fillStyle = '#e6ecf8'; g.fillText(stt, SW / 2, sy); g.shadowBlur = 0; }
   g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(bx + bw / 2 - 1, by - 3, 2, 7 * u + 6);   // 第二階段的分界
   // ---- 玩家：畫面下方中間 ----
   p.hs = p.hs ?? p.hp; p.hs += (p.hp - p.hs) * .08;
