@@ -392,6 +392,16 @@ function updateAll(dt) {
   if (boss.st === 'dead') for (const c of clones) if (c.st !== 'clone_out') withClone(c, () => setBoss('clone_out', .5));   // 本體倒下：分身一起散掉
   for (const c of clones) withClone(c, () => update(dt));
   clones = clones.filter(c => !c.gone);
+  // 分身之間（還有跟本體）保持距離：沒在出招的時候會被互相推開，才不會疊成一團看不清楚
+  const calm = c => ['idle', 'walk', 'recover'].includes(c.st);
+  for (const c of clones) {
+    if (!calm(c)) continue;
+    for (const o of [boss, ...clones]) {
+      if (o === c || o.st === 'dead' || o.st === 'clone_out' || Math.abs(o.y - c.y) > 80) continue;
+      const dx = (c.x + c.w / 2) - (o.x + o.w / 2);
+      if (Math.abs(dx) < 120) c.x = clamp(c.x + (dx >= 0 ? 1 : -1) * 160 * dt, 10, VW - 10 - c.w);
+    }
+  }
 }
 const targets = () => clones.filter(c => c.st !== 'clone_in' && c.st !== 'clone_out');
 function targetDown(c) {                                  // 分身被打倒
