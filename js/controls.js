@@ -150,7 +150,7 @@ function startAtk(id) {
   const from = {}; for (const f of POSE_KEYS) from[f] = (f === 'hx' || f === 'hy') ? p.pose[f] : first[f] + wrapA(p.pose[f] - first[f]);
   p.atk = { id, t: 0, from, hit: [], fx: [], shot: [], queued: false, chase, chaseT: A.hits.length ? A.hits[0][0] : 0 };
   p.trailNew = true;
-  if (id === 'n4') SFX.charge(); else if (!TH().atks) SFX.swing(id);   // 弓箭手的聲音在射箭時才出
+  if (id === 'n4') SFX.charge(); else if (TH().atkSfx) TH().atkSfx(id); else if (!TH().atks) SFX.swing(id);   // 弓箭手的聲音在射箭時才出；atkSfx＝角色自己的揮擊聲
   if (id === 'air') { if (p.airLift) { p.vy = Math.min(p.vy, -60); p.airLift = false; } p.atkCd = .32; }   // 空中斬的小浮空每次滯空只給一次（以前連按會一直浮著）
 }
 function ghostSnap() { const p = player; if (p.J) p.ghosts.push({ J: p.J, life: .14 }); }   // 滑步時留下淡淡的殘像
@@ -243,18 +243,20 @@ function beginAim(src) {
   if (state !== 'play' || cut || !S || (S.busy && S.busy())) return false;
   if (S.armed && S.armed()) { S.recast(); skillInv(SKILL_INV); return false; }   // 已經放好了：直接觸發第二段
   if (p.charges <= 0) { tone(200, .08, 'square', .04); return false; }
+  if (S.hold) { aim = { src, hold: true, dx: 0, dy: 0 }; S.press(); return true; }   // 按住型的技能（例如格擋）：按下開始、放開結束，不用瞄準
   aim = { src, dx: 0, dy: 0, moved: false };
   return true;
 }
 function releaseAim() {
   if (!aim) return;
+  if (aim.hold) { aim = null; const S = TH().skill; if (S && S.release) S.release(); return; }
   const t = aimTarget(); aim = null;
   const S = TH().skill;
   if (state === 'play' && S && player.charges > 0 && !(S.armed && S.armed())) { S.cast(t[0], t[1]); skillInv(SKILL_INV); }
 }
 addEventListener('mousemove', e => { if (aim && aim.src !== 'touch') { aim.src = 'mouse'; aim.wx = e.clientX / scale - offX; aim.wy = e.clientY / scale - offY; aim.moved = true; } });
 function drawAim() {
-  if (!aim || !player || state !== 'play') return;
+  if (!aim || aim.hold || !player || state !== 'play') return;
   const [cx, cy] = playerCenter(), [tx, ty] = aimTarget();
   g.save();
   const M = TH().main, L = TH().burstColor;                    // 顏色跟著角色
@@ -278,7 +280,7 @@ eBtn.addEventListener('pointerdown', e => {
   if (beginAim('touch')) { aimPtr = e.pointerId; aimSX = e.clientX; aimSY = e.clientY; eBtn.setPointerCapture(e.pointerId); eBtn.classList.add('aiming'); }
 });
 eBtn.addEventListener('pointermove', e => {
-  if (e.pointerId !== aimPtr || !aim) return;
+  if (e.pointerId !== aimPtr || !aim || aim.hold) return;
   let dx = e.clientX - aimSX, dy = e.clientY - aimSY; const d = Math.hypot(dx, dy);
   if (d > AIM_PX) { dx *= AIM_PX / d; dy *= AIM_PX / d; }
   if (d > 10) aim.moved = true;

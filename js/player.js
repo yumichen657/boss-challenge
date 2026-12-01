@@ -129,9 +129,9 @@ function updatePlayer(dt) {
   } else {
     let dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), mag = 1;
     if (stickId !== null && Math.abs(stickX) > .22) { dir = Math.sign(stickX); mag = Math.min(1, .35 + (Math.abs(stickX) - .22) / .5); }   // 搖桿推越多跑越快
-    if (p.atk && p.ground) p.vx *= Math.exp(-dt * 16);   // 地面普攻時站穩，不能邊跑邊砍（往前踏步另外算）
+    if ((p.atk || p.guard) && p.ground) p.vx *= Math.exp(-dt * 16);   // 地面普攻（或格擋）時站穩，不能邊跑邊砍（往前踏步另外算）
     else if (p.hurtT <= 0) {
-      p.vx += (dir * RUN * mag - p.vx) * Math.min(1, dt * (p.ground ? 22 : 10));   // 加速、減速有一點慣性
+      p.vx += (dir * RUN * (TH().speed || 1) * mag - p.vx) * Math.min(1, dt * (p.ground ? 22 : 10));   // 加速、減速有一點慣性；speed＝角色的移動速度倍率（重劍士比較慢）
       if (dir && !p.atk) p.face = dir;
     }
     // 跳躍：離開地面後 0.1 秒內還能跳（土狼時間），提早按也會記住 0.12 秒（緩衝）
@@ -162,6 +162,7 @@ function playerVisuals(dt) {
   // 選這一格要用的姿勢：普攻照關鍵影格；其他狀態用平滑過渡
   let target;
   if (p.atk) target = atkPose(p.atk);
+  else if (p.guard) target = POSES[TH().guardPose];       // 格擋中（重劍士）
   else if (p.dashT > 0 || p.sdash) target = POSES.dash;
   else if (p.hurtT > 0) target = POSES.hurt;
   else if (!p.ground) target = p.vy < 0 ? POSES.jump : POSES.fall;
@@ -191,8 +192,10 @@ function hurtPlayer(dmg, fromX) {
   if (state !== 'play') return;
   if (p.dodgeT > 0) { if (!p.dodged) perfectDodge(); return; }   // 閃避無敵幀中：不受傷
   if (p.inv > 0) return;
-  p.hp -= dmg; hitsTaken++; p.inv = 1.4; p.hurtT = .25; p.atk = null;
-  p.vx = (p.x + p.w / 2 < fromX ? -1 : 1) * 380; p.vy = -380; p.ground = false;
+  if (TH().onHurt && TH().onHurt(dmg, fromX)) return;   // 角色自己擋下來了（例如重劍士的格擋）
+  const armor = p.atk && AT(p.atk.id).armor;            // 霸體：出招中被打到照樣扣血，但招式不會被打斷、不會被擊退
+  p.hp -= dmg; hitsTaken++; p.inv = 1.4;
+  if (!armor) { p.hurtT = .25; p.atk = null; p.vx = (p.x + p.w / 2 < fromX ? -1 : 1) * 380; p.vy = -380; p.ground = false; }
   hitstop = .12; shake = Math.max(shake, 10); flash = .25; SFX.hurt();
   shatter(p.x + p.w / 2, p.y + p.h / 2, 10, '255,120,140');
   if (p.hp <= 0) { state = 'lose'; slowmo = .3; endAt = performance.now(); }

@@ -66,6 +66,8 @@
   #cutText.purple small { color: #d8b4fe; }
   #cutText.green { color: #f0fff8; text-shadow: 0 0 18px #34d399, 0 0 40px #047857; }
   #cutText.green small { color: #a7f3d0; }
+  #cutText.orange { color: #fff7ed; text-shadow: 0 0 18px #fb923c, 0 0 40px #9a3412; }
+  #cutText.orange small { color: #fed7aa; }
   /* 選角色 */
   #charSel { position: fixed; left: 50%; bottom: calc(5vh + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 14px; z-index: 9; }
   #charSel[hidden] { display: none; }

@@ -18,11 +18,13 @@ function startGame() {
     pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0,
     char: charId, charges: 0, chargeT: 0, buffT: 0 };
   const C = CHARACTERS[charId];
+  if (C.maxHp) player.hp = player.maxHp = C.maxHp;              // 角色可以有自己的血量（重劍士比較多）
   if (C.skill) player.charges = C.skill.cap;
   if (C.init) C.init(player);
   // 介面：有技能的角色才顯示技能鍵；奧義按鈕的顏色跟著角色
   document.body.classList.toggle('has-skill', !!C.skill);
   if (window.M3D) M3D.onCharChange(charId);                     // 3D 模型：2D 骨架長度跟著換
+  BONE.sw = C.swLen || 48;                                       // 武器長度（重劍比較長）
   eIcon.innerHTML = (C.skill && C.skill.icon) || eIconDefault;   // 技能鍵的圖示（角色可以自己換）
   const bs = document.body.style; bs.setProperty('--bc', C.burstColor); bs.setProperty('--bi1', C.burstIn[0]); bs.setProperty('--bi2', C.burstIn[1]);
   setTimeout(measureBtns, 60);
@@ -256,7 +258,7 @@ function draw() {
 
   if (state === 'title') {
     drawCenterText([[LEVEL.name, 64, '#eef4ff', 130], [`第 ${LEVEL.id} 關・橫向動作 Boss 戰`, 20, '#9fb6e8', 170],
-      [isTouch ? '點選角色開始' : '點選角色，或按 1／2 選角色開始', 20, '#ffe7a8', 214],
+      [isTouch ? '點選角色開始' : `點選角色，或按 ${Object.keys(CHARACTERS).map((_, i) => i + 1).join('／')} 選角色開始`, 20, '#ffe7a8', 214],   // 數字跟著角色數量
       [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義' : '←→ 移動　空白 跳　J 普攻（四段）　K 衝刺　E 技能　L 奧義', 14, '#c9d6f5', 244]]);
   } else {
     drawUI();

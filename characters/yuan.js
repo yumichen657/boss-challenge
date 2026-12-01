@@ -60,7 +60,7 @@ function yuanBurst() {
   const p = player;
   p.mp = 0; p.charges = 3; p.chargeT = 0; p.buffT = 10;
   hitstop = .35; shake = 12; SFX.burst2();
-  cutText.innerHTML = '<small>奧 義</small>紫電解放'; cutText.classList.remove('green'); cutText.classList.add('purple');
+  cutText.innerHTML = '<small>奧 義</small>紫電解放'; cutText.classList.remove('green', 'orange'); cutText.classList.add('purple');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
   setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
   flashEl.style.background = '#b67cff'; flashEl.style.transition = 'none'; flashEl.style.opacity = .7;
