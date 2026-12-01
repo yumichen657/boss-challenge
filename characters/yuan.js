@@ -112,13 +112,14 @@ function drawMark() {
 CHARACTERS.yuan = {
   name: '紫鳶',
   tag: '紫・印記瞬斬',
-  desc: '技能：長按拖動選位置放印記，再按一次瞬移斬擊（存 2 層）<br>奧義「紫電解放」：技能補滿 3 層，傷害 ×1.5 十秒',
+  desc: '技能：長按拖動選位置放印記，再按一次瞬移斬擊（存 2 層）<br>奧義「紫電解放」：技能補滿 3 層，傷害 ×1.5 十秒（奧義充能較慢）',
   main: '168,85,247', deep: '76,29,149',
   scarf: '#9b5cf6', blade: '#f1e6ff',
   // 外觀（js/body.js）：紫色長外套、黑紫色馬尾
   model: { url: 'models/sample.vrm', yaw: 75, bladeColor: 0xf1e6ff, edgeColor: 0xb48cff },   // 3D 模型（js/model3d.js）；換成自己的 .vrm 只要改 url
   look: { hair: '#2e2142', hairStyle: 'pony', tie: '#c084fc', coat: '#4c2a78', coat2: '#8b5cf6', trim: '#e9d5ff', pants: '#1f1a2b', boots: '#17121f', belt: '#2a1d3d', eye: '#6d28d9', tails: 14 },
   burstColor: '216,180,254', burstIn: ['190,130,255', '70,30,130'],
+  mpRate: () => player.buffT > 0 ? 0 : .6,               // 奧義充能比較慢（×0.6）；紫電解放的 10 秒內不充能（不能一直連放）
   skill: {
     cap: SK.cap, cd: SK.cd, range: SK.range, ahead: SK.ahead,
     armed: () => !!player.mark,

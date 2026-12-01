@@ -42,7 +42,7 @@ function damageBoss(dmg, hb, fromSkill) {
   }
   if (!fromSkill && BD.parry && BD.parry(b, dmg, hb)) return;   // Boss 可以擋下這一擊（例如劍鬼的「見切」）
   if (player && player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;   // 紫鳶奧義：傷害 ×1.5
-  if (!fromSkill) player.mp = Math.min(100, player.mp + 7 + 4 * (dmg - 1));   // 打中累積能量
+  if (!fromSkill) player.mp = Math.min(100, player.mp + (7 + 4 * (dmg - 1)) * mpRate());   // 打中累積能量（角色可以用 mpRate 調快慢）   // 打中累積能量
   b.hp -= dmg; b.flash = .1; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 3); SFX.hit();
   const hx = clamp(hb.x + hb.w / 2, b.x, b.x + b.w), hy = hb.y + hb.h / 2;
   shatter(hx, hy, 7);
@@ -54,6 +54,7 @@ function damageBoss(dmg, hb, fromSkill) {
     for (let i = 0; i < 60; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1); }
 }
 // 所有打得到的目標：Boss 本體＋Boss 檔案的 targets()（例如劍鬼的分身）
+function mpRate() { const r = TH().mpRate; return typeof r === 'function' ? r() : (r ?? 1); }   // 角色的奧義充能倍率（數字或函式）
 function allTargets() {
   const ts = [];
   if (boss && boss.st !== 'dead' && boss.st !== 'roar') ts.push(boss);
@@ -64,7 +65,7 @@ function allTargets() {
 function hitTarget(t, dmg, hb, fromSkill) {
   if (t === boss) return damageBoss(dmg, hb, fromSkill);
   if (player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;
-  if (!fromSkill) player.mp = Math.min(100, player.mp + 7 + 4 * (dmg - 1));
+  if (!fromSkill) player.mp = Math.min(100, player.mp + (7 + 4 * (dmg - 1)) * mpRate());   // 打中累積能量（角色可以用 mpRate 調快慢）
   t.hp -= dmg; t.flash = .1; hitstop = Math.max(hitstop, .04); shake = Math.max(shake, 3); SFX.hit();
   const hx = clamp(hb.x + hb.w / 2, t.x, t.x + t.w), hy = hb.y + hb.h / 2;
   shatter(hx, hy, 5);

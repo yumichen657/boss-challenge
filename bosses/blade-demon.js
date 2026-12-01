@@ -21,14 +21,14 @@
 //
 // 分身（影分身）：整個 18 秒天斬期間場上都維持 2 隻；天斬結束後到打倒本體為止都維持 3 隻
 //   分身被打倒後，隔 CLONE.respawn 秒會再補一隻回來（打掉分身可以換到一小段喘息時間）
-//   分身用的是同一套 AI，但只會「瞬影・五連劍氣」和「疾風連突」，前搖、後搖比本體慢一點
-//   分身打得死（血量 CLONE.hp），本體無敵的天斬期間可以先去清分身；本體倒下時分身一起消失
+//   分身浮在半空中不會亂衝，只會一個簡單的攻擊：刀舉過頭、刀尖越來越亮 → 朝你射一道劍氣（比較小、比較慢；每隻隔 5～6.5 秒一次，彼此錯開）
+//   分身打得死（血量 CLONE.hp），從平台或二段跳就砍得到；本體倒下時分身一起消失
 // =====================================================================
 (() => {
 const S = 2.5;                                   // 用主角的火柴人骨架放大 2.5 倍來畫
 const RED = '255,70,90', WHITE = '255,255,255';
 const SKY_TIME = 18;                             // 天斬持續秒數
-const CLONE = { hp: 12, slow: 1.2, inSky: 2, after: 3, respawn: 2.5 };   // 分身：血量、前搖／後搖倍率（越大越慢）、天斬中隻數、天斬後隻數、補一隻要幾秒
+const CLONE = { hp: 8, inSky: 2, after: 3, respawn: 2.5, y: 300, aim: .9, cd: [5, 6.5], spd: 250 };   // 分身：血量、天斬中隻數、天斬後隻數、補一隻要幾秒、浮在哪個高度、前搖秒數、兩次攻擊的間隔、劍氣速度
 let clones = [];
 // 前搖、後搖秒數（第二階段 ×0.85）
 const WINDUP = { tele: .56, dash: .6, iai: .78, guard: .25, rain: .56, aqi: .34, adive: .34, arain: .4 };   // 加強：前搖縮短 20%
@@ -64,7 +64,7 @@ function base() {
     st: 'intro', t: 1.2, tMax: 1.2, flash: 0, last: '', shakeX: 0, alpha: 1, pose: Object.assign({}, BP.idle), ph: 0, sky: null };
 }
 const P2 = () => boss.phase === 2;
-const sp = () => boss.clone ? CLONE.slow : P2() ? .8 : 1;
+const sp = () => P2() ? .8 : 1;
 // 預判：瞄準主角「過一下子之後」會在的位置（依照主角現在的速度）
 function lead(t) { return [clamp(pcx() + player.vx * t, 30, VW - 30), clamp(pcy() + (player.ground ? 0 : player.vy * t * .5), 60, GROUND - 20)]; }
 const cx = () => boss.x + boss.w / 2, cy = () => boss.y + boss.h * .45;
@@ -72,7 +72,6 @@ const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
 function faceP() { boss.face = pcx() > cx() ? 1 : -1; }
 function moveTo(x, footY) { boss.x = clamp(x - boss.w / 2, 10, VW - 10 - boss.w); boss.y = Math.min(footY, GROUND) - boss.h; }
 function pickAttack() {
-  if (boss.clone) { const a = Math.random() < .5 ? 'tele' : 'dash'; boss.last = a; return a; }   // 分身只會這兩招
   const list = (P2() ? ['tele', 'dash', 'iai', 'guard', 'rain', 'dash', 'tele'] : ['tele', 'dash', 'iai', 'guard', 'dash']).filter(a => a !== boss.last);
   const a = list[Math.floor(Math.random() * list.length)]; boss.last = a; return a;
 }
@@ -192,8 +191,7 @@ function update(dt) {
       if (Math.random() < dt * 9) hazards.push({ fx: true, type: 'puff', x: cx() + rand(-20, 20), y: b.y + 30, vy: -50, life: .8, max: .8 });
       if (b.t <= 0) {
         b.sheathed = false;
-        if (b.clone) { if (Math.random() < .3) windup(pickAttack()); else setBoss('idle', rand(.5, 1)); }   // 分身比較常停一下
-        else if (Math.random() < (P2() ? .75 : .5)) windup(pickAttack());   // 很常直接接下一招
+        if (Math.random() < (P2() ? .75 : .5)) windup(pickAttack());   // 很常直接接下一招
         else setBoss('idle', P2() ? .15 : .25);
       }
       break;
@@ -272,8 +270,8 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 
 function startAttack(a) {
   const b = boss; b.alpha = 1;
-  if (a === 'tele') { b.left = b.clone ? 2 : P2() ? 4 : 3; setBoss('tele_out', .14); }
-  else if (a === 'dash') { b.left = b.clone ? 3 : P2() ? 5 : 4; nextDash(); }
+  if (a === 'tele') { b.left = P2() ? 4 : 3; setBoss('tele_out', .14); }
+  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(); }
   else if (a === 'iai') iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy());   // 在它身體的高度橫斬
   else if (a === 'guard') setBoss('guard', 1.2 * sp());
   else if (a === 'rain') { swordRain(P2() ? 11 : 8, .55); setBoss('rain', .45); }
@@ -364,15 +362,19 @@ function endSky() {
 // ---------------------------------------------------------------------
 // 分身：跟本體共用同一套動作程式 —— 更新、繪圖時把全域的 boss 暫時換成分身就好
 // ---------------------------------------------------------------------
+const SLOTS = [240, 720, 1200];                           // 分身浮在空中的三個位置
 function spawnClone() {
-  const used = [cx(), ...clones.map(c => c.x + c.w / 2)];
-  let x = pcx() > VW / 2 ? 220 : VW - 220;               // 出現在離主角比較遠的那一側
-  for (let k = 0; k < 8 && used.some(u => Math.abs(u - x) < 160); k++) x = clamp(x + (x < VW / 2 ? 170 : -170), 120, VW - 120);
-  const c = Object.assign(base(), { clone: true, hp: CLONE.hp, maxHp: CLONE.hp, phase: 2, alpha: 0, st: 'clone_in', t: .7, tMax: .7 });
-  c.x = clamp(x - c.w / 2, 10, VW - 10 - c.w); c.y = GROUND - c.h; c.face = pcx() > x ? 1 : -1;
+  const used = clones.filter(c => c.st !== 'clone_out').map(c => c.slot);
+  const free = SLOTS.map((x, i) => i).filter(i => !used.includes(i));
+  if (!free.length) return;
+  const si = free.reduce((a, i) => Math.abs(SLOTS[i] - pcx()) > Math.abs(SLOTS[a] - pcx()) ? i : a);   // 離主角最遠的空位
+  const x = SLOTS[si];
+  const c = Object.assign(base(), { clone: true, slot: si, hp: CLONE.hp, maxHp: CLONE.hp, phase: 2, alpha: 0, st: 'clone_in', t: .7, tMax: .7 });
+  c.x = x - c.w / 2; c.y = CLONE.y; c.face = pcx() > x ? 1 : -1; c.pose = Object.assign({}, BP.idle);
   clones.push(c);
-  for (let i = 0; i < 3; i++) ring(x, GROUND - 70, RED, i * .12);
-  spark(x, GROUND - 70, 24, RED, 600, PI); flare(x, GROUND - 70, 140, RED, .3);
+  const y = CLONE.y + 70;
+  for (let i = 0; i < 3; i++) ring(x, y, RED, i * .12);
+  spark(x, y, 24, RED, 600, PI); flare(x, y, 140, RED, .3);
   tone(140, .5, 'sawtooth', .1, .5); noiseBurst(.25, .15, 1800);
 }
 const aliveClones = () => clones.filter(c => c.st !== 'clone_out').length;
@@ -382,7 +384,7 @@ function wantClones() {                                   // 現在場上應該�
   if (b.sky && b.st !== 'roar') return CLONE.inSky;
   return b.skyDone ? CLONE.after : 0;
 }
-function fillClones() { while (aliveClones() < wantClones()) spawnClone(); boss.cloneCd = CLONE.respawn; }
+function fillClones() { for (let k = 0; k < 3 && aliveClones() < wantClones(); k++) spawnClone(); boss.cloneCd = CLONE.respawn; }
 function withClone(c, fn) { const real = boss; boss = c; try { fn(); } finally { boss = real; } }
 function updateAll(dt) {
   update(dt);
@@ -390,18 +392,26 @@ function updateAll(dt) {
   if (aliveClones() < wantClones()) { boss.cloneCd = (boss.cloneCd ?? CLONE.respawn) - dt; if (boss.cloneCd <= 0) { spawnClone(); boss.cloneCd = CLONE.respawn; } }
   else boss.cloneCd = CLONE.respawn;
   if (boss.st === 'dead') for (const c of clones) if (c.st !== 'clone_out') withClone(c, () => setBoss('clone_out', .5));   // 本體倒下：分身一起散掉
-  for (const c of clones) withClone(c, () => update(dt));
+  clones.forEach((c, i) => withClone(c, () => updateClone(dt, i)));
   clones = clones.filter(c => !c.gone);
-  // 分身之間（還有跟本體）保持距離：沒在出招的時候會被互相推開，才不會疊成一團看不清楚
-  const calm = c => ['idle', 'walk', 'recover'].includes(c.st);
-  for (const c of clones) {
-    if (!calm(c)) continue;
-    for (const o of [boss, ...clones]) {
-      if (o === c || o.st === 'dead' || o.st === 'clone_out' || Math.abs(o.y - c.y) > 80) continue;
-      const dx = (c.x + c.w / 2) - (o.x + o.w / 2);
-      if (Math.abs(dx) < 120) c.x = clamp(c.x + (dx >= 0 ? 1 : -1) * 160 * dt, 10, VW - 10 - c.w);
-    }
+}
+// 分身：浮在空中，只會「刀舉過頭、刀尖發亮 → 射一道劍氣」
+function updateClone(dt, i) {
+  const b = boss; b.t -= dt; b.ph += dt; b.flash -= dt;
+  let target = BP.idle;
+  b.y = CLONE.y + Math.sin(b.ph * 2 + i) * 8;                // 輕輕上下飄
+  switch (b.st) {
+    case 'clone_in': target = BP.teleA; b.alpha = clamp(1 - b.t / b.tMax, 0, 1); if (b.t <= 0) { b.alpha = 1; b.st = 'hover'; b.t = b.tMax = rand(1.2, 2.0) + i * .9; } break;
+    case 'hover': b.face = pcx() > cx() ? 1 : -1; if (b.t <= 0) setBoss('c_aim', CLONE.aim); break;
+    case 'c_aim': target = BP.teleA; b.face = pcx() > cx() ? 1 : -1; if (b.t <= 0) {
+      const [tx, ty] = tipPos(), a = Math.atan2(pcy() - ty, pcx() - tx);
+      hazards.push({ type: 'qi', small: true, x: tx, y: ty, vx: Math.cos(a) * CLONE.spd, vy: Math.sin(a) * CLONE.spd, ang: a, life: 3.5, age: 0 });
+      flare(tx, ty, 80, RED, .15); SFX.slash(); setBoss('c_fire', .3);
+    } break;
+    case 'c_fire': target = BP.slash; if (b.t <= 0) { b.st = 'hover'; b.t = b.tMax = rand(...CLONE.cd); } break;
+    case 'clone_out': target = BP.spent; b.alpha = clamp(b.t / b.tMax, 0, 1); if (Math.random() < .5) burst(cx(), cy(), 2); if (b.t <= 0) b.gone = true; break;
   }
+  b.pose = lerpPose(b.pose, target, 1 - Math.exp(-dt * 12), true);
 }
 const targets = () => clones.filter(c => c.st !== 'clone_in' && c.st !== 'clone_out');
 function targetDown(c) {                                  // 分身被打倒
@@ -437,7 +447,7 @@ const status = b => b.sky ? `無敵・天斬 ${Math.max(0, b.sky.t).toFixed(1)}s
 // ---------------------------------------------------------------------
 // 劍氣的形狀：一個跟飛行方向垂直的大月牙（中間厚、兩端尖），半徑 QR
 const QR = 50, QSPAN = 1.05;
-function qiScale(h) { return .45 + .55 * EASE.out(Math.min(1, h.age / .14)); }   // 剛射出時從小變大
+function qiScale(h) { return (.45 + .55 * EASE.out(Math.min(1, h.age / .14))) * (h.small ? .55 : 1); }   // 剛射出時從小變大；分身的劍氣比較小   // 剛射出時從小變大
 function qiPoints(h) {                                    // 沿著月牙外緣取 7 個點，用來判定有沒有碰到
   const R = QR * qiScale(h), ox = h.x - Math.cos(h.ang) * R * .7, oy = h.y - Math.sin(h.ang) * R * .7, pts = [];
   for (let i = 0; i < 7; i++) { const a = h.ang + (i / 6 - .5) * 2 * QSPAN * .9; pts.push([ox + Math.cos(a) * R, oy + Math.sin(a) * R]); }
@@ -551,7 +561,7 @@ function draw() {
     g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(bx - 1, by - 1, w + 2, 7);
     g.fillStyle = `rgb(${RED})`; g.fillRect(bx, by, w * Math.max(0, b.hp / b.maxHp), 5);
   }
-  if (b.st === 'tele_aim') { const [tx, ty] = tipPos(), k = clamp(1 - b.t / b.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.4, `rgba(${RED},${.8 * k})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
+  if (b.st === 'tele_aim' || b.st === 'c_aim') { const [tx, ty] = tipPos(), k = clamp(1 - b.t / b.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.4, `rgba(${RED},${.8 * k})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
 }
 function drawHazards() {
   for (const h of hazards) {
