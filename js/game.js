@@ -73,10 +73,11 @@ function setBoss(st, t) {   // 切換 Boss 的狀態（動作）與持續時間
 // ---------------------------------------------------------------------
 // 繪圖
 // ---------------------------------------------------------------------
-// 背景：預先畫好（夜空、月亮、遠山、冰洞的柱子）
+// 背景：預先畫好（夜空、月亮、遠山、冰洞的柱子）；Boss 檔案有 paintBG 的話就用 Boss 自己的背景
 const BG = document.createElement('canvas'); BG.width = VW * 1.5; BG.height = VH * 1.5;
 (() => {
   const b = BG.getContext('2d'); b.scale(1.5, 1.5);
+  if (BD.paintBG) { BD.paintBG(b); return; }
   let gr = b.createLinearGradient(0, 0, 0, VH);
   gr.addColorStop(0, '#060b1f'); gr.addColorStop(.6, '#17264c'); gr.addColorStop(1, '#2a3d6d');
   b.fillStyle = gr; b.fillRect(0, 0, VW, VH);
@@ -111,6 +112,7 @@ const BG = document.createElement('canvas'); BG.width = VW * 1.5; BG.height = VH
 })();
 
 function drawPlats() {
+  if (BD.drawPlat) { PLATS.forEach((pl, i) => BD.drawPlat(pl, i)); return; }   // Boss 檔案自己畫平台
   for (const pl of PLATS) {
     const gr = g.createLinearGradient(0, pl.y, 0, pl.y + 18); gr.addColorStop(0, '#e8f3ff'); gr.addColorStop(1, '#6f93c8');
     g.fillStyle = gr; g.beginPath(); g.roundRect ? g.roundRect(pl.x, pl.y, pl.w, 16, 6) : g.rect(pl.x, pl.y, pl.w, 16); g.fill();
@@ -221,14 +223,16 @@ function draw() {
   g.drawImage(BG, -20 - offX, -20, VW + 40 + offX * 2, VH + 40);
   const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
   if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
-    const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, '#9fb2d8'); gb.addColorStop(1, '#5d74a6');
+    const [c0, c1] = BD.band || ['#9fb2d8', '#5d74a6'];      // Boss 檔案可以改地面延伸的顏色
+    const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, c0); gb.addColorStop(1, c1);
     g.fillStyle = gb; g.fillRect(-offX - 20, VH - 2, VW + offX * 2 + 40, bottomW - VH + 30);
   }
-  // 背景的雪（遠的慢、近的快）
-  for (const s of snow) {
+  // 背景的雪（遠的慢、近的快）；Boss 檔案可以關掉（noSnow）、或畫自己會動的背景（drawBack，例如雨、閃電）
+  if (!BD.noSnow) for (const s of snow) {
     g.fillStyle = `rgba(235,242,255,${.3 + s.z * .6})`;
     g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
   }
+  if (BD.drawBack) BD.drawBack();
   drawPlats();
   if (state !== 'title') { BD.drawHazards(); BD.draw(); drawLock(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); }
   g.restore();
