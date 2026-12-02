@@ -6,7 +6,7 @@
 // ---- 紫鳶的技能「影印・瞬」----
 // 第一次按：在範圍內放下印記（消耗 1 層，最多存 2 層，每 5 秒回 1 層）
 // 印記存在時技能圖示會亮起來，再按一次：極快地瞬移到印記，路徑上的敵人受到傷害
-const SK = { cd: 0.1, cap: 2, range: 420, ahead: 300, markLife: 6, dashDmg: 3, markDmg: 1 };
+const SK = { cd: 5, cap: 2, range: 420, ahead: 300, markLife: 6, dashDmg: 3, markDmg: 1 };
 POSES.casta = pose({ hx: 4, t: PI - .3, aU: 1.75, aL: 1.6, sw: 2.9, bU: -1.1, bL: -.8, lT: .7, lS: .3, rT: -.6, rS: -.4 });
 ATKS.cast = { keys: [[.05, 'casta', 'out'], [.2, 'casta', 'io']], hits: [], cancel: .2, next: null };
 
