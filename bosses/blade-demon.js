@@ -19,17 +19,17 @@
 //   瞬移到空中某處出招 → 後搖一結束立刻瞬移到別處再出招 → 第三次瞬移後發動居合・一閃 → 一直循環到 18 秒結束
 //   結束後它會力竭跪地好幾秒，這是最大的輸出機會；之後回到一般的第二階段打法
 //
-// 分身（影分身）：整個 18 秒天斬期間場上都維持 2 隻；天斬結束後到打倒本體為止都維持 3 隻
-//   分身被打倒後，隔 CLONE.respawn 秒會再補一隻回來（打掉分身可以換到一小段喘息時間）
-//   分身浮在半空中不會亂衝，只會一個簡單的攻擊：刀舉過頭、刀尖越來越亮 → 朝你射一道劍氣（比較小、比較慢；每隻隔 5～6.5 秒一次，彼此錯開）
-//   分身打得死（血量 CLONE.hp），從平台或二段跳就砍得到；本體倒下時分身一起消失
+// 影分身（天斬開始之後）：不是能打的實體，而是本體出招時「一起出現」的紅色殘影，出完那一招就消失
+//   天斬中每一招跟 1 隻、天斬結束後每一招跟 2 隻（一隻接著一隻，錯開一點時間）
+//   瞬影劍氣 → 影子出現在別的位置、刀舉過頭刀尖發亮 → 射出一道大劍氣
+//   疾風連突／天斬俯衝 → 影子出現在你的另一邊、壓低拉刀 → 朝你衝過去一次
+//   居合 → 居合砍完之後，影子出現在你頭上、刀往下 → 往下俯衝
 // =====================================================================
 (() => {
 const S = 2.5;                                   // 用主角的火柴人骨架放大 2.5 倍來畫
 const RED = '255,70,90', WHITE = '255,255,255';
 const SKY_TIME = 18;                             // 天斬持續秒數
-const CLONE = { hp: 8, inSky: 2, after: 3, respawn: 2.5, y: 300, aim: .9, cd: [5, 6.5], spd: 250 };   // 分身：血量、天斬中隻數、天斬後隻數、補一隻要幾秒、浮在哪個高度、前搖秒數、兩次攻擊的間隔、劍氣速度
-let clones = [];
+const SHADE = { sky: 1, after: 2, wind: .55, gap: .28, spd: 2300 };   // 影分身：天斬中每招幾隻、天斬後每招幾隻、前搖秒數、第二隻晚多久、衝刺速度
 // 前搖、後搖秒數（第二階段 ×0.85）
 const WINDUP = { tele: .56, dash: .6, iai: .78, guard: .25, rain: .56, aqi: .34, adive: .34, arain: .4 };   // 加強：前搖縮短 20%
 const RECOVER = { tele: .65, dash: .72, iai: .8, guard: .32, rain: .65, counter: .55 };   // 加強：後搖縮短 20%
@@ -58,7 +58,7 @@ const BP = {
 };
 const REC_POSE = { tele: 'recTele', dash: 'recDash', guard: 'recGuard', rain: 'recRain', counter: 'recGuard' };
 
-function create() { clones = []; return base(); }
+function create() { return base(); }
 function base() {
   return { x: 1100, y: GROUND - 150, w: 60, h: 150, vx: 0, vy: 0, face: -1, hp: 100, maxHp: 100, phase: 1,
     st: 'intro', t: 1.2, tMax: 1.2, flash: 0, last: '', shakeX: 0, alpha: 1, pose: Object.assign({}, BP.idle), ph: 0, sky: null };
@@ -199,14 +199,12 @@ function update(dt) {
     case 'stun': target = BP.recDash; if (b.t <= 0) setBoss('idle', .3); break;
 
     // ---- 分身：從紅霧裡浮現／被打倒後散掉 ----
-    case 'clone_in': target = BP.teleA; b.alpha = clamp(1 - b.t / b.tMax, 0, 1); if (b.t <= 0) { b.alpha = 1; setBoss('idle', .5); } break;
-    case 'clone_out': target = BP.spent; b.alpha = clamp(b.t / b.tMax, 0, 1); if (Math.random() < .5) burst(cx(), cy(), 2); if (b.t <= 0) b.gone = true; break;
 
     // ---- 半血：咆哮 → 天斬 ----
     case 'roar':
       target = BP.guard; b.shakeX = Math.sin(b.ph * 90) * 4; shake = Math.max(shake, 4);
       if (!b.sub) { b.sub = 1; for (let i = 0; i < 3; i++) ring(cx(), cy(), RED, i * .15); burst(cx(), cy(), 30); }
-      if (b.t <= 0) { skyNext(); fillClones(); }          // 天斬開始：一口氣叫出分身（要先離開 roar 狀態，wantClones 才會算 2）
+      if (b.t <= 0) skyNext();
       break;
     case 'sky_out':                                         // 消失
       target = b.pose; b.alpha = Math.max(0, b.t / b.tMax);
@@ -241,7 +239,7 @@ function update(dt) {
   const body = { x: b.x + 8, y: b.y + 20, w: b.w - 16, h: b.h - 20 };
   if (overlap(p, body)) {
     if (b.st === 'dash_go') hurtPlayer(1, cx());
-    else if (!['dead', 'intro', 'tele_out', 'sky_out'].includes(b.st) && !b.sky && !b.clone && p.dashT <= 0 && b.alpha > .5) {
+    else if (!['dead', 'intro', 'tele_out', 'sky_out'].includes(b.st) && !b.sky && p.dashT <= 0 && b.alpha > .5) {
       if (pcx() < cx()) p.x = Math.min(p.x, body.x - p.w); else p.x = Math.max(p.x, body.x + body.w);
       p.x = clamp(p.x, 8, VW - 8 - p.w);
     }
@@ -270,9 +268,9 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 
 function startAttack(a) {
   const b = boss; b.alpha = 1;
-  if (a === 'tele') { b.left = P2() ? 4 : 3; setBoss('tele_out', .14); }
-  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(); }
-  else if (a === 'iai') iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy());   // 在它身體的高度橫斬
+  if (a === 'tele') { b.left = P2() ? 4 : 3; setBoss('tele_out', .14); spawnShades('qi', .3); }
+  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(); spawnShades('dash'); }
+  else if (a === 'iai') { iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy()); spawnShades('dive', .25); }   // 在它身體的高度橫斬；影子在居合之後從頭上俯衝
   else if (a === 'guard') setBoss('guard', 1.2 * sp());
   else if (a === 'rain') { swordRain(P2() ? 11 : 8, .55); setBoss('rain', .45); }
 }
@@ -343,10 +341,10 @@ function skyAppear() {
 }
 function skyAttack(a) {
   const b = boss;
-  if (a === 'aqi') { const [lx, ly] = lead(.35), an = Math.atan2(ly - cy(), lx - cx()); fireQi(an); b.volley = { t: .22, a: an + .19 }; skyRecover(); }   // 兩波交錯的劍氣
+  if (a === 'aqi') { const [lx, ly] = lead(.35), an = Math.atan2(ly - cy(), lx - cx()); fireQi(an); b.volley = { t: .22, a: an + .19 }; skyRecover(); spawnShades('qi', -.2); }   // 兩波交錯的劍氣
   else if (a === 'adive') {                               // 俯衝到主角的位置
     b.left = 1; b.dx = lead(.2)[0]; b.dy = Math.min(GROUND, player.y + player.h + 20); b.face = b.dx > cx() ? 1 : -1;
-    b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash();
+    b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash(); spawnShades('dash', -.2);
   }
   else if (a === 'arain') skyRecover();
   else if (a === 'iai') iaiStrike(GROUND - 26);
@@ -356,71 +354,51 @@ function endSky() {
   const b = boss; b.sky = null; b.alpha = 1;
   flare(cx(), cy(), 160, WHITE, .3);
   setBoss('spent', 2.4);                                  // 力竭：跪地 2.4 秒，可以盡情打
-  b.skyDone = true; fillClones();                        // 天斬結束：分身補到 3 隻
+  b.skyDone = true;                                      // 天斬結束：之後每一招都跟 2 隻影分身
 }
 
 // ---------------------------------------------------------------------
-// 分身：跟本體共用同一套動作程式 —— 更新、繪圖時把全域的 boss 暫時換成分身就好
+// 影分身：本體出招時一起出現，出完那一招就消失（打不到、也沒有血量）
 // ---------------------------------------------------------------------
-const SLOTS = [240, 720, 1200];                           // 分身浮在空中的三個位置
-function spawnClone() {
-  const used = clones.filter(c => c.st !== 'clone_out').map(c => c.slot);
-  const free = SLOTS.map((x, i) => i).filter(i => !used.includes(i));
-  if (!free.length) return;
-  const si = free.reduce((a, i) => Math.abs(SLOTS[i] - pcx()) > Math.abs(SLOTS[a] - pcx()) ? i : a);   // 離主角最遠的空位
-  const x = SLOTS[si];
-  const c = Object.assign(base(), { clone: true, slot: si, hp: CLONE.hp, maxHp: CLONE.hp, phase: 2, alpha: 0, st: 'clone_in', t: .7, tMax: .7 });
-  c.x = x - c.w / 2; c.y = CLONE.y; c.face = pcx() > x ? 1 : -1; c.pose = Object.assign({}, BP.idle);
-  clones.push(c);
-  const y = CLONE.y + 70;
-  for (let i = 0; i < 3; i++) ring(x, y, RED, i * .12);
-  spark(x, y, 24, RED, 600, PI); flare(x, y, 140, RED, .3);
-  tone(140, .5, 'sawtooth', .1, .5); noiseBurst(.25, .15, 1800);
-}
-const aliveClones = () => clones.filter(c => c.st !== 'clone_out').length;
-function wantClones() {                                   // 現在場上應該要有幾隻分身
-  const b = boss;
-  if (b.st === 'dead') return 0;
-  if (b.sky && b.st !== 'roar') return CLONE.inSky;
-  return b.skyDone ? CLONE.after : 0;
-}
-function fillClones() { for (let k = 0; k < 3 && aliveClones() < wantClones(); k++) spawnClone(); boss.cloneCd = CLONE.respawn; }
-function withClone(c, fn) { const real = boss; boss = c; try { fn(); } finally { boss = real; } }
-function updateAll(dt) {
-  update(dt);
-  // 分身不夠就補：少幾隻就每 CLONE.respawn 秒補一隻
-  if (aliveClones() < wantClones()) { boss.cloneCd = (boss.cloneCd ?? CLONE.respawn) - dt; if (boss.cloneCd <= 0) { spawnClone(); boss.cloneCd = CLONE.respawn; } }
-  else boss.cloneCd = CLONE.respawn;
-  if (boss.st === 'dead') for (const c of clones) if (c.st !== 'clone_out') withClone(c, () => setBoss('clone_out', .5));   // 本體倒下：分身一起散掉
-  clones.forEach((c, i) => withClone(c, () => updateClone(dt, i)));
-  clones = clones.filter(c => !c.gone);
-}
-// 分身：浮在空中，只會「刀舉過頭、刀尖發亮 → 射一道劍氣」
-function updateClone(dt, i) {
-  const b = boss; b.t -= dt; b.ph += dt; b.flash -= dt;
-  let target = BP.idle;
-  b.y = CLONE.y + Math.sin(b.ph * 2 + i) * 8;                // 輕輕上下飄
-  switch (b.st) {
-    case 'clone_in': target = BP.teleA; b.alpha = clamp(1 - b.t / b.tMax, 0, 1); if (b.t <= 0) { b.alpha = 1; b.st = 'hover'; b.t = b.tMax = rand(1.2, 2.0) + i * .9; } break;
-    case 'hover': b.face = pcx() > cx() ? 1 : -1; if (b.t <= 0) setBoss('c_aim', CLONE.aim); break;
-    case 'c_aim': target = BP.teleA; b.face = pcx() > cx() ? 1 : -1; if (b.t <= 0) {
-      const [tx, ty] = tipPos(), a = Math.atan2(pcy() - ty, pcx() - tx);
-      hazards.push({ type: 'qi', small: true, x: tx, y: ty, vx: Math.cos(a) * CLONE.spd, vy: Math.sin(a) * CLONE.spd, ang: a, life: 3.5, age: 0 });
-      flare(tx, ty, 80, RED, .15); SFX.slash(); setBoss('c_fire', .3);
-    } break;
-    case 'c_fire': target = BP.slash; if (b.t <= 0) { b.st = 'hover'; b.t = b.tMax = rand(...CLONE.cd); } break;
-    case 'clone_out': target = BP.spent; b.alpha = clamp(b.t / b.tMax, 0, 1); if (Math.random() < .5) burst(cx(), cy(), 2); if (b.t <= 0) b.gone = true; break;
+function shadeCount() { const b = boss; return b.st === 'dead' ? 0 : b.sky ? SHADE.sky : b.skyDone ? SHADE.after : 0; }
+function spawnShades(kind, delay = 0) {
+  const n = shadeCount(), b = boss;
+  for (let i = 0; i < n; i++) {
+    let x, y;
+    if (kind === 'qi') {                                     // 劍氣：在空中別的位置（離你 320～420，不要跟本體疊在一起）
+      for (let k = 0; k < 20; k++) { const a = rand(-PI + .3, -.3), d = rand(320, 420); x = clamp(pcx() + Math.cos(a) * d, 70, VW - 70); y = clamp(pcy() + Math.sin(a) * d * .7 + 75, 300, GROUND); if (Math.abs(x - cx()) > 200) break; }
+    } else if (kind === 'dash') {                            // 衝刺：在你的另一邊（本體在左邊就從右邊來）
+      const side = cx() < pcx() ? 1 : -1; x = clamp(pcx() + side * (330 + i * 130), 60, VW - 60); y = i ? Math.max(380, pcy() - 120) + 75 : GROUND;
+    } else { x = clamp(pcx() + (i ? 1 : -1) * 70, 60, VW - 60); y = 380; }   // 俯衝：在你頭上
+    const sh = { type: 'shade', kind, x, y: Math.min(y, GROUND), face: pcx() > x ? 1 : -1, t: SHADE.wind + delay + i * SHADE.gap, tMax: SHADE.wind + delay + i * SHADE.gap, ph: 'wind', pose: Object.assign({}, kind === 'qi' ? BP.teleA : BP.dashA), alpha: 0, life: 9 };
+    hazards.push(sh);
+    burst(x, sh.y - 70, 10); tone(140, .3, 'sawtooth', .07, .5);
   }
-  b.pose = lerpPose(b.pose, target, 1 - Math.exp(-dt * 12), true);
 }
-const targets = () => clones.filter(c => c.st !== 'clone_in' && c.st !== 'clone_out');
-function targetDown(c) {                                  // 分身被打倒
-  withClone(c, () => { setBoss('clone_out', .5); burst(cx(), cy(), 20); flare(cx(), cy(), 160, RED, .25); });
-  shake = Math.max(shake, 8); noiseBurst(.3, .2, 1200); tone(300, .3, 'sawtooth', .08, .4);
-}
-function drawAll() {
-  for (const c of clones) withClone(c, draw);
-  draw();
+function updateShade(h, dt) {
+  h.t -= dt; h.ph2 = (h.ph2 || 0) + dt;
+  if (h.ph === 'wind') {
+    h.alpha = Math.min(.85, h.alpha + dt * 4); h.face = pcx() > h.x ? 1 : -1;
+    if (h.kind === 'qi') { const [lx, ly] = lead(.3); h.aim = Math.atan2(ly - (h.y - 70), lx - h.x); }
+    if (h.t <= 0) {
+      if (h.kind === 'qi') {                                  // 一道大劍氣
+        const v = 430; hazards.push({ type: 'qi', big: true, x: h.x, y: h.y - 70, vx: Math.cos(h.aim) * v, vy: Math.sin(h.aim) * v, ang: h.aim, life: 3, age: 0 });
+        flare(h.x, h.y - 70, 110, RED, .2); SFX.slash(); h.pose = Object.assign({}, BP.slash); h.ph = 'out'; h.t = .3;
+      } else {                                                 // 衝刺／俯衝：目標是你現在的位置（再往前多衝一點）
+        let [tx, ty] = lead(.15); ty += player.h / 2;
+        if (h.kind === 'dive') { tx = pcx(); ty = GROUND; }
+        const dx = tx - h.x, dy = ty - h.y, L = Math.hypot(dx, dy) || 1;
+        h.dx = clamp(tx + dx / L * 160, 40, VW - 40); h.dy = clamp(ty + dy / L * 60, 300, GROUND); h.face = h.dx > h.x ? 1 : -1;
+        h.sx = h.x; h.sy = h.y; h.pose = Object.assign({}, BP.dashB); h.ph = 'go'; SFX.dash();
+      }
+    }
+  } else if (h.ph === 'go') {
+    const dx = h.dx - h.x, dy = h.dy - h.y, L = Math.hypot(dx, dy), v = SHADE.spd * dt;
+    if (Math.random() < .8) fx({ type: 'ghost', x: h.x - boss.w / 2, y: h.y - boss.h, face: h.face, pose: Object.assign({}, BP.dashB), max: .2 });
+    if (L <= v) { h.x = h.dx; h.y = h.dy; fx({ type: 'trail', x0: h.sx, y0: h.sy - 60, x1: h.dx, y1: h.dy - 60, max: .4 }); spark(h.dx, h.dy - 60, 10, RED, 600, PI); h.ph = 'out'; h.t = .3; }
+    else { h.x += dx / L * v; h.y += dy / L * v; }
+    if (overlap(player, { x: h.x - 22, y: h.y - 135, w: 44, h: 130 })) hurtPlayer(1, h.x);
+  } else { h.alpha = Math.max(0, h.alpha - dt * 3); if (h.t <= 0) { h.dead = true; burst(h.x, h.y - 70, 8); } }   // 出完招：散成紅霧
 }
 
 // 擋格（見切）
@@ -447,7 +425,7 @@ const status = b => b.sky ? `無敵・天斬 ${Math.max(0, b.sky.t).toFixed(1)}s
 // ---------------------------------------------------------------------
 // 劍氣的形狀：一個跟飛行方向垂直的大月牙（中間厚、兩端尖），半徑 QR
 const QR = 50, QSPAN = 1.05;
-function qiScale(h) { return (.45 + .55 * EASE.out(Math.min(1, h.age / .14))) * (h.small ? .55 : 1); }   // 剛射出時從小變大；分身的劍氣比較小   // 剛射出時從小變大
+function qiScale(h) { return (.45 + .55 * EASE.out(Math.min(1, h.age / .14))) * (h.small ? .55 : h.big ? 1.45 : 1); }   // 剛射出時從小變大；分身的劍氣比較小   // 剛射出時從小變大
 function qiPoints(h) {                                    // 沿著月牙外緣取 7 個點，用來判定有沒有碰到
   const R = QR * qiScale(h), ox = h.x - Math.cos(h.ang) * R * .7, oy = h.y - Math.sin(h.ang) * R * .7, pts = [];
   for (let i = 0; i < 7; i++) { const a = h.ang + (i / 6 - .5) * 2 * QSPAN * .9; pts.push([ox + Math.cos(a) * R, oy + Math.sin(a) * R]); }
@@ -466,6 +444,7 @@ function hzBox(h) {
 function updateHazards(dt) {
   for (const h of hazards) {
     if (h.fx) { h.life -= dt; if (h.type === 'puff') h.y += h.vy * dt; if (h.life <= 0) h.dead = true; continue; }
+    if (h.type === 'shade') { updateShade(h, dt); continue; }
     if (h.type === 'qi') {
       h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt; h.age += dt;
       if (Math.random() < dt * 40) { const [px, py] = qiPoints(h)[Math.floor(rand(0, 7))]; parts.push({ spark: true, x: px, y: py, vx: -h.vx * .25 + rand(-40, 40), vy: -h.vy * .25 + rand(-40, 40), drag: 5, gv: 0, life: .25, max: .25, c: RED, w: 1.4 }); }
@@ -548,20 +527,10 @@ function draw() {
   } else if (b.phase === 2 && !wind) aura(RED, .12, 110);
   if (b.y + b.h < GROUND - 4) { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x, GROUND + 2, 30, 6, 0, 0, 7); g.fill(); }
   const white = b.flash > 0;
-  if (b.clone) {                                          // 分身：身後一層錯開、閃爍的紅色殘影，本體半透明
-    const j = Math.sin(b.ph * 23) * 4 + Math.sin(b.ph * 7) * 2;
-    drawFigure(x + j, y, b.face, b.pose, `rgba(${RED},.5)`, `rgba(${RED},.35)`, 6, b.alpha, false);
-    fade *= .78;
-  }
   drawFigure(x, y, b.face, b.pose, white ? '#ffffff' : '#14080e', white ? '#ffffff' : '#2a1220', 4.6, b.alpha * fade,
     wind || b.phase === 2 || b.st.startsWith('dash') || b.st === 'tele_aim');
   // 瞬影蓄力：刀身越來越亮
-  if (b.clone && b.st !== 'clone_out' && b.alpha > .3) {   // 分身頭上的小血條
-    const w = 64, bx = x - w / 2, by = b.y - 22;
-    g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(bx - 1, by - 1, w + 2, 7);
-    g.fillStyle = `rgb(${RED})`; g.fillRect(bx, by, w * Math.max(0, b.hp / b.maxHp), 5);
-  }
-  if (b.st === 'tele_aim' || b.st === 'c_aim') { const [tx, ty] = tipPos(), k = clamp(1 - b.t / b.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.4, `rgba(${RED},${.8 * k})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
+  if (b.st === 'tele_aim') { const [tx, ty] = tipPos(), k = clamp(1 - b.t / b.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.4, `rgba(${RED},${.8 * k})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
 }
 function drawHazards() {
   for (const h of hazards) {
@@ -593,6 +562,12 @@ function drawHazards() {
       g.strokeStyle = `rgba(255,255,255,${k * .5})`; g.lineWidth = 1.5;
       for (let i = 0; i < 6; i++) { const yy = (i - 2.5) * 12, x0 = -L / 2 + (i * 37 % 60); g.beginPath(); g.moveTo(x0, yy); g.lineTo(x0 + L * .5, yy); g.stroke(); }
       g.restore();
+    } else if (h.type === 'shade') {                    // 影分身：錯開、閃爍的紅色殘影；前搖時身上紅霧越來越濃
+      const j = Math.sin(h.ph2 * 23) * 4 + Math.sin(h.ph2 * 7) * 2;
+      if (h.ph === 'wind') { const q = clamp(1 - h.t / h.tMax, 0, 1), ag = g.createRadialGradient(h.x, h.y - 75, 8, h.x, h.y - 75, 120); ag.addColorStop(0, `rgba(${RED},${.15 + .3 * q})`); ag.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = ag; g.fillRect(h.x - 120, h.y - 195, 240, 240); }
+      drawFigure(h.x + j, h.y, h.face, h.pose, `rgba(${RED},.55)`, `rgba(${RED},.35)`, 6, h.alpha, false);
+      drawFigure(h.x, h.y, h.face, h.pose, '#2a0a14', '#3a1020', 4.6, h.alpha * .8, true);
+      if (h.ph === 'wind' && h.kind === 'qi') { const L = 60, tx = h.x + Math.cos(h.aim || 0) * L, ty = h.y - 70 + Math.sin(h.aim || 0) * L, q = clamp(1 - h.t / h.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * q); gr.addColorStop(0, `rgba(255,255,255,${q})`); gr.addColorStop(.4, `rgba(${RED},${.8 * q})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
     } else if (h.type === 'ghost') {
       drawFigure(h.x + boss.w / 2, h.y + boss.h, h.face, h.pose, `rgba(${RED},${k * .5})`, `rgba(${RED},${k * .3})`, 4.6, 1, false);
     } else if (h.type === 'crescent') {
@@ -611,8 +586,7 @@ function drawHazards() {
 
 BOSSES['blade-demon'] = {
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
-  create, update: updateAll, updateHazards, draw: drawAll, drawHazards, hzBox, onDamage, slashHazards, parry, immune, status, qiHits,
-  targets, targetDown, clones: () => clones, setClones: v => { clones = v; },   // setClones：錄影／測試工具讀檔用
-  hint: b => b.phase === 2 ? '提示：天斬時本體無敵，先清分身（倒下 2.5 秒後會補回來）；第三次瞬移後一定是居合（蹲低、眼睛閃光就跳）' : '提示：看動作判斷招式 —— 刀舉過頭是劍氣、壓低拉刀是連突、蹲低不動是居合、刀立在面前是見切（別出手）'
+  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, parry, immune, status, qiHits,
+  hint: b => b.phase === 2 ? '提示：天斬時本體無敵；紅色影分身會跟著本體一起出招（劍氣、衝刺、俯衝），出完就消失；第三次瞬移後一定是居合（蹲低、眼睛閃光就跳）' : '提示：看動作判斷招式 —— 刀舉過頭是劍氣、壓低拉刀是連突、蹲低不動是居合、刀立在面前是見切（別出手）'
 };
 })();
