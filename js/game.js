@@ -213,19 +213,29 @@ function drawCenterText(lines) {
 }
 
 // ---- 選角色：依照 CHARACTERS 登記表自動產生角色卡（新增角色不用改這裡） ----
-const charSel = document.getElementById('charSel');
+const charSel = document.getElementById('charSel'), charCards = document.getElementById('charCards'), charBtn = document.getElementById('charBtn');
+let charOpen = false;                                       // 角色卡面板打開中
+function openChars(v) { charOpen = v; charSel.hidden = !v; }
 const cards = Object.entries(CHARACTERS).map(([id, C], i) => {
   const d = document.createElement('div'); d.className = 'card'; d.dataset.c = id; d.style.setProperty('--c', C.main);
   d.innerHTML = `<b>${C.name}</b><span>${C.tag}</span><small>${C.desc}</small><i class="num">${i + 1}</i>`;
-  charSel.appendChild(d); return d;
+  charCards.appendChild(d); return d;
 });
-function pickChar(id) { charId = id; try { localStorage.setItem('fg-char', id); } catch (e) {} cards.forEach(c => c.classList.toggle('sel', c.dataset.c === id)); }
+function pickChar(id) {
+  if (!CHARACTERS[id]) id = 'yuan';                         // 預設角色：紫鳶（第一次玩、或存的角色不存在）
+  charId = id; try { localStorage.setItem('fg-char', id); } catch (e) {}
+  cards.forEach(c => c.classList.toggle('sel', c.dataset.c === id));
+  charBtn.style.setProperty('--c', CHARACTERS[id].main); charBtn.querySelector('.nm').textContent = CHARACTERS[id].name;
+}
 pickChar(charId);
-cards.forEach(c => c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pickChar(c.dataset.c); audioInit(); if (canRestart()) startGame(); }));
+cards.forEach(c => c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pickChar(c.dataset.c); audioInit(); openChars(false); }));   // 選好就關掉面板，再點畫面開始
+charBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); openChars(true); });
+document.getElementById('charClose').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openChars(false); });
+charSel.addEventListener('pointerdown', e => { if (e.target === charSel) { e.preventDefault(); openChars(false); } });   // 點面板外面也會關掉
 function draw() {
   updateFade();
   const showSel = state === 'title' || ((state === 'win' || state === 'lose') && canRestart());
-  if (charSel.hidden === showSel || document.body.classList.contains('menu') !== showSel) { charSel.hidden = !showSel; document.body.classList.toggle('menu', showSel); }
+  if (charBtn.hidden === showSel || document.body.classList.contains('menu') !== showSel) { charBtn.hidden = !showSel; document.body.classList.toggle('menu', showSel); if (!showSel) openChars(false); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH);
   g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
@@ -268,14 +278,14 @@ function draw() {
 
   if (state === 'title') {
     drawCenterText([[LEVEL.name, 64, '#eef4ff', 130], [`第 ${LEVEL.id} 關・橫向動作 Boss 戰`, 20, '#9fb6e8', 170],
-      [isTouch ? '點選角色開始' : `點選角色，或按 ${Object.keys(CHARACTERS).map((_, i) => i + 1).join('／')} 選角色開始`, 20, '#ffe7a8', 214],   // 數字跟著角色數量
-      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義・左上角 暫停' : '←→ 移動　空白 跳　J 普攻　K 衝刺　E 技能　L 奧義　Esc 暫停', 14, '#c9d6f5', 244]]);
+      [isTouch ? '點一下畫面開始・下面的按鈕可以換角色' : `點一下畫面或按任意鍵開始・下面的按鈕（或 1～${Object.keys(CHARACTERS).length}）換角色`, 20, '#ffe7a8', 214],
+      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義・左上角 暫停' : 'A D 移動　空白 跳　左鍵 攻擊　右鍵 閃避　E 技能　Q 奧義　Esc 暫停', 14, '#c9d6f5', 244]]);
   } else {
     drawUI();
     if (state === 'win' && boss.t < 2) drawCenterText([['討伐成功！', 56, '#ffe7a8', 130], [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 175],
-      [hitsTaken === 0 ? '★ 無傷通關！' : hitsTaken <= 2 ? '★ 幾乎沒受傷，很厲害' : '再挑戰一次，試試看少受點傷', 18, '#9fd0ff', 207], ['點一下再玩一次（或換角色）', 18, '#c9d6f5', 240]]);
+      [hitsTaken === 0 ? '★ 無傷通關！' : hitsTaken <= 2 ? '★ 幾乎沒受傷，很厲害' : '再挑戰一次，試試看少受點傷', 18, '#9fd0ff', 207], ['點一下再玩一次（下面的按鈕可以換角色）', 18, '#c9d6f5', 240]]);
     if (state === 'lose' && slowmo > .9) drawCenterText([['你倒下了……', 52, '#ff9fb0', 130], [`${BD.name}剩下 ${Math.ceil(boss.hp / boss.maxHp * 100)}% 血量`, 22, '#e8f0ff', 175],
-      [BD.hint ? BD.hint(boss) : '', 16, '#9fd0ff', 207], ['點一下再試一次（或換角色）', 18, '#c9d6f5', 240]]);
+      [BD.hint ? BD.hint(boss) : '', 16, '#9fd0ff', 207], ['點一下再試一次（下面的按鈕可以換角色）', 18, '#c9d6f5', 240]]);
   }
 }
 
@@ -313,8 +323,8 @@ function pauseGame() {
   document.getElementById('pmKeys').innerHTML = isTouch
     ? '<b>左邊搖桿</b><span>左右移動</span><b>大的按鈕</b><span>普攻（連按接連段）</span><b>上面的按鈕</b><span>跳（空中再按＝二段跳）</span><b>下面的按鈕</b><span>衝刺（有無敵幀）</span>' +
       (C.skill ? `<b>技能鍵</b><span>${C.skill.hold ? '按住（放開就結束）' : '按住拖動瞄準，放開施放'}</span>` : '') + '<b>左下的大圓鈕</b><span>奧義（能量滿才能用）</span>'
-    : '<b>← →／A D</b><span>左右移動</span><b>空白鍵／W／↑</b><span>跳（空中再按＝二段跳）</span><b>J／X</b><span>普攻（連按接連段）</span><b>K／C／Shift</b><span>衝刺（有無敵幀）</span>' +
-      (C.skill ? `<b>E</b><span>技能（${C.skill.hold ? '按住' : '按住＋滑鼠瞄準，放開施放'}）</span>` : '') + '<b>L／Q</b><span>奧義（能量滿才能用）</span><b>Esc／P</b><span>暫停</span><b>1～' + Object.keys(CHARACTERS).length + '</b><span>選角色（選角畫面）</span>';
+    : '<b>A D／← →</b><span>左右移動</span><b>空白鍵</b><span>跳（空中再按＝二段跳）</span><b>滑鼠左鍵</b><span>普攻（連按或按住接連段）</span><b>滑鼠右鍵</b><span>閃避衝刺（有無敵幀）</span>' +
+      (C.skill ? `<b>E</b><span>技能（${C.skill.hold ? '按住' : '按住＋滑鼠瞄準，放開施放'}）</span>` : '') + '<b>Q</b><span>奧義（能量滿才能用）</span><b>Esc／P</b><span>暫停</span><b>1～' + Object.keys(CHARACTERS).length + '</b><span>選角色（選角畫面）</span>';
   pmMain.hidden = false; pmHelp.hidden = true; pauseMenu.hidden = false;
   document.body.classList.add('paused');
 }
@@ -333,6 +343,7 @@ pauseMenu.addEventListener('click', e => {
   else if (act === 'restart') { resumeGame(); startGame(); }
   else if (act === 'chars') {                             // 回到這一關的選角畫面
     resumeGame(); state = 'title'; hazards = []; PLATS = LEVEL.plats || []; if (boss) { boss.dk = 0; boss.domain = null; }
+    openChars(true);                                      // 直接打開角色卡
   }
   else if (act === 'levels') location.href = 'index.html';  // 回主畫面（選擇關卡）
   else if (act === 'sound') { muted = !muted; try { localStorage.setItem('fg-mute', muted ? '1' : '0'); } catch (e) {} b.textContent = muted ? '音效：關' : '音效：開'; }

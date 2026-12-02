@@ -7,12 +7,14 @@
 // ---------------------------------------------------------------------
 const keys = { left: false, right: false, jump: false, attack: false, dash: false, skill: false, eskill: false };
 const pressed = {};                                  // 這一格「剛按下」
+// 電腦：A D 移動、空白跳、滑鼠左鍵攻擊、右鍵閃避、E 技能、Q 奧義（keys 裡的 'skill' 是奧義）
+// J／K／Shift 留著當沒有滑鼠（觸控板）時的備用鍵
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyJ: 'attack', KeyX: 'attack', KeyK: 'dash', KeyL: 'skill', KeyQ: 'skill', KeyC: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
+  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyQ: 'skill', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
 function press(k) { if (!keys[k]) pressed[k] = true; keys[k] = true; audioInit(); if (canRestart()) startGame(); }
 function canRestart() { return state === 'title' || ((state === 'win' || state === 'lose') && performance.now() - endAt > 1800); }
 function release(k) { keys[k] = false; }
-addEventListener('keydown', e => { if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) togglePause(); return; } if (paused) return; if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) beginAim('key'); return; } const dg = /^Digit([1-9])$/.exec(e.code); if (dg) { const id = Object.keys(CHARACTERS)[dg[1] - 1]; if (id) { pickChar(id); audioInit(); if (canRestart()) startGame(); } return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } });
+addEventListener('keydown', e => { if (charOpen) { if (e.code === 'Escape') openChars(false); const d = /^Digit([1-9])$/.exec(e.code); if (d && Object.keys(CHARACTERS)[d[1] - 1]) { pickChar(Object.keys(CHARACTERS)[d[1] - 1]); openChars(false); } return; } if (e.code === 'Escape' || e.code === 'KeyP') { if (!e.repeat) togglePause(); return; } if (paused) return; if (e.code === 'KeyE') { e.preventDefault(); if (!e.repeat) beginAim('key'); return; } const dg = /^Digit([1-9])$/.exec(e.code); if (dg) { const id = Object.keys(CHARACTERS)[dg[1] - 1]; if (id && canRestart()) { pickChar(id); audioInit(); } return; } const k = KEYMAP[e.code]; if (k) { e.preventDefault(); if (!e.repeat) press(k); } else if (canRestart() && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code !== 'Tab') { audioInit(); startGame(); } });   // 標題／結算畫面：任意鍵開始
 addEventListener('keyup', e => { if (e.code === 'KeyE') { releaseAim(); return; } const k = KEYMAP[e.code]; if (k) release(k); });
 document.querySelectorAll('.b').forEach(b => {
   const k = b.dataset.k; if (!k) return;
@@ -20,7 +22,18 @@ document.querySelectorAll('.b').forEach(b => {
   const up = () => { b.classList.remove('on'); release(k); };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
 });
-cv.addEventListener('pointerdown', () => { audioInit(); if (canRestart()) startGame(); });
+cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') return; audioInit(); if (canRestart() && !charOpen) startGame(); });   // 手機：點畫面開始
+// 滑鼠：左鍵攻擊、右鍵閃避（標題／結算畫面點一下就開始）
+let lastTouch = 0; addEventListener('touchstart', () => { lastTouch = performance.now(); }, { passive: true });
+const MOUSE_K = { 0: 'attack', 2: 'dash' };
+cv.addEventListener('mousedown', e => {
+  if (performance.now() - lastTouch < 800) return;           // 手機點擊後瀏覽器補發的假滑鼠事件
+  e.preventDefault(); audioInit();
+  if (canRestart()) { if (!charOpen && e.button === 0) startGame(); return; }
+  const k = MOUSE_K[e.button]; if (k && !paused) press(k);
+});
+addEventListener('mouseup', e => { const k = MOUSE_K[e.button]; if (k) release(k); });
+addEventListener('contextmenu', e => e.preventDefault());   // 右鍵是閃避：不要跳出選單
 
 // ---- 左右搖桿：按下的位置就是搖桿中心，手指往左右推多遠就跑多快 ----
 const zone = document.getElementById('stickZone'), sBase = document.getElementById('stickBase'), sKnob = document.getElementById('stickKnob');

@@ -35,7 +35,9 @@
     <div id="fsBtn"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></div>
   </div>
 
-  <div id="charSel"></div>
+  <!-- 選角色：標題畫面上一個角色按鈕，點了才打開角色卡 -->
+  <button id="charBtn" hidden><i class="dot"></i><span class="nm"></span><small>換角色</small></button>
+  <div id="charSel" hidden><div class="cs-box"><div class="cs-head">選擇角色<button id="charClose" aria-label="關閉">✕</button></div><div id="charCards"></div></div></div>
 
   <!-- 暫停：左上角的按鈕（電腦也可以按 Esc 或 P）＋暫停選單 -->
   <div id="pauseBtn" title="暫停（Esc）"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></div>
