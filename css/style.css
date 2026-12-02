@@ -68,14 +68,16 @@
   #cutText.purple small { color: #d8b4fe; }
   #cutText.red { color: #fff1f2; text-shadow: 0 0 18px #f87171, 0 0 40px #991b1b; }
   #cutText.red small { color: #fecaca; }
+  #cutText.gold { color: #fffbea; text-shadow: 0 0 18px #facc15, 0 0 40px #854d0e; }
+  #cutText.gold small { color: #fef08a; }
   #cutText.green { color: #f0fff8; text-shadow: 0 0 18px #34d399, 0 0 40px #047857; }
   #cutText.green small { color: #a7f3d0; }
   #cutText.orange { color: #fff7ed; text-shadow: 0 0 18px #fb923c, 0 0 40px #9a3412; }
   #cutText.orange small { color: #fed7aa; }
   /* 選角色 */
-  #charSel { position: fixed; left: 50%; bottom: calc(calc(var(--vh) * 5) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 14px; z-index: 9; }
+  #charSel { position: fixed; left: 50%; bottom: calc(calc(var(--vh) * 5) + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); display: flex; gap: 12px; z-index: 9; max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; }
   #charSel[hidden] { display: none; }
-  .card { width: min(clamp(170px, calc(var(--vh) * 36), 300px), calc((100vw - 74px) / 4)); padding: 10px 14px; border-radius: 12px; background: rgba(10,14,30,.78); border: 2px solid rgba(255,255,255,.22);
+  .card { flex: none; width: clamp(150px, calc((100vw - 96px) / 5), 270px); padding: 10px 14px; border-radius: 12px; background: rgba(10,14,30,.78); border: 2px solid rgba(255,255,255,.22);
     color: #eaf0ff; font-family: "Noto Sans TC", system-ui, sans-serif; cursor: pointer; transition: transform .1s, border-color .15s, box-shadow .15s; }
   .card:active { transform: scale(.97); }
   .card b { font-size: clamp(18px, calc(var(--vh) * 3.6), 28px); font-weight: 900; }

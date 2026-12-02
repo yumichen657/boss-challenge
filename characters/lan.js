@@ -192,7 +192,7 @@ function lanBurst() {
   p.mp = 0; p.rain = { t: RAIN.time + .35, next: .35 };
   p.atk = null; startAtk('sky'); if (p.ground) { p.vy = -620; p.ground = false; }
   hitstop = .3; shake = 12; SFX.burst2();
-  cutText.innerHTML = '<small>奧 義</small>萬箭天墜'; cutText.classList.remove('purple', 'orange', 'red'); cutText.classList.add('green');
+  cutText.innerHTML = '<small>奧 義</small>萬箭天墜'; cutText.classList.remove('purple', 'orange', 'red', 'gold'); cutText.classList.add('green');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
   setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
   flashEl.style.background = '#6ee7b7'; flashEl.style.transition = 'none'; flashEl.style.opacity = .65;

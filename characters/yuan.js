@@ -60,7 +60,7 @@ function yuanBurst() {
   const p = player;
   p.mp = 0; p.charges = 3; p.chargeT = 0; p.buffT = 10;
   hitstop = .35; shake = 12; SFX.burst2();
-  cutText.innerHTML = '<small>奧 義</small>紫電解放'; cutText.classList.remove('green', 'orange', 'red'); cutText.classList.add('purple');
+  cutText.innerHTML = '<small>奧 義</small>紫電解放'; cutText.classList.remove('green', 'orange', 'red', 'gold'); cutText.classList.add('purple');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
   setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
   flashEl.style.background = '#b67cff'; flashEl.style.transition = 'none'; flashEl.style.opacity = .7;
@@ -119,7 +119,7 @@ CHARACTERS.yuan = {
   model: { url: 'models/sample.vrm', yaw: 75, bladeColor: 0xf1e6ff, edgeColor: 0xb48cff },   // 3D 模型（js/model3d.js）；換成自己的 .vrm 只要改 url
   look: { hair: '#2e2142', hairStyle: 'pony', tie: '#c084fc', coat: '#4c2a78', coat2: '#8b5cf6', trim: '#e9d5ff', pants: '#1f1a2b', boots: '#17121f', belt: '#2a1d3d', eye: '#6d28d9', tails: 14 },
   burstColor: '216,180,254', burstIn: ['190,130,255', '70,30,130'],
-  mpRate: () => player.buffT > 0 ? 0 : .6,               // 奧義充能比較慢（×0.6）；紫電解放的 10 秒內不充能（不能一直連放）
+  mpRate: () => player.buffT > 0 ? 0 : .8,               // 奧義充能比較慢（×0.8）；紫電解放的 10 秒內不充能（不能一直連放）
   skill: {
     cap: SK.cap, cd: SK.cd, range: SK.range, ahead: SK.ahead,
     armed: () => !!player.mark,
