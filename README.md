@@ -99,7 +99,9 @@ js/sprites.js          圖片版角色：從預先算好的大圖挑最像的姿
 sprites/               算好的角色圖片（yuan.webp＋yuan.json）
 tools/bake-sprites.js  把 3D 模型算成圖片的工具（用 Node＋Playwright 執行）
 lib/                   three.js r186、three-vrm 3.6.1（MIT 授權，授權檔在同一個資料夾）
-models/sample.vrm      範例 3D 角色（pixiv 的 VRM1_Constraint_Twist_Sample，VRM 公開授權 1.0：可再散布、可修改、可商用、不需標示）
+models/yuan.blend      紫鳶的 3D 模型（自己用 Blender 做的原始檔）
+models/yuan.json       從 yuan.blend 轉出來的零件模型（tools/blend-to-model.js）
+models/sample.vrm      範例 3D 角色（目前沒有角色使用）（pixiv 的 VRM1_Constraint_Twist_Sample，VRM 公開授權 1.0：可再散布、可修改、可商用、不需標示）
 js/controls.js         操作：鍵盤、搖桿、按鈕、普攻四段連擊、技能的長按拖動瞄準
 js/fx3d.js             自己寫的 3D 引擎（WebGL2）；原本給凜的 3D 奧義用，凜刪掉後暫時沒有角色使用
 js/game.js             遊戲本體：讀關卡、開始、Boss 受傷、場景、介面、主迴圈
@@ -196,11 +198,30 @@ Boss 檔案整個包在 `(() => { ... })()` 裡，所以裡面的函式名稱可
 - 手感設計：土狼時間、跳躍緩衝、打擊停頓（hitstop）、畫面震動。
 
 
+## 3D 角色：用 Blender 做的模型（.blend）
+
+紫鳶現在的樣子是自己用 Blender 做的模型（`models/yuan.blend`），不用另外裝 Blender 就能轉進遊戲：
+
+```
+node tools/blend-to-model.js models/yuan.blend models/yuan.json
+```
+
+1. 讀 .blend 檔（Blender 3.0 以後的存檔是壓縮過的，會先解壓）裡每個零件的位置、形狀、顏色；
+   有「細分曲面」修改器的零件（上衣、裙子）照 Blender 的方法細分，才會圓滑。
+2. 照零件的英文名字分到骨頭上：`sleeve`→上臂、`forearm`→前臂、`hand`→手、`leg`→大腿、`sock`→小腿、`shoe`→腳、
+   `skirt`／`belt`→腰、`bodice`／`collar`→胸口、`neck`→脖子，其他（臉、頭髮、眼睛…）→頭；
+   左右看零件在哪一邊，不看名字。
+3. 手臂轉成往兩邊平舉的「T 字」，量出肩膀、手肘、手腕、髖部、膝蓋、腳踝的位置，存成 `models/yuan.json`。
+4. 遊戲用 `js/model3d.js` 照 2D 骨架的角度轉這些骨頭；名字有 `eye`／`iris`／`pupil` 的零件會眨眼。
+
+改了模型之後：存檔 → 跑上面那行 → 再跑下面「圖片版」的算圖指令。
+模型要「一個零件一個物件」、不要用骨架（Armature）；目前只看「細分曲面」這個修改器。
+
 ## 3D 角色（換成自己用 VRoid Studio 做的角色）
 
 1. 用 VRoid Studio（免費，Windows／Mac 在 Steam 下載，也有 iPad 版）做角色，「匯出 VRM」，選 VRM 1.0。
 2. 把 `.vrm` 檔放進 `models/`，例如 `models/yuan.vrm`。
-3. 打開角色檔案（例如 `characters/yuan.js`），把 `model: { url: 'models/sample.vrm', ... }` 的 `url` 改成新的檔名。
+3. 打開角色檔案（例如 `characters/yuan.js`），把 `model: { url: 'models/yuan.json', ... }` 的 `url` 改成新的檔名。
    - 想讓別的角色也變 3D：在那個角色檔案裡加一行 `model: { url: 'models/xxx.vrm' }`。
    - `yaw`：角色側身的角度（90＝完全側面，75＝稍微朝鏡頭）。
    - `sword: false`：不要 3D 劍（例如弓箭手，弓還是用 2D 畫）。
@@ -222,7 +243,7 @@ Boss 檔案整個包在 `(() => { ... })()` 裡，所以裡面的函式名稱可
 4. 判定（打到、被打到）完全不看圖片，所以手感跟 2D／3D 一模一樣。
 
 - 想看即時 3D 版：網址後面加 `&live3d`（例如 `game.html?id=1&live3d`）。
-- 換成自己的模型（例如 Blender 做好匯出的 .vrm）：照上面步驟換掉 `model.url`，然後重新算圖：
+- 換成自己的模型（.blend 照上面轉成 json，或 .vrm）：換掉 `model.url`，然後重新算圖：
   ```
   python3 -m http.server 8765        # 在專案資料夾開伺服器（另開一個視窗）
   node tools/bake-sprites.js yuan sprites/yuan.json

@@ -31,14 +31,65 @@ function initRenderer() {
   return true;
 }
 
+// ---- 零件模型（tools/blend-to-model.js 從 .blend 轉出來的 json）----
+// 做出跟 VRM 一樣的介面（humanoid 的骨頭、update、表情），下面擺姿勢的程式就不用分兩套
+const PARENT = {
+  hips: null, spine: 'hips', chest: 'spine', neck: 'chest', head: 'neck',
+  rightShoulder: 'chest', rightUpperArm: 'rightShoulder', rightLowerArm: 'rightUpperArm', rightHand: 'rightLowerArm',
+  leftShoulder: 'chest', leftUpperArm: 'leftShoulder', leftLowerArm: 'leftUpperArm', leftHand: 'leftLowerArm',
+  rightUpperLeg: 'hips', rightLowerLeg: 'rightUpperLeg', rightFoot: 'rightLowerLeg',
+  leftUpperLeg: 'hips', leftLowerLeg: 'leftUpperLeg', leftFoot: 'leftLowerLeg'
+};
+const b64 = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+async function loadParts(cfg) {
+  const data = await (await fetch(cfg.url)).json();
+  const scene = new THREE.Group(), bones = {}, J = data.joints;
+  for (const n in PARENT) {                                 // 骨頭：每根放在關節的位置（相對於上一根），一開始都不轉＝T 字
+    if (!J[n]) continue;
+    const b = new THREE.Object3D(); b.name = n; const pj = PARENT[n] ? J[PARENT[n]] : [0, 0, 0];
+    b.position.set(J[n][0] - pj[0], J[n][1] - pj[1], J[n][2] - pj[2]);
+    (PARENT[n] ? bones[PARENT[n]] : scene).add(b); bones[n] = b;
+  }
+  const eyes = [], matCache = {};
+  for (const p of data.parts) {
+    const pos = b64(p.pos, Float32Array), idx = b64(p.idx, p.n > 65535 ? Uint32Array : Uint16Array);
+    const j = J[p.bone] || J.head;
+    for (let i = 0; i < pos.length; i += 3) { pos[i] -= j[0]; pos[i + 1] -= j[1]; pos[i + 2] -= j[2]; }   // 頂點改成「相對於骨頭」
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+    const key = p.color.join() + p.rough;
+    const mat = matCache[key] || (matCache[key] = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(p.color[0], p.color[1], p.color[2], THREE.LinearSRGBColorSpace), roughness: p.rough, side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(geo, mat); mesh.name = p.name;
+    (bones[p.bone] || bones.head).add(mesh);
+    if (p.bone === 'head' && /eye|iris|pupil|sparkle|shine|眼/i.test(p.name)) eyes.push(mesh);
+  }
+  // 眨眼：眼睛的零件放進一個以眼睛中心為原點的群組，眨眼＝把群組壓扁
+  let eyeG = null;
+  if (eyes.length) {
+    const box = new THREE.Box3(); eyes.forEach(m => box.expandByObject(m)); const c = box.getCenter(new THREE.Vector3());
+    eyeG = new THREE.Group(); eyeG.position.copy(c); bones.head.add(eyeG);
+    eyes.forEach(m => { m.position.sub(c); eyeG.add(m); });
+  }
+  const get = n => bones[n] || null;
+  return {
+    scene,
+    humanoid: { getNormalizedBoneNode: get, getRawBoneNode: get, resetNormalizedPose() { for (const n in bones) bones[n].quaternion.identity(); } },
+    expressionManager: { setValue(k, v) { if (k === 'blink' && eyeG) eyeG.scale.y = Math.max(.1, 1 - v); } },
+    update() {}
+  };
+}
+
 // ---- 載入一個角色的模型 ----
 async function load(id, cfg) {
-  const loader = new GLTFLoader(); loader.register(parser => new VRMLoaderPlugin(parser));
-  const gltf = await loader.loadAsync(cfg.url);
-  const vrm = gltf.userData.vrm;
-  VRMUtils.removeUnnecessaryVertices(gltf.scene);
-  VRMUtils.combineSkeletons(gltf.scene);
-  VRMUtils.rotateVRM0(vrm);                                // 舊版（VRM 0.x）的模型轉成面向 +Z
+  let vrm;
+  if (/\.json$/i.test(cfg.url)) vrm = await loadParts(cfg);
+  else {
+    const loader = new GLTFLoader(); loader.register(parser => new VRMLoaderPlugin(parser));
+    const gltf = await loader.loadAsync(cfg.url);
+    vrm = gltf.userData.vrm;
+    VRMUtils.removeUnnecessaryVertices(gltf.scene);
+    VRMUtils.combineSkeletons(gltf.scene);
+    VRMUtils.rotateVRM0(vrm);                              // 舊版（VRM 0.x）的模型轉成面向 +Z
+  }
   vrm.scene.traverse(o => { o.frustumCulled = false; });
   // 量 T 字姿勢時各骨頭的位置：腿長、手臂長、肩膀高度
   vrm.humanoid.resetNormalizedPose(); vrm.update(0); vrm.scene.updateMatrixWorld(true);
