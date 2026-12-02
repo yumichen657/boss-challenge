@@ -43,13 +43,15 @@ function skeleton(p, P0) {
 function drawPlayer() {
   const p = player, J = p.J; if (!J) return;
   drawTrails(false);
-  const use3D = window.M3D && M3D.ready();            // 3D 模型載入好了就畫 3D（js/model3d.js），不然畫 2D 的人
-  if (use3D) M3D.draw(J, false);                       // 先算好這一幀的 3D 畫面（還沒貼上去）
+  const R3 = window.SPR && SPR.ready() ? SPR : window.M3D && M3D.ready() ? M3D : null;   // 有算好的圖片（js/sprites.js）或即時 3D 模型（js/model3d.js）就用，不然畫 2D 的人
+  const use3D = !!R3;
+  if (use3D) R3.draw(J, false);                        // 先算好這一幀要畫哪一張（還沒貼上去）
   // 衝刺和突刺時的殘像（角色色的剪影）：3D 模式是拍下那一幀的 3D 畫面染色
   for (const gh of p.ghosts) {
     const a = gh.life / .2 * .5;
-    if (use3D && !gh.tried) { gh.tried = true; gh.snap = M3D.snapshot(TH().main); }   // 新的殘影：拍下這一幀（最多差 1/120 秒）
-    if (gh.snap) { g.globalAlpha = a; g.drawImage(gh.snap.cv, gh.snap.x, gh.snap.y, gh.snap.w, gh.snap.h); g.globalAlpha = 1; }
+    if (use3D && !gh.tried) { gh.tried = true; gh.snap = R3.snapshot(TH().main); }   // 新的殘影：拍下這一幀（最多差 1/120 秒）
+    if (gh.snap && gh.snap.L) SPR.drawSnap(gh.snap, a);   // 精靈圖的殘影（面向左要翻轉）
+    else if (gh.snap) { g.globalAlpha = a; g.drawImage(gh.snap.cv, gh.snap.x, gh.snap.y, gh.snap.w, gh.snap.h); g.globalAlpha = 1; }
     else silhouette(gh.J, TH().main, a);
   }
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
@@ -62,8 +64,8 @@ function drawPlayer() {
     ag.addColorStop(0, 'rgba(190,130,255,.4)'); ag.addColorStop(1, 'rgba(190,130,255,0)'); g.fillStyle = ag; g.fillRect(hx - 60, hy - 70, 120, 120);
   }
   if (use3D) {
-    if (impactT > 0) { M3D.tint('255,40,80', .85, -5); M3D.tint('60,120,255', .85, 5); }   // 衝擊幀：紅藍錯位
-    if (p.dodgeT > 0) { M3D.blit(.45); M3D.tint('190,235,255', .35); } else M3D.blit(1);   // 無敵幀中：半透明＋淡藍
+    if (impactT > 0) { R3.tint('255,40,80', .85, -5); R3.tint('60,120,255', .85, 5); }   // 衝擊幀：紅藍錯位
+    if (p.dodgeT > 0) { R3.blit(.45); R3.tint('190,235,255', .35); } else R3.blit(1);   // 無敵幀中：半透明＋淡藍
     if (TH().drawWeapon) TH().drawWeapon(J, '#f4f7ff');   // 2D 武器（例如弓）畫在 3D 角色上面
   } else {
     if (impactT > 0) { const o = 5; const Jr = {}, Jb = {}; for (const k in J) { Jr[k] = [J[k][0] - o, J[k][1]]; Jb[k] = [J[k][0] + o, J[k][1]]; }   // 衝擊幀：紅藍錯位
@@ -174,7 +176,7 @@ function playerVisuals(dt) {
   p.scarf.unshift({ x: p.J.neck[0], y: p.J.neck[1] + 2 }); if (p.scarf.length > 11) p.scarf.pop();
   // 殘像、劍的殘影隨時間消失
   if (p.dashT > 0 || p.sdash || (p.atk && p.atk.id === 'n4' && p.atk.t > .26 && p.atk.t < .38)) { p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = .022; p.ghosts.push({ J: p.J, life: .2 }); } }
-  for (const gh of p.ghosts) { gh.life -= dt; if (gh.life <= 0 && gh.snap && window.M3D) M3D.release(gh.snap); }
+  for (const gh of p.ghosts) { gh.life -= dt; if (gh.life <= 0 && gh.snap) (gh.snap.L ? SPR : window.M3D)?.release(gh.snap); }
   p.ghosts = p.ghosts.filter(gh => gh.life > 0);
   for (const tr of p.trails) tr.age += dt; p.trails = p.trails.filter(tr => tr.age < .17);
 }

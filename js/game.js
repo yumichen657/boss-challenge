@@ -23,7 +23,8 @@ function startGame() {
   if (C.init) C.init(player);
   // 介面：有技能的角色才顯示技能鍵；奧義按鈕的顏色跟著角色
   document.body.classList.toggle('has-skill', !!C.skill);
-  if (window.M3D) M3D.onCharChange(charId);                     // 3D 模型：2D 骨架長度跟著換
+  if (window.M3D) M3D.onCharChange(charId);
+  if (window.SPR && SPR.ready()) SPR.onCharChange(charId);   // 精靈圖角色：骨架長度跟著模型                     // 3D 模型：2D 骨架長度跟著換
   BONE.sw = C.swLen || 48;                                       // 武器長度（重劍比較長）
   eIcon.innerHTML = (C.skill && C.skill.icon) || eIconDefault;   // 技能鍵的圖示（角色可以自己換）
   const bs = document.body.style; bs.setProperty('--bc', C.burstColor); bs.setProperty('--bi1', C.burstIn[0]); bs.setProperty('--bi2', C.burstIn[1]);

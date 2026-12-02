@@ -187,17 +187,40 @@ function snapshot(rgb) {
 }
 function release(snap) { if (snap && pool.length < 24) pool.push(snap.cv); }   // 用完的小畫布留著重複用
 
+// ---- 預先算圖（tools/bake-sprites.js 用）：把某個姿勢畫成一張圖，角色面向右、髖部在 (BOX.left, BOX.up) ----
+function bake(id, P, ps) {
+  const M = models[id]; if (!M || !renderer) return null;
+  for (const k in models) models[k].outer.visible = k === id;
+  M.outer.position.set(0, 0, 0); M.outer.scale.set(1, 1, 1);
+  const em = M.vrm.expressionManager; if (em) { em.setValue('blink', 0); em.setValue('sad', 0); }
+  for (let i = 0; i < 40; i++) { applyPose(M, P); M.vrm.update(1 / 60); }   // 讓頭髮、裙子的物理先穩定下來
+  if (M.sword) {
+    const hand = M.vrm.humanoid.getRawBoneNode('rightHand'); M.outer.updateMatrixWorld(true);
+    const v = hand.getWorldPosition(new THREE.Vector3()); M.inner.worldToLocal(v);
+    M.sword.position.copy(v); M.sword.quaternion.copy(qP(-P.sw));
+  }
+  const s = M.s, W = BOX.left + BOX.right, H = BOX.up + BOX.down, cw = Math.round(W * ps), ch = Math.round(H * ps);
+  renderer.setSize(cw, ch, false);
+  camera.left = -BOX.left / s; camera.right = BOX.right / s; camera.top = BOX.up / s; camera.bottom = -BOX.down / s;
+  camera.position.set(0, 0, 10); camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  return c;
+}
+
 // ---- 對外的介面（給一般的 <script> 用）----
 window.M3D = {
   ready: () => !!(renderer && models[charId]),
   draw, blit, tint, snapshot, release,
   onCharChange: id => applyBones(id),
+  bake, box: BOX, bones: id => models[id] && models[id].bone,
   loading: {}
 };
+const LIVE = /[?&]live3d\b/.test(location.search);           // 網址加 ?live3d：即時 3D（算圖工具用）；不加：有算好的圖片就用圖片（js/sprites.js）
 if (initRenderer()) {
   for (const id in CHARACTERS) {
     const cfg = CHARACTERS[id].model;
-    if (!cfg) continue;
+    if (!cfg || (CHARACTERS[id].sprite && !LIVE)) continue;
     M3D.loading[id] = true;
     load(id, cfg).catch(e => console.warn(`3D 角色「${id}」載入失敗，改用 2D`, e)).finally(() => { M3D.loading[id] = false; });
   }

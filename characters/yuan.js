@@ -116,6 +116,7 @@ CHARACTERS.yuan = {
   main: '168,85,247', deep: '76,29,149',
   scarf: '#9b5cf6', blade: '#f1e6ff',
   // 外觀（js/body.js）：紫色長外套、黑紫色馬尾
+  sprite: { url: 'sprites/yuan' },                       // 預先算好的圖片（js/sprites.js；tools/bake-sprites.js 從下面的 3D 模型算出來）；網址加 ?live3d 改回即時 3D
   model: { url: 'models/sample.vrm', yaw: 75, bladeColor: 0xf1e6ff, edgeColor: 0xb48cff },   // 3D 模型（js/model3d.js）；換成自己的 .vrm 只要改 url
   look: { hair: '#2e2142', hairStyle: 'pony', tie: '#c084fc', coat: '#4c2a78', coat2: '#8b5cf6', trim: '#e9d5ff', pants: '#1f1a2b', boots: '#17121f', belt: '#2a1d3d', eye: '#6d28d9', tails: 14 },
   burstColor: '216,180,254', burstIn: ['190,130,255', '70,30,130'],

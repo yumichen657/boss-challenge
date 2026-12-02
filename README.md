@@ -94,7 +94,10 @@ js/core.js             核心：畫面大小、工具函式、音效、遊戲狀
 js/effects.js          特效：打擊特效、火花、光芒、閃電、粒子、發光層
 js/player.js           主角：火柴人骨架、移動姿勢、物理（跑、跳、衝刺）、受傷
 js/body.js             角色外觀：把骨架畫成人（頭髮、臉、外套、褲子、靴子、武器）；殘影、閃避的剪影也在這裡
-js/model3d.js          3D 角色：載入 VRM 模型（three.js＋three-vrm），把 2D 骨架的動作套到 3D 骨頭上
+js/model3d.js          3D 角色：載入 VRM 模型（three.js＋three-vrm），把 2D 骨架的動作套到 3D 骨頭上；也負責「算圖」
+js/sprites.js          圖片版角色：從預先算好的大圖挑最像的姿勢來貼（比即時 3D 省效能）
+sprites/               算好的角色圖片（yuan.webp＋yuan.json）
+tools/bake-sprites.js  把 3D 模型算成圖片的工具（用 Node＋Playwright 執行）
 lib/                   three.js r186、three-vrm 3.6.1（MIT 授權，授權檔在同一個資料夾）
 models/sample.vrm      範例 3D 角色（pixiv 的 VRM1_Constraint_Twist_Sample，VRM 公開授權 1.0：可再散布、可修改、可商用、不需標示）
 js/controls.js         操作：鍵盤、搖桿、按鈕、普攻四段連擊、技能的長按拖動瞄準
@@ -206,6 +209,26 @@ Boss 檔案整個包在 `(() => { ... })()` 裡，所以裡面的函式名稱可
 原理：遊戲每一幀算出的 2D 姿勢角度（0＝朝下、π/2＝朝前）直接換成 3D 骨頭「繞身體左右軸」的旋轉，
 所以普攻、跳、衝刺的動作和時機都不用重做；頭髮、裙子的晃動是 VRM 模型內建的物理（彈簧骨）。
 3D 角色先畫在一張看不到的小畫布上，再貼回遊戲畫布，特效的前後關係不變。
+
+### 圖片版（精靈圖，預設）
+
+即時 3D 在手機上比較吃效能，所以紫鳶現在預設用「預先算好的圖片」：
+
+1. 先重播自動遊玩的操作，收集紫鳶實際出現過的姿勢（約 1.7 萬個），
+   分群挑出 104 個代表姿勢，再加 19 個指定姿勢（奧義、受傷、閃避…），共 123 格。
+2. `tools/bake-sprites.js` 用 3D 模型把每個姿勢畫成一格，排成一張大圖：
+   `sprites/yuan.webp`（約 255 KB）＋ `sprites/yuan.json`（每格的姿勢、格子大小）。
+3. 遊戲時 `js/sprites.js` 每一幀挑「姿勢最像」的那一格來貼（差不多像就不換格，減少閃動），面向左就左右翻轉。
+4. 判定（打到、被打到）完全不看圖片，所以手感跟 2D／3D 一模一樣。
+
+- 想看即時 3D 版：網址後面加 `&live3d`（例如 `game.html?id=1&live3d`）。
+- 換成自己的模型（例如 Blender 做好匯出的 .vrm）：照上面步驟換掉 `model.url`，然後重新算圖：
+  ```
+  python3 -m http.server 8765        # 在專案資料夾開伺服器（另開一個視窗）
+  node tools/bake-sprites.js yuan sprites/yuan.json
+  ```
+  `sprites/yuan.json` 裡就有姿勢清單，可以直接拿來重算；算完重新整理網頁就是新的外觀。
+- 想讓別的角色也用圖片版：角色檔案加 `sprite: { url: 'sprites/<id>' }`，並用一份姿勢清單跑一次上面的指令。
 
 ## iPhone 玩家
 
