@@ -339,7 +339,7 @@ function startCut() {
   cut = { t: 0, fired: {} };
   hazards = [];                                        // 放奧義時清掉場上的冰柱、衝擊波
   document.body.classList.add('cutting');
-  cutText.innerHTML = '<small>奧 義</small>霜月斬'; cutText.classList.remove('purple'); cutText.style.transition = 'none';
+  cutText.innerHTML = '<small>奧 義</small>霜月斬'; cutText.classList.remove('pink'); cutText.style.transition = 'none';
   if (FX) { FX.reset(boss.phase === 2); c3.classList.add('on'); }
   else cut.len = .5;                                   // 不支援 WebGL2：只做閃光
 }

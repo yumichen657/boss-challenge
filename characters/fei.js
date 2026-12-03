@@ -139,7 +139,7 @@ function feiBurst() {
   const p = player, t = burstTarget();
   p.mp = 0; p.atk = null; p.leap = null; p.dashT = 0;
   hitstop = .3; shake = 12; SFX.burst2();
-  cutText.innerHTML = '<small>奧 義</small>緋焰百裂'; cutText.classList.remove('purple', 'green', 'orange', 'gold'); cutText.classList.add('red');
+  cutText.innerHTML = '<small>奧 義</small>緋焰百裂'; cutText.classList.remove('pink', 'green', 'orange', 'gold'); cutText.classList.add('red');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
   setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
   flashEl.style.background = '#f87171'; flashEl.style.transition = 'none'; flashEl.style.opacity = .6;

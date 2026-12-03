@@ -165,7 +165,7 @@ function drawUI() {
   g.shadowBlur = 4; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#fff';
   g.textAlign = 'center'; g.fillText(`${Math.max(0, p.hp)} / ${p.maxHp}`, SW / 2, py - 7 * u);
   g.textAlign = 'left'; g.fillStyle = '#ffd98a'; g.fillText(`Lv.1 ${TH().name}`, px, py - 7 * u);
-  if (p.buffT > 0) { g.textAlign = 'right'; g.fillStyle = '#d8b4fe'; g.fillText(`傷害 ×1.5　${p.buffT.toFixed(1)}s`, px + pw, py - 7 * u - 16 * u); }
+  if (p.buffT > 0) { g.textAlign = 'right'; g.fillStyle = `rgb(${TH().burstColor || '255,255,255'})`; g.fillText(`傷害 ×1.5　${p.buffT.toFixed(1)}s`, px + pw, py - 7 * u - 16 * u); }
   // ---- 右上：時間 ----
   g.textAlign = 'right'; g.font = `600 ${13 * u}px ui-monospace, monospace`; g.fillStyle = 'rgba(235,242,255,.8)';
   g.fillText(formatTime(timer), SW - 16 * u - SAFE.r, 26 * u + SAFE.t);   // 避開 iPhone 的瀏海／動態島
@@ -182,8 +182,8 @@ function drawUI() {
     g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (TH().skill ? (TH().skill.hold ? '　E 技能（按住）' : '　E 技能（按住＋滑鼠瞄準）') : '') + '　Esc 暫停', SW - 110 * u, SH - 22 * u);
     if (TH().skill) {                             // 技能 E：層數小圓點、冷卻圈、印記存在時發亮
       const S = TH().skill, ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = !!(S.armed && S.armed());
-      g.shadowBlur = armed ? 16 : 0; g.shadowColor = '#c084fc';
-      g.fillStyle = armed ? 'rgba(150,90,230,.85)' : 'rgba(18,22,34,.6)'; g.beginPath(); g.arc(ex, ey, er, 0, 7); g.fill(); g.shadowBlur = 0;
+      g.shadowBlur = armed ? 16 : 0; g.shadowColor = `rgb(${TH().burstIn[0]})`;   // 印記放好了：用角色的顏色發亮
+      g.fillStyle = armed ? `rgba(${TH().main},.85)` : 'rgba(18,22,34,.6)'; g.beginPath(); g.arc(ex, ey, er, 0, 7); g.fill(); g.shadowBlur = 0;
       if (p.charges < S.cap) { g.strokeStyle = `rgb(${TH().burstColor})`; g.lineWidth = 3 * u; g.beginPath(); g.arc(ex, ey, er + 2 * u, -PI / 2, -PI / 2 + TAU * p.chargeT / S.cd); g.stroke(); }
       g.fillStyle = p.charges || armed ? '#fff' : 'rgba(255,255,255,.4)'; g.font = `900 ${16 * u}px ${UIF}`; g.textAlign = 'center'; g.fillText('E', ex, ey + 6 * u);
       const n = Math.max(S.cap, p.charges);

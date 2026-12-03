@@ -144,7 +144,7 @@ function drawEmissive() {
       const [c0, c1] = AT(p.atk.id).charge, k = clamp((p.atk.t - c0) / (c1 - c0), 0, 1) * (p.atk.t < c1 + .05 ? 1 : 0);
       if (k > 0) { const [tx, ty] = chargePt(p.J); g.fillStyle = `rgba(${TH().main},${k})`; g.beginPath(); g.arc(tx, ty, 8 + 22 * k, 0, 7); g.fill(); }
     }
-    if (p.buffT > 0) { const [hx, hy] = p.J.hip; g.fillStyle = `rgba(190,130,255,${.25 + .1 * Math.sin(timer * 9)})`; g.beginPath(); g.ellipse(hx, hy - 12, 26, 40, 0, 0, 7); g.fill(); }
+    if (p.buffT > 0) { const [hx, hy] = p.J.hip; g.fillStyle = `rgba(${TH().main},${.25 + .1 * Math.sin(timer * 9)})`; g.beginPath(); g.ellipse(hx, hy - 12, 26, 40, 0, 0, 7); g.fill(); }
   }
   drawParts(true);
 }

@@ -115,7 +115,7 @@ function zhiBurst() {
   const p = player;
   p.mp = 0; p.atk = null;
   hitstop = .25; shake = 10; SFX.burst2();
-  cutText.innerHTML = '<small>奧 義</small>天恩'; cutText.classList.remove('purple', 'green', 'orange', 'red'); cutText.classList.add('gold');
+  cutText.innerHTML = '<small>奧 義</small>天恩'; cutText.classList.remove('pink', 'green', 'orange', 'red'); cutText.classList.add('gold');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
   setTimeout(() => { cutText.style.transition = 'opacity .5s, transform .5s'; cutText.style.opacity = 0; cutText.style.transform = 'translateX(-50%) scale(1)'; }, 650);
   flashEl.style.background = '#fde68a'; flashEl.style.transition = 'none'; flashEl.style.opacity = .55;

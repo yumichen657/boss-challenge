@@ -59,9 +59,9 @@ function drawPlayer() {
     g.strokeStyle = TH().scarf; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';
     g.beginPath(); p.scarf.forEach((s, i) => { const x = s.x - p.face * i * 2.4, y = s.y + i * .9 + Math.sin(timer * 11 + i * .8) * 1.4; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
   }
-  if (p.buffT > 0) {                                   // 奧義強化中：紫色光暈
+  if (p.buffT > 0) {                                   // 奧義強化中：角色顏色的光暈
     const [hx, hy] = J.hip, ag = g.createRadialGradient(hx, hy - 10, 4, hx, hy - 10, 46 + Math.sin(timer * 9) * 4);
-    ag.addColorStop(0, 'rgba(190,130,255,.4)'); ag.addColorStop(1, 'rgba(190,130,255,0)'); g.fillStyle = ag; g.fillRect(hx - 60, hy - 70, 120, 120);
+    ag.addColorStop(0, `rgba(${TH().main},.4)`); ag.addColorStop(1, `rgba(${TH().main},0)`); g.fillStyle = ag; g.fillRect(hx - 60, hy - 70, 120, 120);
   }
   if (use3D) {
     if (impactT > 0) { R3.tint('255,40,80', .85, -5); R3.tint('60,120,255', .85, 5); }   // 衝擊幀：紅藍錯位
