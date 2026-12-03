@@ -230,6 +230,20 @@ node tools/blend-to-model.js models/yuan.blend models/yuan.json
 改了模型之後：存檔 → 跑上面那行 → 再跑下面「圖片版」的算圖指令。
 模型要「一個零件一個物件」、不要用骨架（Armature）；目前只看「細分曲面」這個修改器。
 
+### 用程式在 Blender 裡做角色（tools/blender/make_character.py）
+
+青嵐、岩鐵、緋羽、白芷的 3D 模型可以用這個 Python 檔在 Blender 裡自動做出來（顏色跟遊戲裡一樣）：
+
+1. Blender → 檔案 → 新增 → 一般 → 上方切到「Scripting」→ 文字編輯器按「新增」→ 貼上 `make_character.py`
+2. 改最上面的 `CHAR = 'lan'`（`lan`／`iron`／`fei`／`zhi`）→ 按 ▶
+3. 檔案 → 另存新檔（例如 `models/lan.blend`）→ `node tools/blend-to-model.js models/lan.blend models/lan.json`
+4. 角色檔案加 `model: { url: 'models/lan.json', yaw: 75, sword: false }`（`sword: false`：不畫 3D 劍，
+   用角色原本的 2D 武器——弓、大劍、長槍、法杖），再照上面「圖片版」算圖
+
+想改造型就改檔案裡 `STYLES` 的顏色、髮型（short／spiky／pony）、下襬長度，再按一次 ▶（會先刪掉上次做的再重做）。
+沒有 Blender 也能測試：`python3 tools/blender/test-build.py lan out/lan.objs.json`，
+再 `node tools/blend-to-model.js out/lan.objs.json out/lan.json`（同一份程式做出一樣的零件）。
+
 ## 3D 角色（換成自己用 VRoid Studio 做的角色）
 
 1. 用 VRoid Studio（免費，Windows／Mac 在 Steam 下載，也有 iPad 版）做角色，「匯出 VRM」，選 VRM 1.0。

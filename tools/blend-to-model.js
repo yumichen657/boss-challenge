@@ -1,7 +1,8 @@
 // =====================================================================
 // 把 Blender 的 .blend 檔轉成遊戲用的 3D 角色（不用裝 Blender）
 //   用法：node tools/blend-to-model.js <角色.blend> <輸出.json>
-//   例如：node tools/blend-to-model.js quit.blend models/yuan.json
+//   例如：node tools/blend-to-model.js models/yuan.blend models/yuan.json
+//   （也可以給 <名字>.objs.json：tools/blender/test-build.py 做出來的零件清單，用來在沒有 Blender 的地方測試）
 //
 // 適用的模型：像這次的角色一樣「用很多個零件拼起來」、沒有骨架（Armature）的模型
 // 做法：
@@ -17,7 +18,8 @@ const { load, reader } = require('./lib/blend-sdna.js');
 const [src, out] = process.argv.slice(2);
 if (!src || !out) { console.log('用法：node tools/blend-to-model.js <角色.blend> <輸出.json>'); process.exit(1); }
 
-// ---- 1. 解壓縮（zstd 可能分成好幾段）----
+// ---- 1. 讀 .blend：解壓縮 → 照結構定義讀出每個網格物件 ----
+function readBlend(src) {
 let buf = fs.readFileSync(src);
 if (buf.readUInt32LE(0) === 0xFD2FB528) {
   const MAG = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]), at = []; let i = 0;
@@ -58,6 +60,25 @@ for (const b of B.blocks.filter(b => b.code === 'ME')) {
 }
 const mats = new Map();
 for (const b of B.blocks.filter(b => b.code === 'MA')) { SC = b.scope; const m = R.readStruct('Material', b.off); mats.set(b.ptr, { name: m.id.name.slice(2), rgb: [m.r, m.g, m.b], rough: m.roughness, metal: m.metallic }); }
+
+
+const objs = [];
+for (const b of B.blocks.filter(b => b.code === 'OB')) {
+  SC = b.scope; const o = R.readStruct('Object', b.off);
+  if (o.type !== 1) continue;                                 // 只要網格（燈、相機不要）
+  if (o.parent) console.warn('注意：', o.id.name, '有父物件，目前沒處理');
+  const me = meshes.get(o.data); if (!me) continue;
+  const name = o.id.name.slice(2);
+  let subsurf = 0, p = o.modifiers.first;
+  while (p) { const mb = blk(p), md = R.readStruct('ModifierData', mb.off);
+    if (md.type === 1) { const ss = R.readStruct('SubsurfModifierData', mb.off); subsurf += ss.renderLevels || ss.levels || 1; }
+    else console.warn('注意：', name, '的修改器', md.name, '（種類', md.type, '）沒處理');
+    p = md.next; }
+  const mp = (me.mats[0] && mats.get(me.mats[0])) || { rgb: [.8, .8, .8], rough: .6 };
+  objs.push({ name, pos: me.pos, faces: me.faces, loc: o.loc, rotmode: o.rotmode, rot: o.rot, quat: o.quat, size: o.size, subsurf, color: mp.rgb, rough: mp.rough ?? .6 });
+}
+return objs;
+}
 
 // ---- 2. Catmull-Clark 細分（跟 Blender 的「細分曲面」一樣的規則）----
 function subdivide(pos, faces) {
@@ -104,28 +125,20 @@ function em([a, b, c]) {                                       // Blender 的 XY
   return [[cb * cc, sa * sb * cc - ca * sc, ca * sb * cc + sa * sc], [cb * sc, sa * sb * sc + ca * cc, ca * sb * sc - sa * cc], [-sb, sa * cb, ca * cb]];
 }
 const toThree = ([x, y, z]) => [x, z, -y];                    // Blender：z 朝上、面向 -y → three.js：y 朝上、面向 +z
+// 物件清單（不管是從 .blend 讀的，還是測試工具做的）→ 細分、套位置旋轉縮放、換座標
+const objs = /\.objs\.json$/i.test(src) ? JSON.parse(fs.readFileSync(src, 'utf8')).objects : readBlend(src);
 const parts = [];
-for (const b of B.blocks.filter(b => b.code === 'OB')) {
-  SC = b.scope; const o = R.readStruct('Object', b.off);
-  if (o.type !== 1) continue;                                 // 只要網格（燈、相機不要）
-  if (o.parent) console.warn('注意：', o.id.name, '有父物件，目前沒處理');
-  const me = meshes.get(o.data); if (!me) continue;
-  const name = o.id.name.slice(2);
-  if (/floor|ground|地板/i.test(name)) continue;
-  let g = { pos: me.pos, faces: me.faces };
-  let p = o.modifiers.first;
-  while (p) { const mb = blk(p), md = R.readStruct('ModifierData', mb.off);
-    if (md.type === 1) { const ss = R.readStruct('SubsurfModifierData', mb.off); for (let k = 0; k < Math.min(3, ss.renderLevels || ss.levels || 1); k++) g = subdivide(g.pos, g.faces); }
-    else console.warn('注意：', name, '的修改器', md.name, '（種類', md.type, '）沒處理');
-    p = md.next; }
+for (const o of objs) {
+  if (/floor|ground|地板/i.test(o.name)) continue;
+  let g = { pos: o.pos, faces: o.faces };
+  for (let k = 0; k < Math.min(3, o.subsurf || 0); k++) g = subdivide(g.pos, g.faces);
   const Rm = o.rotmode === 0 ? qm(o.quat) : em(o.rot);
   const w = [];
   for (let i = 0; i < g.pos.length; i += 3) {
     const v = [g.pos[i] * o.size[0], g.pos[i + 1] * o.size[1], g.pos[i + 2] * o.size[2]];
     w.push(...toThree([0, 1, 2].map(k => Rm[k][0] * v[0] + Rm[k][1] * v[1] + Rm[k][2] * v[2] + o.loc[k])));
   }
-  const mp = (me.mats[0] && mats.get(me.mats[0])) || { rgb: [.8, .8, .8], rough: .6 };
-  parts.push({ name, pos: w, faces: g.faces, color: mp.rgb, rough: mp.rough ?? .6 });
+  parts.push({ name: o.name, pos: w, faces: g.faces, color: o.color, rough: o.rough ?? .6 });
 }
 
 // ---- 4. 分骨頭、量關節 ----
