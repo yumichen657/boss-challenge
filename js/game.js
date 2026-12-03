@@ -3,7 +3,9 @@
 // =====================================================================
 // ---- 依網址的 ?id= 讀關卡 ----
 const LEVEL_ID = +new URLSearchParams(location.search).get('id') || 1;
-LEVEL = LEVELS.find(l => l.id === LEVEL_ID) || LEVELS[0];
+const VIEW = /[?&]view\b/.test(location.search);           // 網址加 ?view：角色欣賞（練習木樁＋角色資料＋3D 模型，js/gallery.js）
+LEVEL = VIEW ? { id: 0, name: '角色欣賞', boss: 'dummy', plats: [{ x: 160, y: 600, w: 260 }, { x: 560, y: 480, w: 300 }] }
+  : LEVELS.find(l => l.id === LEVEL_ID) || LEVELS[0];
 BD = BOSSES[LEVEL.boss];
 PLATS = LEVEL.plats || [];
 document.title = LEVEL.name;
@@ -243,12 +245,12 @@ function draw() {
   const sx = shake > 0 ? rand(-shake, shake) : 0, sy = shake > 0 ? rand(-shake, shake) : 0;
   g.save(); g.translate(sx, sy);
   if (impactT > 0) { const z = 1 + .07 * impactT / .1; g.translate(impactX, impactY); g.scale(z, z); g.translate(-impactX, -impactY); }   // 重擊瞬間鏡頭往打擊點推近
-  g.drawImage(BG, -20 - offX, -20, VW + 40 + offX * 2, VH + 40);
+  g.drawImage(BG, -20 - Math.max(0, offX), -20, VW + 40 + Math.max(0, offX) * 2, VH + 40);   // 角色欣賞拉近鏡頭時 offX 會是負的
   const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
   if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
     const [c0, c1] = BD.band || ['#9fb2d8', '#5d74a6'];      // Boss 檔案可以改地面延伸的顏色
     const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, c0); gb.addColorStop(1, c1);
-    g.fillStyle = gb; g.fillRect(-offX - 20, VH - 2, VW + offX * 2 + 40, bottomW - VH + 30);
+    const ox = Math.max(0, offX); g.fillStyle = gb; g.fillRect(-ox - 20, VH - 2, VW + ox * 2 + 40, bottomW - VH + 30);
   }
   // 背景的雪（遠的慢、近的快）；Boss 檔案可以關掉（noSnow）、或畫自己會動的背景（drawBack，例如雨、閃電）
   if (!BD.noSnow) for (const s of snow) {
@@ -278,7 +280,7 @@ function draw() {
   }
 
   if (state === 'title') {
-    drawCenterText([[LEVEL.name, 64, '#eef4ff', 130], [`第 ${LEVEL.id} 關・橫向動作 Boss 戰`, 20, '#9fb6e8', 170],
+    drawCenterText([[LEVEL.name, 64, '#eef4ff', 130], [VIEW ? '練習木樁・不會反擊，可以盡情試招' : `第 ${LEVEL.id} 關・橫向動作 Boss 戰`, 20, '#9fb6e8', 170],
       [isTouch ? '點一下畫面開始・下面的按鈕可以換角色' : `點一下畫面或按任意鍵開始・下面的按鈕（或 1～${Object.keys(CHARACTERS).length}）換角色`, 20, '#ffe7a8', 214],
       [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義・左上角 暫停' : 'A D 移動　空白 跳　左鍵 攻擊　右鍵 閃避　E 技能　Q 奧義　Esc 暫停', 14, '#c9d6f5', 244]]);
   } else {

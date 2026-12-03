@@ -259,12 +259,79 @@ function bake(id, P, ps) {
   return c;
 }
 
+// ---- 角色欣賞：在另一張畫布上用「透視鏡頭」看 3D 模型，可以拖曳旋轉 ----
+// getPose()：每一幀問外面要畫哪個姿勢（2D 骨架的角度），所以外面可以播動作
+const loadingP = {};
+function ensureModel(id) {                                         // 用到才載入（平常用圖片版的角色，模型不會先載入）
+  if (models[id]) return Promise.resolve(models[id]);
+  const cfg = CHARACTERS[id] && CHARACTERS[id].model;
+  if (!cfg || !renderer) return Promise.reject(new Error('沒有 3D 模型'));
+  if (!loadingP[id]) { M3D.loading[id] = true; loadingP[id] = load(id, cfg).finally(() => { M3D.loading[id] = false; }); }
+  return loadingP[id].then(() => models[id]);
+}
+async function viewer(id, canvas, getPose) {
+  const M = await ensureModel(id);
+  const vr = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  vr.setClearColor(0x000000, 0); vr.outputColorSpace = renderer.outputColorSpace;
+  const cam = new THREE.PerspectiveCamera(28, 1, .05, 100);
+  // 先擺站姿量模型的大小（只量身體，不算劍），鏡頭距離照模型高度算（模型多大都看得到全身）
+  applyPose(M, IDLE); M.vrm.update(0); M.outer.position.set(0, 0, 0); M.outer.scale.set(1, 1, 1); M.outer.rotation.set(0, 0, 0);
+  M.outer.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(M.vrm.scene), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const hgt = size.y, floorY = box.min.y;
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(hgt * .28, 40), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .28 }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = floorY + .002; scene.add(shadow);
+  let yaw = -.9, pitch = .08, drag = null, auto = true, alive = true, dist = 1;
+  const down = e => { drag = { x: e.clientX, y: e.clientY, yaw, pitch }; auto = false; canvas.setPointerCapture(e.pointerId); };
+  const move = e => { if (!drag) return; yaw = drag.yaw + (e.clientX - drag.x) * .012; pitch = clamp(drag.pitch + (e.clientY - drag.y) * .006, -.35, .6); };
+  const up = () => { drag = null; };
+  const wheel = e => { e.preventDefault(); dist = clamp(dist * (e.deltaY > 0 ? 1.1 : .9), .45, 1.6); };
+  canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('wheel', wheel, { passive: false });
+  let lt = performance.now();
+  const loop = now => {
+    if (!alive) return;
+    const dt = Math.min(.05, (now - lt) / 1000); lt = now;
+    if (auto) yaw += dt * .45;
+    const w = canvas.clientWidth, h = canvas.clientHeight, pr = Math.min(devicePixelRatio || 1, 2);
+    if (canvas.width !== Math.round(w * pr) || canvas.height !== Math.round(h * pr)) { vr.setPixelRatio(pr); vr.setSize(w, h, false); }
+    cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix();
+    const P = getPose(dt) || IDLE;
+    for (const k in models) models[k].outer.visible = k === id;
+    applyPose(M, P);
+    const em = M.vrm.expressionManager;                              // 偶爾眨眼
+    if (em) { M.blinkT -= dt; if (M.blinkT <= 0) { M.blink = .14; M.blinkT = 2 + Math.random() * 3; } M.blink = Math.max(0, M.blink - dt); em.setValue('blink', M.blink > 0 ? Math.sin(M.blink / .14 * Math.PI) : 0); em.setValue('sad', 0); }
+    M.outer.position.set(0, ((P.hy ?? IDLE.hy) - IDLE.hy) * -1 / M.s, 0); M.outer.scale.set(1, 1, 1); M.outer.rotation.set(0, yaw, 0);
+    M.vrm.update(dt);
+    if (M.sword) { const hand = M.vrm.humanoid.getRawBoneNode('rightHand'); M.outer.updateMatrixWorld(true); const v = hand.getWorldPosition(new THREE.Vector3()); M.inner.worldToLocal(v); M.sword.position.copy(v); M.sword.quaternion.copy(qP(-P.sw)); }
+    // 鏡頭：繞著角色轉（拖曳改 yaw、上下拖改 pitch、滾輪拉近拉遠）
+    const fit = hgt * .62 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * dist * Math.max(1, .75 / (w / Math.max(1, h)));
+    shadow.visible = true;
+    cam.position.set(0, mid.y + Math.sin(pitch) * fit, Math.cos(pitch) * fit); cam.lookAt(0, mid.y, 0);
+    vr.render(scene, cam);
+    shadow.visible = false;
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+  return {
+    close() {
+      alive = false; scene.remove(shadow); shadow.geometry.dispose(); shadow.material.dispose();
+      M.outer.rotation.set(0, 0, 0); M.outer.visible = false;
+      canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel);
+      vr.dispose();
+    },
+    spin(v) { auto = v; }
+  };
+}
+
 // ---- 對外的介面（給一般的 <script> 用）----
 window.M3D = {
   ready: () => !!(renderer && models[charId]),
   draw, blit, tint, snapshot, release,
   onCharChange: id => applyBones(id),
   bake, box: BOX, bones: id => models[id] && models[id].bone,
+  viewer, has: id => !!(renderer && CHARACTERS[id] && CHARACTERS[id].model),
   loading: {}
 };
 const LIVE = /[?&]live3d\b/.test(location.search);           // 網址加 ?live3d：即時 3D（算圖工具用）；不加：有算好的圖片就用圖片（js/sprites.js）

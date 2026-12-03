@@ -35,6 +35,10 @@
   .tip svg { width: 16px; height: 16px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
   .tip button { margin-left: auto; flex: none; background: none; border: none; color: var(--dim); font-size: 18px; cursor: pointer; padding: 0 4px; }
   .tip[hidden] { display: none; }
+  a.lv.gal { margin-bottom: 14px; display: flex; align-items: center; gap: 14px; background: linear-gradient(110deg, rgba(76,29,149,.55), rgba(16,24,52,.82) 70%); border-color: rgba(192,132,252,.55); }
+  a.lv.gal .ic { width: 42px; height: 42px; flex: none; border-radius: 12px; display: grid; place-items: center; background: rgba(192,132,252,.25); }
+  a.lv.gal svg { width: 24px; height: 24px; fill: none; stroke: #e9d5ff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  a.lv.gal small { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
 </style>
 </head>
 <body>
@@ -42,6 +46,8 @@
   <h1>Boss Challenge</h1>
   <p class="sub">橫向動作 Boss 戰・選一關開始（進去後再選角色）</p>
   <div class="tip" id="iosTip" hidden><span><b style="color:var(--gold)">iPhone 玩家：</b>Safari 不能直接全螢幕。點下方的「分享」<svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg>→「加入主畫面」，之後從主畫面的圖示打開，就是全螢幕、沒有網址列。<br>記得把手機的靜音開關關掉，才聽得到音效。</span><button aria-label="關閉">✕</button></div>
+  <a class="lv gal" href="game.html?view"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c.8-4.5 3.5-7 7-7s6.2 2.5 7 7"/><path d="M3 4l2 2M21 4l-2 2"/></svg></span>
+    <span><span class="id">GALLERY</span><span class="name">角色欣賞</span><small>看每個角色的介紹、3D 模型，在練習木樁上試招</small></span></a>
   <div class="grid" id="list"></div>
   <footer>手機請轉橫向遊玩。電腦：別用電腦</footer>
 </main>
