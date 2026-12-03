@@ -140,7 +140,8 @@ function updatePlayer(dt) {
     if (p.jumpBuf > 0 && (p.ground || p.coyote > 0)) { p.atk = null; p.vy = -JUMP; p.ground = false; p.coyote = 0; p.jumpBuf = 0; p.jumpHold = JUMP_MIN; p.airLift = true; SFX.jump(); dust(p.x + p.w / 2, p.y + p.h, 6); }
     else if (p.jumpBuf > 0 && p.jumps > 0) { p.atk = null; p.vy = -JUMP2; p.jumps--; p.jumpBuf = 0; p.jumpHold = JUMP_MIN; p.airLift = true; SFX.jump(); ring(p.x + p.w / 2, p.y + p.h, '200,225,255'); }
     if (!keys.jump && p.jumpHold <= 0 && p.vy < -JUMP_CUT) p.vy = -JUMP_CUT;   // 放開跳鍵就跳比較低（但起跳那 0.12 秒內不算）
-    p.vy += GRAV * dt;
+    if (airHang(p)) p.vy = 0; else p.vy += GRAV * dt;   // 空戰關卡：空中揮劍的一瞬間停在空中
+    updateAir(p, dt);                                    // 空戰關卡：上升氣流
     if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.dodgeT = DODGE_INV; p.dodged = false; SFX.dash(); }
     if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { skillInv(BURST_INV); if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
     if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
@@ -154,10 +155,78 @@ function updatePlayer(dt) {
   if (p.y + p.h >= GROUND) land = GROUND;
   else if (p.vy >= 0 && p.dropT <= 0) for (const pl of PLATS)        // 樓層只從上面落下才站得住
     if (p.x + p.w > pl.x + 4 && p.x < pl.x + pl.w - 4 && prevB <= pl.y + 1 && p.y + p.h >= pl.y) { land = pl.y; p.onPlat = pl; break; }
-  if (land !== null) { if (land === GROUND) p.onPlat = null; p.y = land - p.h; p.vy = 0; p.ground = true; p.jumps = 1; p.airLift = true; if (!wasGround) dust(p.x + p.w / 2, land, 4); }
+  if (land !== null) { if (land === GROUND) p.onPlat = null; p.y = land - p.h; p.vy = 0; p.ground = true; p.jumps = 1; p.airLift = true; p.bounces = 0; p.hangs = 0; if (!wasGround) dust(p.x + p.w / 2, land, 4); }
   else { if (wasGround) p.coyote = .1; p.ground = false; p.onPlat = null; }
 
   playerVisuals(dt);
+}
+// =====================================================================
+// 空戰（關卡設定 air，例如第 3 關雷鷹：沒有平台，改用這些方法在空中打）
+//   bounce：在空中砍中敵人 → 往上彈、補回二段跳（每次落地前最多 3 次；同一刀只彈一次）
+//   hang：空中揮劍的前 0.16 秒停在空中（往上衝的時候不會被打斷；每次落地前最多 3 次）
+//   updrafts：地上定時冒出上升氣流（先在地上捲起風的預兆），站進去會被吹上去、在頂端飄著
+// 狀態都存在 player 身上（重新開始自動清掉，錄影工具存檔／讀檔也會一起存）
+// =====================================================================
+const AIR_BOUNCE = 560, AIR_MAXB = 3, AIR_HANG = .16, AIR_MAXH = 3;
+function airBounce(atk) {
+  const p = player, A = LEVEL.air;
+  if (!A || !A.bounce || p.ground || atk.bounced || (p.bounces || 0) >= AIR_MAXB) return;
+  atk.bounced = true; p.bounces = (p.bounces || 0) + 1;
+  p.vy = Math.min(p.vy, -AIR_BOUNCE); p.jumps = 1;
+  ring(p.x + p.w / 2, p.y + p.h, '200,235,255');
+}
+function airHang(p) {
+  const A = LEVEL.air, k = p.atk;
+  if (!A || !A.hang || !k || p.ground || k.id === 'cast') return false;
+  if (k.hang === undefined) { k.hang = p.vy > -120 && (p.hangs || 0) < AIR_MAXH; if (k.hang) p.hangs = (p.hangs || 0) + 1; }   // 快到最高點或在往下掉才停（往上衝的時候不打斷）
+  return k.hang && k.t < AIR_HANG;
+}
+function updateAir(p, dt) {
+  const U = LEVEL.air && LEVEL.air.updrafts; if (!U) return;
+  const E = p.airEnv || (p.airEnv = { t: U.first, cols: [] });
+  E.t -= dt;
+  if (E.t <= 0) {                                        // 換一批氣流：從幾個位置裡挑 n 個（不挑上一批用過的）
+    E.t = U.every;
+    const old = E.cols.map(c => c.x), pool = U.xs.filter(x => !old.includes(x));
+    E.cols = [];
+    for (let i = 0; i < U.n && pool.length; i++) { const k = Math.floor(Math.random() * pool.length); E.cols.push({ x: pool.splice(k, 1)[0], t: 0 }); }
+  }
+  const cx = p.x + p.w / 2;
+  for (const c of E.cols) {
+    c.t += dt;
+    const on = c.t > U.warn && c.t < U.warn + U.life;
+    if (!on || Math.abs(cx - c.x) > U.w / 2 || p.dashT > 0) continue;
+    const lift = clamp((p.y - U.top) / 140, 0, 1);       // 越接近頂端吹越小 → 在頂端附近飄著
+    const cap = -520 * lift - 40;                       // 往上吹到這個速度為止（本來就往上衝得更快就不管，例如剛起跳）
+    if (p.vy > cap) p.vy = Math.max(p.vy - (GRAV + 1500 * lift) * dt, cap);
+    if (p.vy > 60) p.vy = 60;                            // 在氣流裡往下掉得很慢
+    if (!c.used) { c.used = true; p.jumps = 1; }          // 進氣流補回二段跳（每道氣流一次）
+    p.ground = false;
+  }
+}
+function drawAir() {                                     // 畫上升氣流（在角色後面）
+  const U = LEVEL.air && LEVEL.air.updrafts, E = player && player.airEnv; if (!U || !E) return;
+  for (const c of E.cols) {
+    const w = U.w;
+    if (c.t < U.warn) {                                  // 預兆：地上捲起一圈風、往上冒幾道細線
+      const k = c.t / U.warn;
+      g.strokeStyle = `rgba(200,235,255,${.25 + .45 * k})`; g.lineWidth = 2;
+      for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(c.x, GROUND - 6 - i * 10 * k, w * (.25 + .2 * i) * (.6 + .4 * k), 5 + i * 2, 0, timer * 6 + i, timer * 6 + i + 4.2); g.stroke(); }
+      if (Math.random() < .5) parts.push({ x: c.x + rand(-w / 3, w / 3), y: GROUND - 4, vx: rand(-20, 20), vy: rand(-260, -160) * k, life: .4, max: .4, c: '200,235,255', r: rand(1, 2) });
+      continue;
+    }
+    const left = U.warn + U.life - c.t; if (left <= 0) continue;
+    const a = Math.min(1, (c.t - U.warn) / .2, left / .4);
+    const gr = g.createLinearGradient(0, U.top - 80, 0, GROUND);
+    gr.addColorStop(0, 'rgba(190,230,255,0)'); gr.addColorStop(.35, `rgba(190,230,255,${.13 * a})`); gr.addColorStop(1, `rgba(190,230,255,${.22 * a})`);
+    g.fillStyle = gr; g.fillRect(c.x - w / 2, U.top - 80, w, GROUND - U.top + 80);
+    g.strokeStyle = `rgba(225,245,255,${.55 * a})`; g.lineWidth = 2;   // 往上飄的風線
+    for (let i = 0; i < 6; i++) {
+      const ph = (timer * 1.6 + i / 6) % 1, y = GROUND - ph * (GROUND - U.top + 40), x = c.x + Math.sin(timer * 3 + i * 2.1) * w * .32;
+      g.globalAlpha = Math.sin(ph * PI); g.beginPath(); g.moveTo(x, y + 26); g.quadraticCurveTo(x + 6, y + 12, x, y); g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
 }
 function playerVisuals(dt) {
   const p = player;

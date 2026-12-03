@@ -204,7 +204,7 @@ function updateAttack(dt) {
     const hb = { x: p.face > 0 ? p.x + p.w - 10 : p.x + 10 - w, y: p.y + dy, w, h };
     for (const t of allTargets()) {                   // Boss 本體和分身都打得到（同一刀對每個目標只算一次）
       if ((atk.hit[i] || []).includes(t) || !overlap(hb, t)) continue;
-      (atk.hit[i] = atk.hit[i] || []).push(t); hitTarget(t, dmg, hb); hitFX(hb, A.heavy, t);
+      (atk.hit[i] = atk.hit[i] || []).push(t); hitTarget(t, dmg, hb); hitFX(hb, A.heavy, t); airBounce(atk);   // 空戰關卡：空中砍中會彈起來
     }
     if (BD.slashHazards) BD.slashHazards(hb);           // 打碎 Boss 丟出來的東西（由 Boss 檔案決定哪些打得碎）
   });
