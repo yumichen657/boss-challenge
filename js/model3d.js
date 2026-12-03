@@ -70,8 +70,18 @@ async function loadParts(cfg) {
     eyes.forEach(m => { m.position.sub(c); eyeG.add(m); });
   }
   const get = n => bones[n] || null;
+  // 模型自己的武器（轉檔時放在 data.weapon：已經轉成遊戲的劍的方向，握的地方在原點）
+  let weapon = null;
+  if (data.weapon) {
+    weapon = new THREE.Group();
+    for (const p of data.weapon) {
+      const pos = b64(p.pos, Float32Array), idx = b64(p.idx, p.n > 65535 ? Uint32Array : Uint16Array);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+      weapon.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(p.color[0], p.color[1], p.color[2], THREE.LinearSRGBColorSpace), roughness: p.rough, metalness: .35, side: THREE.DoubleSide })));
+    }
+  }
   return {
-    scene,
+    scene, weapon,
     humanoid: { getNormalizedBoneNode: get, getRawBoneNode: get, resetNormalizedPose() { for (const n in bones) bones[n].quaternion.identity(); } },
     expressionManager: { setValue(k, v) { if (k === 'blink' && eyeG) eyeG.scale.y = Math.max(.1, 1 - v); } },
     update() {}
@@ -107,7 +117,7 @@ async function load(id, cfg) {
   vrm.scene.position.set(-hips.x, -hips.y + ft.y, -hips.z);         // 髖部對到原點；再往上抬「腳踝高度」，腳底才會踩在地上（2D 的腳是腳踝的位置）
   M.inner.rotation.y = THREE.MathUtils.degToRad(cfg.yaw ?? 75);
   M.inner.add(vrm.scene); M.outer.add(M.inner);
-  if (cfg.sword !== false) { M.sword = makeSword(cfg, s); M.inner.add(M.sword); }
+  if (cfg.sword !== false) { M.sword = vrm.weapon || makeSword(cfg, s); M.inner.add(M.sword); }   // 模型有自己的劍就用模型的
   M.outer.visible = false; scene.add(M.outer);
   models[id] = M;
   if (typeof charId !== 'undefined' && charId === id) applyBones(id);

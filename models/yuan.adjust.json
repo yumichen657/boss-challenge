@@ -1,0 +1,27 @@
+{
+  "說明": "紫鳶（yuan.blend）轉進遊戲時的修正。座標：y 朝上、角色面向 +z、角色的左手在 +x（mirrorX＝右邊照鏡像做一份）",
+  "weapon": "Weapon_OneHanded_Sword",
+  "headPart": "Char_Head_Base",
+  "hipY": 0.8,
+  "neckY": 1.29,
+  "ops": [
+    { "註": "裙擺的金邊：原本是直立的圓環 → 轉平、縮到跟裙擺一樣大", "match": "Outfit_Skirt_HemTrim", "rotate": { "axis": [1, 0, 0], "deg": -90 }, "scale": [0.66, 1, 0.66] },
+    { "註": "大腿的環：轉平，套在大腿上", "match": "Leg_GarterRing_*", "rotate": { "axis": [1, 0, 0], "deg": -90 } },
+    { "註": "護肩的金邊：轉平，圍在護肩下緣", "match": "Armor_Shoulder_GoldRim_*", "rotate": { "axis": [1, 0, 0], "deg": -85 } },
+    { "註": "靴筒往下接到鞋子（原本中間有一段空的）", "match": "Boot_Upper_*", "fitY": [0.07, 0.506] },
+    { "註": "手套移到新的手腕", "match": "Hand_Glove_*", "moveTo": [0.268, 0.715, 0], "mirrorX": true }
+  ],
+  "arm": { "left": { "shoulder": [0.19, 1.235, 0], "elbow": [0.235, 0.99, 0], "wrist": [0.265, 0.755, 0] } },
+  "add": [
+    { "註": "原本手臂只有一段 → 做上臂＋前臂（顏色跟原本的手臂一樣）", "name": "upper sleeve", "tube": [[0.19, 1.235, 0], [0.235, 0.99, 0], 0.045, 0.04], "colorOf": "Arm_Forearm_L", "mirrorX": true },
+    { "name": "forearm", "tube": [[0.235, 0.99, 0], [0.265, 0.765, 0], 0.04, 0.036], "colorOf": "Arm_Forearm_L", "mirrorX": true },
+    { "註": "金色護腕", "name": "forearm cuff", "tube": [[0.259, 0.805, 0], [0.266, 0.762, 0], 0.047, 0.05], "colorOf": "Armor_Gauntlet_Cuff_L", "mirrorX": true }
+  ],
+  "removeAfter": ["Arm_Forearm_*", "Armor_Gauntlet_Cuff_*"],
+  "bones": {
+    "Armor_Belt_*": "hips", "Boot_Upper_*": "LowerLeg", "Boot_Cuff_Gold_*": "LowerLeg", "Boot_KneePlate_*": "LowerLeg",
+    "Boot_FootUpper_*": "Foot", "Boot_Sole_*": "Foot", "Leg_*": "UpperLeg", "Body_*": "hips",
+    "Armor_HipGuard*": "hips", "Armor_Shoulder*": "UpperArm", "Hand_Glove_*": "Hand",
+    "Hair_*": "head", "Char_Choker_Ribbon": "neck", "Char_Neck_Column": "neck", "Outfit_Cape_Back": "chest"
+  }
+}

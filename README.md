@@ -216,7 +216,7 @@ Boss 檔案整個包在 `(() => { ... })()` 裡，所以裡面的函式名稱可
 紫鳶現在的樣子是自己用 Blender 做的模型（`models/yuan.blend`），不用另外裝 Blender 就能轉進遊戲：
 
 ```
-node tools/blend-to-model.js models/yuan.blend models/yuan.json
+node tools/blend-to-model.js models/yuan.blend models/yuan.json models/yuan.adjust.json
 ```
 
 1. 讀 .blend 檔（Blender 3.0 以後的存檔是壓縮過的，會先解壓）裡每個零件的位置、形狀、顏色；
@@ -228,6 +228,23 @@ node tools/blend-to-model.js models/yuan.blend models/yuan.json
 4. 遊戲用 `js/model3d.js` 照 2D 骨架的角度轉這些骨頭；名字有 `eye`／`iris`／`pupil` 的零件會眨眼。
 
 改了模型之後：存檔 → 跑上面那行 → 再跑下面「圖片版」的算圖指令。
+
+轉檔工具也看得懂：
+- **父物件**（例如整個角色掛在一個空物件底下）：會照父子關係算出每個零件的位置。
+- **節點材質**：顏色讀 Principled BSDF 的 Base Color（沒有節點才用「視窗顏色」）。
+- **武器**：修正檔寫 `"weapon": "武器的父物件名字"`，那一組零件會變成角色手上的劍（取代遊戲內建的 3D 劍）。
+- 「導角（Bevel）」修改器只影響邊緣細節，會略過；已經很細的零件不會再細分（檔案才不會太大）。
+
+**修正檔**（選用，`models/yuan.adjust.json`）：模型有些地方要調整才能在遊戲裡動，就寫在這裡，不用改 .blend：
+
+```
+node tools/blend-to-model.js models/yuan.blend models/yuan.json models/yuan.adjust.json
+```
+
+可以寫：`bones`（指定零件跟哪根骨頭，`*` 是萬用字元）、`ops`（轉 rotate／縮放 scale／拉長 fitY／移動 moveTo）、
+`add`（新增圓柱零件，例如補上臂）、`removeAfter`（拿掉零件）、`arm`（直接給肩膀、手肘、手腕的位置）、
+`hipY`／`neckY`（髖部、脖子的高度）、`headPart`（哪個零件是臉）。座標：y 朝上、角色面向 +z、角色的左手在 +x。
+現在的紫鳶（粉紅頭髮的劍士）用這個檔案：補上手臂（原本只有一段）、把裙擺和大腿的圓環轉平、靴子接到鞋子。
 模型要「一個零件一個物件」、不要用骨架（Armature）；目前只看「細分曲面」這個修改器。
 
 ### 用程式在 Blender 裡做角色（tools/blender/make_character.py）
