@@ -24,7 +24,7 @@ const qcx = q => q.x + q.w / 2, qcy = q => q.y + q.h / 2;
 const other = q => q === boss ? boss.moon : boss;
 const up = q => !q.fallen && !q.dead;
 const K = q => (stage() === 2 ? .85 : 1) * (up(other(q)) ? 1 : .72);   // 第二階段、另一隻倒下時：出招變快
-function setQ(q, st, t) { q.st = st; q.t = t; q.tMax = t; q.sub = 0; }
+function setQ(q, st, t) { t = teleTime(st, t); q.st = st; q.t = t; q.tMax = t; q.sub = 0; }   // 前搖拉長（js/telegraph.js）
 function faceQ(q) { q.face = pcx() > qcx(q) ? 1 : -1; }
 
 function create() {

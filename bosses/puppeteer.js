@@ -23,7 +23,7 @@ function create() {
     pups: [pup('sword', 700), pup('cannon', 1180)] };
 }
 const alive = q => q.st !== 'down' && q.st !== 'rise';
-function setP(q, st, t) { q.st = st; q.t = t; q.tMax = t; }
+function setP(q, st, t) { t = teleTime(st, t); q.st = st; q.t = t; q.tMax = t; }   // 木偶的前搖也拉長（js/telegraph.js）
 function faceTo(q) { q.face = pcx() > q.x + q.w / 2 ? 1 : -1; }
 
 // ---------------------------------------------------------------------

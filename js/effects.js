@@ -2,17 +2,20 @@
 // 特效：打擊特效、墨水、火花、光芒、閃電、粒子、發光層（Bloom）
 // =====================================================================
 // ---- 打擊特效：墨水噴濺、斬擊線、衝擊幀 ----
+// 近戰特效的大小、數量、亮度：原本太大，會擋住 Boss 的前搖 → 縮小（改這三個數字就能整體調整）
+const FXS = .6, FXN = .5, FXA = .7;
+const fxn = n => Math.max(1, Math.round(n * FXN));
 let impactT = 0, impactX = 0, impactY = 0;
 function hitFX(hb, heavy, target) {
   const b = target || boss, p = player;
   const x = clamp(hb.x + hb.w / 2, b.x + 10, b.x + b.w - 10), y = clamp(hb.y + hb.h / 2, b.y + 20, b.y + b.h - 10);
-  inkSplash(x, y, p.face, heavy ? 34 : 14, heavy);
+  inkSplash(x, y, p.face, fxn(heavy ? 34 : 14), heavy);
   // 火花往打擊方向噴、十字光芒、衝擊波圈、亮晶晶
-  spark(x, y, heavy ? 36 : 14, TH().main, heavy ? 1100 : 750, heavy ? 1.1 : .8, p.face < 0 ? PI : 0);
-  spark(x, y, heavy ? 10 : 4, '255,255,255', 500, PI);
-  flare(x, y, heavy ? 150 : 70, TH().main, heavy ? .3 : .18);
+  spark(x, y, fxn(heavy ? 36 : 14), TH().main, (heavy ? 1100 : 750) * .75, heavy ? 1.1 : .8, p.face < 0 ? PI : 0);
+  spark(x, y, fxn(heavy ? 10 : 4), '255,255,255', 380, PI);
+  flare(x, y, (heavy ? 150 : 70) * FXS, TH().main, heavy ? .3 : .18);
   if (heavy) { parts.push({ ring: true, big: true, x, y, life: .35, max: .35, c: TH().main }); parts.push({ ring: true, big: true, x, y, life: .5, max: .35, c: '255,255,255' }); }
-  for (let i = 0; i < (heavy ? 10 : 4); i++) glint(x + rand(-30, 30), y + rand(-30, 30), TH().main, rand(-80, 80), rand(-120, -20), rand(.3, .6));
+  for (let i = 0; i < fxn(heavy ? 10 : 4); i++) glint(x + rand(-30, 30), y + rand(-30, 30), TH().main, rand(-80, 80), rand(-120, -20), rand(.3, .6));
   parts.push({ cut: true, x, y, ang: (heavy ? 0 : rand(-.7, .7)) + (p.face < 0 ? PI : 0), len: heavy ? 320 : 170, life: heavy ? .22 : .14, max: heavy ? .22 : .14 });
   hitstop = Math.max(hitstop, heavy ? .14 : .06); shake = Math.max(shake, heavy ? 15 : 5);
   animHitFX(x, y, heavy);                                // 動畫風特效（墨焰、碎片、長刺、劍雨…）
@@ -207,7 +210,7 @@ function drawParts(glow) {
       g.beginPath(); g.ellipse(0, 0, q.r * (1 + sp / 260), q.r * (.55 + .25 * Math.sin(q.seed)), 0, 0, 7); g.fill(); g.restore(); continue;
     }
     if (q.cut) {                                         // 斬擊線：一條很細很長、中間粗兩頭尖的線
-      const k = 1 - q.life / q.max, L = q.len * (.35 + .65 * Math.min(1, k * 4)), w = 6 * (1 - k) + 1;
+      const k = 1 - q.life / q.max, L = q.len * FXS * (.35 + .65 * Math.min(1, k * 4)), w = 4 * (1 - k) + 1;
       g.save(); g.translate(q.x, q.y); g.rotate(q.ang); g.globalAlpha = 1 - k * k;
       g.fillStyle = `rgb(${TH().main})`; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w); g.lineTo(L / 2, 0); g.lineTo(0, w); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w * .4); g.lineTo(L / 2, 0); g.lineTo(0, w * .4); g.fill();
@@ -245,19 +248,19 @@ function swingFX(atk, A, i) {
   if (Math.abs(a1 - a0) < .6) {                           // 角度幾乎沒變＝突刺：射出巨大刀芒
     const [hx, hy] = p.J.aH, th = ang(a1);
     parts.push({ pillar: true, x: hx, y: hy, ang: th, len: A.heavy ? 380 : 240, w: A.heavy ? 34 : 22, life: .3, max: .3, c: TH().main });
-    for (let k = 0; k < 3; k++) parts.push({ spike: true, x: hx + Math.cos(th) * 140, y: hy + Math.sin(th) * 140 + rand(-26, 26), ang: th + rand(-.06, .06), len: rand(260, 420), w: rand(2, 4), life: .18, max: .18 });
+    for (let k = 0; k < 1; k++) parts.push({ spike: true, x: hx + Math.cos(th) * 140, y: hy + Math.sin(th) * 140 + rand(-26, 26), ang: th + rand(-.06, .06), len: rand(260, 420), w: rand(2, 4), life: .18, max: .18 });
     return;
   }
-  const [sx, sy] = p.J.sh, R = (BONE.ua + BONE.fa + BONE.sw) * (A.heavy ? 2.3 : 1.85);
+  const [sx, sy] = p.J.sh, R = (BONE.ua + BONE.fa + BONE.sw) * (A.heavy ? 1.55 : 1.25);   // 月牙：比角色大一點就好（原本 1.85～2.3 倍太大）
   const str = Array.from({ length: 16 }, () => ({ r: rand(.5, 1), u0: rand(0, .5), u1: rand(.55, 1), w: rand(.6, 1.8), a: rand(.3, .9), dark: Math.random() < .35 }));
-  parts.push({ swoosh: true, x: sx, y: sy, r: R, a0: ang(a0), a1: ang(a1), life: .28, max: .28, c: TH().main, str });
+  parts.push({ swoosh: true, x: sx, y: sy, r: R, a0: ang(a0), a1: ang(a1), life: .22, max: .22, c: TH().main, str });
 }
 // 打中時的額外特效
 function animHitFX(x, y, heavy) {
   const p = player, dir = p.face < 0 ? PI : 0;
-  inkFlame(x, y, heavy ? 9 : 5, heavy);
-  for (let i = 0; i < (heavy ? 14 : 6); i++) debris(x, y, dir);
-  for (let i = 0; i < (heavy ? 5 : 2); i++) parts.push({ spike: true, x: x + rand(-20, 20), y: y + rand(-20, 20), ang: dir + rand(-.5, .5) + (Math.random() < .3 ? PI / 2 : 0), len: rand(heavy ? 380 : 220, heavy ? 620 : 340), w: rand(2, heavy ? 5 : 3), life: heavy ? .2 : .14, max: heavy ? .2 : .14 });
+  inkFlame(x, y, fxn(heavy ? 9 : 5), heavy);
+  for (let i = 0; i < fxn(heavy ? 14 : 6); i++) debris(x, y, dir);
+  for (let i = 0; i < (heavy ? 2 : 1); i++) parts.push({ spike: true, x: x + rand(-20, 20), y: y + rand(-20, 20), ang: dir + rand(-.5, .5) + (Math.random() < .3 ? PI / 2 : 0), len: rand(heavy ? 380 : 220, heavy ? 620 : 340), w: rand(2, heavy ? 5 : 3), life: heavy ? .2 : .14, max: heavy ? .2 : .14 });
   if (heavy) {
     const gy = floorBelow(x, y);
     parts.push({ crack: true, lines: makeCrack(x, gy), life: .8, max: .8 });
@@ -268,7 +271,7 @@ function inkFlame(x, y, n, big) {                         // 墨焰：一束束�
   const up = -PI / 2, dir = player.face < 0 ? PI : 0;
   const tongues = Array.from({ length: n }, () => {
     const a = Math.random() < .6 ? up + rand(-.9, .9) : dir + rand(-.8, .8);
-    return { a, len: rand(40, big ? 150 : 95), w: rand(7, big ? 20 : 13), bend: rand(-1, 1), ph: rand(0, 6) };
+    return { a, len: rand(40, big ? 150 : 95) * FXS, w: rand(7, big ? 20 : 13) * FXS, bend: rand(-1, 1), ph: rand(0, 6) };
   });
   parts.push({ flame: true, x, y, tongues, life: big ? .55 : .4, max: big ? .55 : .4, c: TH().main, d: TH().deep });
 }
@@ -292,8 +295,8 @@ function makeCrack(x, gy) {                               // 地面裂痕：往�
   return lines;
 }
 function swordRain(x, gy) {                               // 劍雨：一排白劍從天上插進地面
-  for (let k = 0; k < 7; k++) {
-    const sx = x + (k - 3) * rand(34, 50) + rand(-10, 10);
+  for (let k = 0; k < 4; k++) {                           // 4 把（原本 7 把太多）
+    const sx = x + (k - 1.5) * rand(34, 50) + rand(-10, 10);
     parts.push({ fsword: true, x: sx, y: -60 - k * 40, gy: floorBelow(sx, gy - 20) + rand(4, 14), vy: 2600, tilt: rand(-.25, .25), life: 1.1 + k * .03, max: 1.1, delay: k * .035, c: TH().main });
   }
 }
@@ -314,7 +317,7 @@ function drawAnimPart(q, glow) {
     g.save(); g.translate(q.x, q.y);
     for (let i = 0; i < n; i++) {
       const u0 = i / n * head, u1 = (i + 1) / n * head, w = Math.pow((i + 1) / n, 1.4);   // 尾巴細、頭粗
-      const ri = q.r * (1 - .5 * w), al = k * (.2 + .8 * w);
+      const ri = q.r * (1 - .5 * w), al = k * (.2 + .8 * w) * FXA;
       const t0 = q.a0 + dth * u0, t1 = q.a0 + dth * u1;
       g.fillStyle = glow ? `rgba(${q.c},${al})` : `rgba(255,255,255,${al * .92})`;
       g.beginPath(); g.arc(0, 0, q.r, t0, t1, dth < 0); g.arc(0, 0, ri, t1, t0, dth >= 0); g.closePath(); g.fill();
@@ -330,7 +333,7 @@ function drawAnimPart(q, glow) {
     g.restore(); return true;
   }
   if (q.pillar) {                                         // 巨大刀芒：從手往前射出的白色長刀形
-    const grow = EASE.out(Math.min(1, age / (q.max * .2))), L = q.len * grow, w = q.w * (.3 + .7 * k);
+    const grow = EASE.out(Math.min(1, age / (q.max * .2))), L = q.len * FXS * grow, w = q.w * FXS * (.3 + .7 * k);
     g.save(); g.translate(q.x, q.y); g.rotate(q.ang);
     const sh = (col, s) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, -w * s * .5); g.lineTo(L * .82, -w * s); g.lineTo(L, 0); g.lineTo(L * .82, w * s); g.lineTo(0, w * s * .5); g.closePath(); g.fill(); };
     if (glow) sh(`rgba(${q.c},${k})`, 1.4);
@@ -338,7 +341,7 @@ function drawAnimPart(q, glow) {
     g.restore(); return true;
   }
   if (q.spike) {                                          // 白色長刺：又細又長、兩頭尖
-    const L = q.len * (.3 + .7 * Math.min(1, age / (q.max * .3))), w = q.w * (k * .8 + .2);
+    const L = q.len * FXS * (.3 + .7 * Math.min(1, age / (q.max * .3))), w = q.w * (k * .8 + .2);
     g.save(); g.translate(q.x, q.y); g.rotate(q.ang);
     g.fillStyle = glow ? `rgba(255,255,255,${k * .6})` : `rgba(255,255,255,${Math.min(1, k * 1.5)})`;
     g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w); g.lineTo(L / 2, 0); g.lineTo(0, w); g.closePath(); g.fill();

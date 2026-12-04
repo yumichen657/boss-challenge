@@ -75,8 +75,8 @@ function hitTarget(t, dmg, hb, fromSkill) {
   texts.push({ x: hx + rand(-12, 12), y: hy - 10, t: .7, m: .7, s: String(dmg), big: fromSkill, col: fromSkill ? '255,214,107' : '255,190,200' });
   if (t.hp <= 0 && BD.targetDown) BD.targetDown(t);
 }
-function setBoss(st, t) {   // 切換 Boss 的狀態（動作）與持續時間
-  boss.st = st; boss.t = t; boss.tMax = t; boss.sub = 0; }
+function setBoss(st, t) {   // 切換 Boss 的狀態（動作）與持續時間；前搖會被拉長、最少 0.5 秒（js/telegraph.js）
+  t = teleTime(st, t); boss.st = st; boss.t = t; boss.tMax = t; boss.sub = 0; }
 // ---------------------------------------------------------------------
 // 繪圖
 // ---------------------------------------------------------------------
@@ -259,24 +259,27 @@ function draw() {
   }
   if (BD.drawBack) BD.drawBack();
   drawPlats();
-  if (state !== 'title') { BD.drawHazards(); BD.draw(); drawLock(); drawAir(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); if (BD.drawFront) BD.drawFront(); }   // drawFront：Boss 蓋在最上面的畫面效果（例如領域的暗角）
+  if (state !== 'title') { BD.drawHazards(); drawTeleBack(); const tr = teleTransform(); BD.draw(); if (tr) g.restore(); drawTeleFlash(); drawTeleFront(); drawLock(); drawAir(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); if (BD.drawFront) BD.drawFront(); }   // drawFront：Boss 蓋在最上面的畫面效果（例如領域的暗角）
   g.restore();
   drawGlowLayer(sx, sy);                                 // 發光層疊上去
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
   if (flash > 0) { g.fillStyle = `rgba(255,60,90,${flash * .8})`; g.fillRect(0, 0, SW, SH); }
   // 衝擊幀：前半段整個畫面顏色反轉，後半段粉紅色＋放射狀的集中線
   if (impactT > 0) {
-    const sc = toScreen({ x: impactX, y: impactY, w: 0, h: 0 }), inv = impactT > .05;
-    if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.fillRect(0, 0, SW, SH); g.globalCompositeOperation = 'source-over'; }
-    else { g.fillStyle = `rgba(${TH().main},.25)`; g.fillRect(0, 0, SW, SH); }
-    g.strokeStyle = inv ? '#000' : '#fff';                 // 同心圓（影片裡的靶心衝擊）
-    for (const [r, w] of [[40, 10], [95, 6], [170, 14]]) { g.lineWidth = w * UIU; g.beginPath(); g.arc(sc.x, sc.y, r * UIU * (1.6 - impactT / .1 * .6), 0, 7); g.stroke(); }
+    // 衝擊幀：只在打中的地方附近（原本整個畫面反色＋速度線拉到螢幕邊，會擋住 Boss 的前搖）
+    const sc = toScreen({ x: impactX, y: impactY, w: 0, h: 0 }), inv = impactT > .05, R = 100 * UIU;
+    g.save(); g.beginPath(); g.arc(sc.x, sc.y, R * 2, 0, TAU); g.clip();
+    if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.beginPath(); g.arc(sc.x, sc.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+    else { g.fillStyle = `rgba(${TH().main},.25)`; g.beginPath(); g.arc(sc.x, sc.y, R, 0, TAU); g.fill(); }
+    g.strokeStyle = inv ? '#000' : '#fff';                 // 同心圓（靶心衝擊）
+    for (const [r, w] of [[20, 5], [46, 4], [80, 7]]) { g.lineWidth = w * UIU; g.beginPath(); g.arc(sc.x, sc.y, r * UIU * (1.6 - impactT / .1 * .6), 0, 7); g.stroke(); }
     g.fillStyle = inv ? 'rgba(0,0,0,.85)' : 'rgba(255,255,255,.8)';
-    for (let i = 0; i < 26; i++) {
-      const a = i / 26 * TAU + rand(-.08, .08), r0 = rand(70, 140), r1 = Math.max(SW, SH), w = rand(.006, .02);
+    for (let i = 0; i < 18; i++) {
+      const a = i / 18 * TAU + rand(-.08, .08), r0 = rand(40, 70) * UIU, r1 = 200 * UIU, w = rand(.01, .03);
       g.beginPath(); g.moveTo(sc.x + Math.cos(a) * r0, sc.y + Math.sin(a) * r0);
       g.lineTo(sc.x + Math.cos(a - w) * r1, sc.y + Math.sin(a - w) * r1); g.lineTo(sc.x + Math.cos(a + w) * r1, sc.y + Math.sin(a + w) * r1); g.fill();
     }
+    g.restore();
   }
 
   if (state === 'title') {
