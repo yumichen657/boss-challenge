@@ -239,7 +239,21 @@ function pickChar(id) {
   charBtn.style.setProperty('--c', CHARACTERS[id].main); charBtn.querySelector('.nm').textContent = CHARACTERS[id].name;
 }
 pickChar(charId);
-cards.forEach(c => c.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); pickChar(c.dataset.c); audioInit(); openChars(false); }));   // 選好就關掉面板，再點畫面開始
+// 角色卡：手指「點一下」才選（按下和放開在同一張卡上、中間沒有滑動）；手指按住左右滑＝捲動角色列表
+// 以前一按下就選 → 手機想滑動看後面的角色，一碰到就選走了
+let cardTap = null;
+cards.forEach(c => {
+  c.addEventListener('pointerdown', e => { e.stopPropagation(); cardTap = { c, id: e.pointerId, x: e.clientX, y: e.clientY, sl: charCards.scrollLeft }; });
+  c.addEventListener('pointerup', e => {
+    e.stopPropagation();
+    const t = cardTap; cardTap = null;
+    if (!t || t.c !== c || t.id !== e.pointerId) return;
+    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) > 12 || Math.abs(charCards.scrollLeft - t.sl) > 6) return;   // 有滑動＝在捲動，不是選角色
+    pickChar(c.dataset.c); audioInit(); openChars(false);   // 選好就關掉面板，再點畫面開始
+  });
+  c.addEventListener('pointercancel', () => { cardTap = null; });   // 瀏覽器開始捲動時會取消這次按壓
+});
+charCards.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { charCards.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });   // 電腦：滑鼠滾輪也可以左右捲
 charBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); openChars(true); });
 document.getElementById('charClose').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openChars(false); });
 charSel.addEventListener('pointerdown', e => { if (e.target === charSel) { e.preventDefault(); openChars(false); } });   // 點面板外面也會關掉

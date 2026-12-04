@@ -82,7 +82,7 @@ document.addEventListener('fullscreenchange', () => setTimeout(() => { fit(); me
 document.addEventListener('webkitfullscreenchange', () => setTimeout(() => { fit(); measureBtns(); }, 80));   // iPad 的 Safari
 // iPhone 的 Safari 不理會 user-scalable=no：兩根手指同時按（搖桿＋按鈕）會整頁縮放，雙擊也會放大 → 擋掉
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
-document.addEventListener('touchmove', e => { if (!e.target.closest('.pm-panel')) e.preventDefault(); }, { passive: false });   // 暫停選單可以捲動，其他地方不行
+document.addEventListener('touchmove', e => { if (!e.target.closest('.pm-panel, #charCards')) e.preventDefault(); }, { passive: false });   // 暫停選單、角色列表可以捲動，其他地方不行
 document.addEventListener('dblclick', e => e.preventDefault(), { passive: false });
 
 

@@ -91,7 +91,8 @@
   .cs-box { max-width: calc(100vw - 24px); }
   .cs-head { display: flex; justify-content: space-between; align-items: center; color: #ffe7a8; font: 900 clamp(16px, calc(var(--vh) * 3.6), 26px) "Noto Sans TC", system-ui, sans-serif; margin-bottom: 10px; }
   .cs-head button { width: 38px; height: 38px; border-radius: 10px; border: 2px solid rgba(255,255,255,.3); background: rgba(10,14,30,.8); color: #fff; font-size: 18px; cursor: pointer; }
-  #charCards { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding: 4px; }
+  #charCards { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; padding: 4px; touch-action: pan-x; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; }   /* 手機：手指左右滑可以捲動 */
+  #charCards .card { scroll-snap-align: start; user-select: none; -webkit-user-select: none; }
   #charSel[hidden] { display: none; }
   .card { flex: none; width: clamp(150px, calc((100vw - 96px) / 5), 270px); padding: 10px 14px; border-radius: 12px; background: rgba(10,14,30,.78); border: 2px solid rgba(255,255,255,.22);
     color: #eaf0ff; font-family: "Noto Sans TC", system-ui, sans-serif; cursor: pointer; transition: transform .1s, border-color .15s, box-shadow .15s; }
