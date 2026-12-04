@@ -344,7 +344,7 @@ function skyAttack(a) {
   if (a === 'aqi') { const [lx, ly] = lead(.35), an = Math.atan2(ly - cy(), lx - cx()); fireQi(an); b.volley = { t: .22, a: an + .19 }; skyRecover(); spawnShades('qi', -.2); }   // 兩波交錯的劍氣
   else if (a === 'adive') {                               // 俯衝到主角的位置
     b.left = 1; b.dx = lead(.2)[0]; b.dy = Math.min(GROUND, player.y + player.h + 20); b.face = b.dx > cx() ? 1 : -1;
-    b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash(); spawnShades('dash', -.2);
+    b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash(); spawnShades('dash', .45);   // 影子晚本體一拍（原本 -.2：本體剛衝完、你剛閃完，影子就到了，躲不掉）
   }
   else if (a === 'arain') skyRecover();
   else if (a === 'iai') iaiStrike(GROUND - 26);
@@ -380,6 +380,8 @@ function updateShade(h, dt) {
   if (h.ph === 'wind') {
     h.alpha = Math.min(.85, h.alpha + dt * 4); h.face = pcx() > h.x ? 1 : -1;
     if (h.kind === 'qi') { const [lx, ly] = lead(.3); h.aim = Math.atan2(ly - (h.y - 70), lx - h.x); }
+    // 影子要衝的時候，你剛閃避完、閃避還在冷卻 → 等你可以再閃避（再多 0.25 秒反應時間）才衝；最多等 1 秒
+    if (h.t <= 0 && h.kind !== 'qi' && (h.hold || 0) < 1 && (player.dashT > 0 || player.dashCd > -.25)) { const w = Math.min(.1, 1 - (h.hold || 0)); h.t += w; h.hold = (h.hold || 0) + w; }
     if (h.t <= 0) {
       if (h.kind === 'qi') {                                  // 一道大劍氣
         const v = 430; hazards.push({ type: 'qi', big: true, x: h.x, y: h.y - 70, vx: Math.cos(h.aim) * v, vy: Math.sin(h.aim) * v, ang: h.aim, life: 3, age: 0 });
