@@ -110,7 +110,11 @@ function shoot(kind) {
 }
 function arrowHit(ar, t) {
   const hb = { x: ar.x - 10, y: ar.y - 10, w: 20, h: 20 };
+  // 箭雨：一秒會打中十幾下，每一下原本都會「打擊停頓」0.05 秒 → 整段奧義一直頓一下頓一下（卡頓感）
+  // → 箭雨打中不停頓、不震動畫面（傷害、數字、特效照舊）
+  const hs = hitstop, sh = shake;
   hitTarget(t, ar.dmg, hb, ar.rain);
+  if (ar.rain) { hitstop = hs; shake = sh; }
   if (ar.rain) {                                             // 箭雨：特效小一點、不停頓（不然一直卡）
     const x = clamp(ar.x, t.x, t.x + t.w), y = clamp(ar.y, t.y, t.y + t.h);
     pSpark(x, y, 6, MAIN, 450, .7, -PI / 2); pFlare(x, y, 50, LIGHT, .12); pGlint(x + rand(-10, 10), y, MAIN, 0, -60, .35);
