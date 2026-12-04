@@ -15,13 +15,19 @@
 //   鏡槍（遠程）：左手舉高、頭上慢慢長出一根玻璃長槍 → 朝你丟過去
 //   追光彈（遠程）：左手往前伸、手心的光球越來越大 → 放出會追蹤的光球
 //   放鏡子：雙手往上舉、光聚在一起 → 鏡子在你和牠中間慢慢浮現
+//     （你離太近時：先「鏡遁」——碎成玻璃、在場地另一邊出現——再放鏡子，鏡子才不會疊在你們身上沒作用）
+//   鏡換：雙手交叉、身體變透明 → 跟自己的投影交換位置（你貼著公爵時用：投影會換到你身邊，接著馬上砍一劍）
+//   鏡晶震退：蹲下、身邊長出水晶 → 往四周炸開一圈玻璃（你一直貼著時用；近戰，投影也會炸）
+//   鏡柱（遠程）：劍舉高往地上一插 → 你腳下依序冒出三根大水晶柱（地上先閃光）
+//   旋刃：劍橫放到身後、蹲低 → 往前邊轉邊衝（近戰，投影也會轉）
+//   鏡界崩落（第二階段大招）：劍指天空 → 天上掉下兩波巨大玻璃刀，兩波的空隙互相錯開，要換位置躲
 // 所有狀態都存在 boss 和 hazards 裡（錄影工具才能存檔／讀檔）
 // =====================================================================
 (() => {
 const HP = 260, MIR_H = 260, MIR_HALF = MIR_H / 2;
 const BLADE = 150, ARM = 34;                                   // 劍長、手到劍柄
 const SILVER = '214,220,240', VIO = '168,140,255', GLASS = '190,225,255', CORE = '245,240,255';
-const W1 = { slash: .62, lunge: .66, cleave: .72, spear: .7, orb: .85, mirror: .9 };   // 前搖秒數（第二階段 ×0.85）
+const W1 = { slash: .62, lunge: .66, cleave: .72, spear: .7, orb: .85, mirror: .9, blink: .55, swap: .6, nova: .72, spire: .7, whirl: .66, rain: 1.05 };   // 前搖秒數（第二階段 ×0.85）
 const P2 = () => boss.phase === 2, K = () => P2() ? .85 : 1;
 const cx = () => boss.x + boss.w / 2;
 const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
@@ -31,7 +37,7 @@ function create() {
   return { x: 1080, y: GROUND - 170, w: 70, h: 170, vx: 0, vy: 0, face: -1, hp: HP, maxHp: HP, phase: 1,
     st: 'intro', t: 1.3, tMax: 1.3, flash: 0, last: '', count: 0, mirCd: 1.2, walkPh: 0,
     sa: .9, pull: 0, crouch: 0, lift: 0, raise: 0, spearK: 0, orbK: 0, airborne: false, leapTo: 0, combo: 0, hitR: false, hitM: false,
-    mirror: null };
+    mirror: null, hugT: 0, swapCd: 3, rainCd: 4, glass: 0, spireN: 0, spireT: 0, whirlA: 0 };
 }
 
 // ---------------------------------------------------------------------
@@ -44,7 +50,10 @@ function reflect(x, y, m = boss.mirror) {
 }
 function mirEnds(m = boss.mirror) { const dx = Math.cos(m.a) * MIR_HALF, dy = Math.sin(m.a) * MIR_HALF; return [m.x - dx, m.y - dy, m.x + dx, m.y + dy]; }
 function placeMirror() {                                        // 放在你和公爵的正中間
-  const x = clamp((cx() + pcx()) / 2, 260, VW - 260);
+  let x = (cx() + pcx()) / 2;
+  // 你追著貼過來（鏡遁後又跑回來）：鏡子改放在公爵往場地中央 300 的地方 → 投影在另一邊，下一招就用「鏡換」把投影換到你身邊
+  if (Math.abs(pcx() - cx()) < 300) x = cx() + (cx() < VW / 2 ? 1 : -1) * 300;
+  x = clamp(x, 260, VW - 260);
   boss.mirror = { x, y: GROUND - MIR_HALF, a: PI / 2, st: 'form', t: .7, crack: 0 };
   tone(880, .5, 'sine', .06, .5); tone(1320, .6, 'sine', .04, .3);
 }
@@ -59,7 +68,7 @@ function breakMirror() {
   b.airborne = false; b.y = GROUND - b.h; b.vx = 0;
   damageBoss(15, { x: cx() - 10, y: b.y + 40, w: 20, h: 20 }, true);
   if (b.st !== 'dead' && b.st !== 'roar') setBoss('stagger', P2() ? 2.6 : 3.2);
-  b.mirCd = P2() ? 5 : 6.5; b.count = 0;
+  b.mirCd = P2() ? 5 : 6.5; b.count = 0; b.spireN = 0;
   hazards = hazards.filter(h => h.type !== 'orb');
 }
 
@@ -67,13 +76,17 @@ function breakMirror() {
 // 出招
 // ---------------------------------------------------------------------
 function faceP() { boss.face = pcx() > cx() ? 1 : -1; }
+function sameSide() { const m = boss.mirror; return m && Math.sign(pcx() - m.x) === Math.sign(cx() - m.x); }
 function pickAttack() {
   const b = boss;
-  if (!b.mirror && b.mirCd <= 0) return 'mirror';
-  if (mirOn() && b.count >= ORB_EVERY() && !hazards.some(h => h.type === 'orb')) return 'orb';
   const d = Math.abs(pcx() - cx());
-  let list = ['slash', 'lunge', 'cleave', 'spear', 'slash'];
-  if (d > 520) list = ['lunge', 'spear', 'cleave'];             // 離很遠：用衝過來或丟的
+  if (mirOn() && d < 260 && b.swapCd <= 0 && sameSide()) return 'swap';   // 你跟公爵在鏡子同一邊、靠很近：換成投影來砍你
+  if (b.hugT > 1.2) return 'nova';                              // 你一直貼著：炸開把你震走
+  if (!b.mirror && b.mirCd <= 0) return d < 380 ? 'blink' : 'mirror';   // 太近：先鏡遁到另一邊再放鏡子
+  if (mirOn() && b.count >= ORB_EVERY() && !hazards.some(h => h.type === 'orb')) return 'orb';
+  if (P2() && b.rainCd <= 0) return 'rain';
+  let list = ['slash', 'lunge', 'cleave', 'spear', 'slash', 'spire', 'whirl'];
+  if (d > 520) list = ['lunge', 'spear', 'cleave', 'spire'];    // 離很遠：用衝過來或丟的
   list = list.filter(a => a !== b.last);
   const a = list[Math.floor(rand(0, list.length))]; b.last = a; return a;
 }
@@ -84,7 +97,7 @@ function startAttack(a = pickAttack()) {
 }
 function afterAttack(rec = .5) {
   const b = boss;
-  if (b.move !== 'mirror' && b.move !== 'orb') b.count++;
+  if (!['mirror', 'orb', 'blink', 'swap'].includes(b.move)) b.count++;
   setBoss('recover', rec * K());
 }
 
@@ -100,10 +113,12 @@ function bladeSeg(b = boss) { const [hx, hy] = handPos(b), [dx, dy] = swordDir(b
 // 近戰攻擊的判定（膠囊形：線段＋半徑）；鏡子另一邊的投影也照鏡像算一份
 function strikes() {
   const b = boss, out = [];
-  if (b.st === 'slash' || b.st === 'slash2' || b.st === 'lunge' || b.st === 'cleave') { const [x0, y0, x1, y1] = bladeSeg(b); out.push([x0, y0, x1, y1, 14]); }
+  if (b.st === 'slash' || b.st === 'slash2' || b.st === 'lunge' || b.st === 'cleave' || b.st === 'whirl') { const [x0, y0, x1, y1] = bladeSeg(b); out.push([x0, y0, x1, y1, 14]); }
+  if (b.st === 'nova') { const r = novaR(b), y = b.y + b.h / 2; out.push([cx(), y, cx(), y, r]); }   // 震退：一個圓（線段長度 0）
   if (b.st === 'cleave' && b.t < b.tMax * .5) out.push([cx() - 120, GROUND - 14, cx() + 120, GROUND - 14, 18]);   // 劈到地上：兩邊一小段衝擊
   return out;
 }
+function novaR(b = boss) { return 40 + 170 * clamp(1 - b.t / b.tMax, 0, 1); }
 function segRectDist(x0, y0, x1, y1, r) {                       // 線段到方塊的距離（取樣幾個點，夠準就好）
   let best = 1e9;
   for (let i = 0; i <= 10; i++) { const u = i / 10, x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u;
@@ -140,6 +155,11 @@ function update(dt) {
     }
     if (m.st === 'break' && m.t <= 0) b.mirror = null;
   }
+  // 你貼著公爵多久（震退用）；鏡換、崩落的冷卻
+  b.hugT = Math.abs(pcx() - cx()) < 150 && !/^(tele_|nova|stagger|roar|intro|dead)/.test(b.st) ? b.hugT + dt : Math.max(0, b.hugT - dt * 2);
+  b.swapCd -= dt; b.rainCd -= dt;
+  // 鏡柱：一根一根往你腳下冒
+  if (b.spireN > 0) { b.spireT -= dt; if (b.spireT <= 0) { b.spireN--; b.spireT = P2() ? .38 : .48; hazards.push({ type: 'spire', x: clamp(pcx(), 40, VW - 40), t: 0, warn: .55, up: .4 }); } }
   // 姿勢的目標值（每個狀態設定，下面慢慢靠過去）
   let sa = .9, pull = 0, crouch = 0, raise = 0, spearK = 0, orbK = 0;
   switch (b.st) {
@@ -179,13 +199,48 @@ function update(dt) {
     case 'tele_mirror': raise = 1; sa = -1.3; if (b.t <= 0) { placeMirror(); setBoss('mirror_go', .5); } break;
     case 'mirror_go': raise = 1 - k; if (b.t <= 0) { b.move = 'mirror'; afterAttack(.3); } break;
     case 'dead': crouch = 1; sa = 1.45; break;
+    // ---- 鏡遁：碎成玻璃，在場地另一邊出現（之後馬上放鏡子）----
+    case 'tele_blink': raise = .6; b.glass = k; if (b.t <= 0) { glassBurst(); b.x = clamp((pcx() < VW / 2 ? VW - 230 : 230) - b.w / 2, 10, VW - 10 - b.w); glassBurst(); b.glass = 1; faceP(); b.move = 'mirror'; setBoss('tele_mirror', W1.mirror * K()); } break;
+    // ---- 鏡換：跟投影交換位置，接著砍一劍 ----
+    case 'tele_swap': raise = .8; b.glass = k; if (b.t <= 0) {
+      const m = b.mirror, ox = cx(); glassBurst();
+      if (m) { const [rx] = reflect(cx(), b.y + b.h / 2); b.x = clamp(rx - b.w / 2, 10, VW - 10 - b.w); }
+      // 投影會換到公爵原本的位置（你旁邊）；投影的方向跟本體相反，所以本體轉向「讓投影面對你」
+      glassBurst(); b.glass = 1; b.swapCd = P2() ? 5 : 7; b.move = 'slash'; b.combo = 0;
+      b.face = m ? -(Math.sign(pcx() - ox) || 1) : (pcx() > cx() ? 1 : -1); setBoss('tele_slash', .5);
+    } break;
+    // ---- 鏡晶震退 ----
+    case 'tele_nova': crouch = 1; sa = 1.45; if (b.t <= 0) { b.hitR = b.hitM = false; b.hugT = 0; setBoss('nova', .26); SFX.shatter(); shake = Math.max(shake, 10); } break;
+    case 'nova': crouch = .6; checkStrikes(); if (b.t <= 0) { if (!b.mirror && b.mirCd <= 0) { b.move = Math.abs(pcx() - cx()) < 380 ? 'blink' : 'mirror'; afterAttack(.25); } else afterAttack(.55); } break;
+    // ---- 鏡柱（遠程）----
+    case 'tele_spire': sa = -1.5; raise = .3; if (b.t <= 0) { b.spireN = 3; b.spireT = 0; setBoss('spire_go', .5); dust(cx() + b.face * 40, GROUND, 8); SFX.slam(); } break;
+    case 'spire_go': sa = 1.45; crouch = .5; if (b.t <= 0) afterAttack(.6); break;
+    // ---- 旋刃 ----
+    case 'tele_whirl': sa = PI * .9; pull = .6; crouch = .6; if (b.t <= 0) { b.hitR = b.hitM = false; b.whirlA = 0; setBoss('whirl', P2() ? .9 : .75); } break;
+    case 'whirl': b.whirlA += dt * 15; b.sa = b.whirlA; sa = b.sa; crouch = .35; b.x += b.face * 460 * dt; checkStrikes();
+      if (Math.floor(b.whirlA / TAU) !== Math.floor((b.whirlA - dt * 15) / TAU)) { b.hitR = b.hitM = false; noiseBurst(.1, .1, 2200); }   // 每轉一圈可以再打中一次
+      if (b.t <= 0) { b.sa = Math.atan2(Math.sin(b.sa), Math.cos(b.sa)); afterAttack(.6); } break;
+    // ---- 鏡界崩落（第二階段）----
+    case 'tele_rain': raise = 1; sa = -1.57; if (b.t <= 0) { startRain(); b.rainCd = 13; setBoss('rain_go', 1.9); } break;
+    case 'rain_go': raise = 1; sa = -1.57; if (b.t <= 0) afterAttack(.5); break;
   }
   if (b.st === 'stagger' && b.t <= 0) setBoss('idle', .4);
-  if (!/^(slash|slash2|cleave)$/.test(b.st)) b.sa = ease(b.sa, sa, 12);
+  if (!/^(slash|slash2|cleave|whirl)$/.test(b.st)) b.sa = ease(b.sa, sa, 12);
+  if (!/^tele_(blink|swap)$/.test(b.st)) b.glass = ease(b.glass, 0, 6);
   b.pull = ease(b.pull, pull, 12); b.crouch = ease(b.crouch, crouch, 10); b.raise = ease(b.raise, raise, 10);
   b.spearK = b.st === 'tele_spear' ? spearK : ease(b.spearK, 0, 14); b.orbK = b.st === 'tele_orb' ? orbK : ease(b.orbK, 0, 14);
   b.x = clamp(b.x, 10, VW - 10 - b.w);
   if (!b.airborne) b.y = GROUND - b.h;
+}
+function glassBurst() {                                        // 碎成玻璃／從玻璃裡出現
+  const b = boss;
+  for (let i = 0; i < 18; i++) parts.push({ shard: true, x: cx() + rand(-30, 30), y: b.y + rand(10, b.h), vx: rand(-260, 260), vy: rand(-320, 40), grav: 1, rot: rand(0, 6), vr: rand(-14, 14), life: rand(.5, .9), max: .9, c: GLASS, r: rand(3, 6) });
+  tone(1800, .15, 'triangle', .05, -.5); noiseBurst(.15, .12, 3000);
+}
+function startRain() {                                          // 兩波玻璃刀：第一波在雙數格、第二波在單數格（空隙錯開）
+  const n = 9, W = VW / n;
+  for (let wv = 0; wv < 2; wv++) for (let i = wv; i < n; i += 2) hazards.push({ type: 'blade', x: W * (i + .5), y: -40, vy: 0, t: -wv * .85, warn: .65, landed: 0 });
+  tone(300, .6, 'sawtooth', .05, 1.2);
 }
 function throwSpear() {
   const b = boss, [sx, sy] = [cx() - b.face * 6, b.y - 46];
@@ -203,7 +258,10 @@ function orbHand(b = boss) { return [b.x + b.w / 2 + b.face * (40 + 20 * b.orbK)
 // ---------------------------------------------------------------------
 // 攻擊物：鏡槍、追光彈
 // ---------------------------------------------------------------------
+function spireH(h) { const t = h.t - h.warn; if (t < 0) return 0; if (t < .08) return t / .08; if (t < h.up) return 1; return Math.max(0, 1 - (t - h.up) / .15); }
 function hzBox(h) {
+  if (h.type === 'spire') { const k = spireH(h); return k > .3 ? { x: h.x - 26, y: GROUND - 210 * k, w: 52, h: 210 * k } : null; }
+  if (h.type === 'blade') return h.t > h.warn && !h.landed ? { x: h.x - 24, y: h.y - 90, w: 48, h: 155 } : null;
   if (h.type === 'spear') return { x: h.x - 16, y: h.y - 16, w: 32, h: 32 };
   if (h.type === 'orb') return { x: h.x - 20, y: h.y - 20, w: 40, h: 40 };
   return null;
@@ -214,7 +272,14 @@ function segPointDist(x0, y0, x1, y1, px, py) {
 }
 function updateHazards(dt) {
   for (const h of hazards) {
-    if (h.type === 'spear') {
+    if (h.type === 'spire') {
+      h.t += dt; if (h.t > h.warn + h.up + .2) h.dead = true;
+      if (h.t > h.warn && h.t - dt <= h.warn) { shake = Math.max(shake, 7); spark(h.x, GROUND - 10, 14, GLASS, 600, .7, -PI / 2); SFX.shatter(); }
+    } else if (h.type === 'blade') {                          // 先在天上閃（預兆），再掉下來插在地上
+      h.t += dt;
+      if (h.t > h.warn && !h.landed) { h.vy += 5200 * dt; h.y += h.vy * dt; if (h.y >= GROUND - 50) { h.y = GROUND - 50; h.landed = .5; shake = Math.max(shake, 5); spark(h.x, GROUND - 4, 10, GLASS, 500, .8, -PI / 2); } }
+      if (h.landed) { h.landed -= dt; if (h.landed <= 0) { h.dead = true; spark(h.x, GROUND - 40, 8, GLASS, 300, PI); } }
+    } else if (h.type === 'spear') {
       h.x += h.vx * dt; h.y += h.vy * dt;
       if (h.y > GROUND - 6) { h.dead = true; spark(h.x, GROUND - 4, 12, GLASS, 500, .9, -PI / 2); SFX.shatter(); }
       if (h.x < -80 || h.x > VW + 80 || h.y < -200) h.dead = true;
@@ -232,7 +297,7 @@ function updateHazards(dt) {
       if (h.life <= 0) { h.dead = true; spark(h.x, h.y, 10, VIO, 300, PI); }
     }
     const box = hzBox(h);
-    if (box && !h.dead && overlap(player, box)) { hurtPlayer(1, h.x); h.dead = true; spark(h.x, h.y, 10, h.type === 'orb' ? VIO : GLASS, 400, PI); }
+    if (box && !h.dead && !h.hit && overlap(player, box)) { hurtPlayer(1, h.x); if (h.type === 'spire' || h.type === 'blade') { h.hit = true; continue; } h.dead = true; spark(h.x, h.y, 10, h.type === 'orb' ? VIO : GLASS, 400, PI); }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -241,7 +306,7 @@ function slashHazards(hb) {                                     // 鏡槍可以�
 }
 function onDamage(b) {
   if (b.phase === 1 && b.hp <= HP / 2) {
-    b.phase = 2; hazards = []; b.airborne = false; b.y = GROUND - b.h; b.count = 0;
+    b.phase = 2; hazards = []; b.spireN = 0; b.rainCd = 2; b.airborne = false; b.y = GROUND - b.h; b.count = 0;
     setBoss('roar', 1.6); SFX.roar();
     if (b.mirror && b.mirror.st === 'on') b.mirror.a = PI / 2;
   }
@@ -251,6 +316,20 @@ function onDamage(b) {
 // 畫
 // ---------------------------------------------------------------------
 function drawDuke(b, ghost) {
+  if (!ghost && b.glass > .02) {                                // 鏡遁／鏡換：身體變透明、發白光
+    const a = g.globalAlpha; g.globalAlpha = a * (1 - .7 * b.glass); drawDuke2(b, ghost); g.globalAlpha = a;
+    const gr = g.createRadialGradient(cx(), b.y + b.h / 2, 0, cx(), b.y + b.h / 2, 110); gr.addColorStop(0, `rgba(${CORE},${.5 * b.glass})`); gr.addColorStop(1, `rgba(${GLASS},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(cx(), b.y + b.h / 2, 110, 0, TAU); g.fill(); return;
+  }
+  drawDuke2(b, ghost);
+  if (b.st === 'tele_nova' || b.st === 'nova') {                // 震退：身邊長出一圈水晶 → 炸開的玻璃環
+    const k = b.st === 'tele_nova' ? teleK(b) : 1, y = b.y + b.h / 2;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, r = 50 + 20 * k, L = 18 + 26 * k;
+      g.fillStyle = `rgba(${GLASS},${.5 + .4 * k})`; g.beginPath(); g.moveTo(cx() + Math.cos(a) * r, y + Math.sin(a) * r * .9); g.lineTo(cx() + Math.cos(a + .12) * (r + L), y + Math.sin(a + .12) * (r + L) * .9); g.lineTo(cx() + Math.cos(a - .12) * (r + L), y + Math.sin(a - .12) * (r + L) * .9); g.closePath(); g.fill(); }
+    if (b.st === 'nova') { const R = novaR(b); g.strokeStyle = `rgba(255,255,255,${b.t / b.tMax})`; g.lineWidth = 10; g.beginPath(); g.arc(cx(), y, R, 0, TAU); g.stroke(); g.strokeStyle = `rgba(${GLASS},.6)`; g.lineWidth = 22; g.beginPath(); g.arc(cx(), y, R - 8, 0, TAU); g.stroke(); }
+  }
+}
+function drawDuke2(b, ghost) {
   const white = !ghost && b.flash > 0, x = b.x + b.w / 2, f = b.face, top = b.y + b.crouch * 30, feet = b.y + b.h;
   const col = (c, a = 1) => white ? `rgba(255,255,255,${a})` : `rgba(${c},${a})`;
   // 長大衣（下襬左右飄）
@@ -306,7 +385,7 @@ function drawDuke(b, ghost) {
   g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(hx, hy2); g.lineTo(tx, ty); g.stroke();
   g.fillStyle = col(SILVER); g.fillRect(hx - nx * 12 - 2, hy2 - ny * 12 - 2, 4, 4); g.beginPath(); g.moveTo(hx - nx * 13, hy2 - ny * 13); g.lineTo(hx + nx * 13, hy2 + ny * 13); g.lineWidth = 4; g.strokeStyle = col(SILVER); g.stroke();
   // 揮劍的殘影（劍刃掃過的地方）
-  if (!ghost && /^(slash|slash2|cleave|lunge)$/.test(b.st)) { g.strokeStyle = `rgba(${GLASS},.35)`; g.lineWidth = 20; g.beginPath(); g.moveTo(hx + dx * 40, hy2 + dy * 40); g.lineTo(tx, ty); g.stroke(); }
+  if (!ghost && /^(slash|slash2|cleave|lunge|whirl)$/.test(b.st)) { g.strokeStyle = `rgba(${GLASS},.35)`; g.lineWidth = 20; g.beginPath(); g.moveTo(hx + dx * 40, hy2 + dy * 40); g.lineTo(tx, ty); g.stroke(); }
   if (b.st === 'stagger') {                                     // 跪下：頭上冒碎片光
     for (let i = 0; i < 3; i++) { const a = timer * 4 + i * 2.1; g.fillStyle = `rgba(${GLASS},.8)`; g.fillRect(x + Math.cos(a) * 22 - 2, top - 26 + Math.sin(a) * 6, 4, 4); }
   }
@@ -353,13 +432,37 @@ function drawMirrorWorld() {
     // 鏡子另一邊：公爵的投影（前搖時身後也有紅光）、主角的投影
     if (isTele(b)) { const [rx, ry] = reflect(cx(), b.y + b.h / 2), kk = teleK(b), gr = g.createRadialGradient(rx, ry, 10, rx, ry, 130);
       gr.addColorStop(0, `rgba(255,80,60,${.25 + .35 * kk})`); gr.addColorStop(1, 'rgba(255,80,60,0)'); g.fillStyle = gr; g.beginPath(); g.arc(rx, ry, 130, 0, TAU); g.fill(); }
-    drawReflected(() => drawDuke(b, true), .62, GLASS);
+    drawReflected(() => { drawDuke2(b, true); if (b.st === 'nova') { const R = novaR(b), y = b.y + b.h / 2; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 10; g.beginPath(); g.arc(cx(), y, R, 0, TAU); g.stroke(); } }, .62, GLASS);
     if (player && player.J) drawReflected(() => drawPlayer(), .4, GLASS);
   }
 }
 function drawHazards() {
   drawMirrorWorld();
   for (const h of hazards) {
+    if (h.type === 'spire') {
+      if (h.t < h.warn) {                                       // 預兆：地上一道閃光＋裂縫
+        const k = h.t / h.warn; g.fillStyle = `rgba(${GLASS},${.3 + .5 * k * (.6 + .4 * Math.sin(timer * 40))})`;
+        g.beginPath(); g.ellipse(h.x, GROUND - 2, 30 + 10 * k, 6, 0, 0, TAU); g.fill();
+      } else {
+        const k = spireH(h), H = 210 * k;
+        g.fillStyle = `rgba(${GLASS},.9)`; g.beginPath(); g.moveTo(h.x - 26, GROUND); g.lineTo(h.x - 12, GROUND - H * .8); g.lineTo(h.x, GROUND - H); g.lineTo(h.x + 12, GROUND - H * .85); g.lineTo(h.x + 26, GROUND); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 2; g.beginPath(); g.moveTo(h.x - 4, GROUND); g.lineTo(h.x, GROUND - H); g.stroke();
+      }
+      continue;
+    }
+    if (h.type === 'blade') {
+      if (h.t < h.warn) {                                       // 預兆：上方一道往下的閃光
+        if (h.t < 0) continue;
+        const k = h.t / h.warn; g.fillStyle = `rgba(${GLASS},${.15 + .35 * k})`; g.fillRect(h.x - 3, 0, 6, 60 + 120 * k);
+        g.fillStyle = `rgba(255,255,255,${.4 + .6 * k})`; g.beginPath(); g.moveTo(h.x, 70 + 120 * k); g.lineTo(h.x - 8, 50 + 120 * k); g.lineTo(h.x + 8, 50 + 120 * k); g.closePath(); g.fill();
+        continue;
+      }
+      g.save(); g.translate(h.x, h.y); g.scale(1.3, 1.3); g.fillStyle = `rgba(${GLASS},.92)`;
+      g.beginPath(); g.moveTo(-20, -70); g.lineTo(20, -70); g.lineTo(14, 30); g.lineTo(0, 52); g.lineTo(-14, 30); g.closePath(); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -70); g.lineTo(0, 52); g.stroke();
+      g.fillStyle = `rgba(${SILVER},1)`; g.fillRect(-26, -78, 52, 8);
+      g.restore(); continue;
+    }
     if (h.type === 'spear') {
       g.save(); g.translate(h.x, h.y); g.rotate(h.a);
       g.fillStyle = `rgba(${GLASS},.9)`; g.beginPath(); g.moveTo(-70, 0); g.lineTo(46, -7); g.lineTo(66, 0); g.lineTo(46, 7); g.closePath(); g.fill();
@@ -405,7 +508,7 @@ BOSSES['mirror-duke'] = {
   status: b => b.st === 'stagger' ? '破綻！' : '',
   debug: { go: a => { if (a === 'mirror') { boss.mirror = null; boss.mirCd = 0; } startAttack(a); } },
   hint: b => b.phase === 2
-    ? '提示：鏡子會跟著你轉，投影會從斜的方向砍過來；追光彈會飛得比較快，提早繞到鏡子另一邊'
-    : '提示：公爵揮劍時，鏡子另一邊的投影也會揮（有傷害）；丟東西的動作投影只會做樣子。把追光彈引去撞鏡子，鏡子就會碎'
+    ? '提示：鏡子會跟著你轉，投影會從斜的方向砍過來；劍指天空＝玻璃刀分兩波掉下來，第二波掉在第一波的空隙'
+    : '提示：公爵揮劍時，鏡子另一邊的投影也會揮（有傷害），貼著公爵牠會跟投影換位；丟東西的動作投影只會做樣子。把追光彈引去撞鏡子，鏡子就會碎'
 };
 })();
