@@ -126,11 +126,11 @@ function drawSword(J, mono) {
 const silCv = document.createElement('canvas'), silG = silCv.getContext('2d');
 function silhouette(J, rgb, alpha) {
   const main = g, T = main.getTransform();
-  if (silCv.width !== main.canvas.width || silCv.height !== main.canvas.height) { silCv.width = main.canvas.width; silCv.height = main.canvas.height; }
+  if (silCv.width < main.canvas.width || silCv.height < main.canvas.height) { silCv.width = Math.max(silCv.width, main.canvas.width); silCv.height = Math.max(silCv.height, main.canvas.height); }   // 只會變大（主畫面、離屏畫布大小不同，不要每幀重開）
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;                  // 只清、只貼人周圍那一塊（比較省效能）
   for (const k in J) { const q = T.transformPoint(new DOMPoint(J[k][0], J[k][1])); x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
   const pad = 30 * T.a, bx = Math.max(0, Math.floor(x0 - pad)), by = Math.max(0, Math.floor(y0 - pad));
-  const bw = Math.min(silCv.width, Math.ceil(x1 + pad)) - bx, bh = Math.min(silCv.height, Math.ceil(y1 + pad)) - by;
+  const bw = Math.min(main.canvas.width, Math.ceil(x1 + pad)) - bx, bh = Math.min(main.canvas.height, Math.ceil(y1 + pad)) - by;
   if (bw <= 0 || bh <= 0) return;
   silG.setTransform(1, 0, 0, 1, 0, 0); silG.clearRect(bx, by, bw, bh); silG.setTransform(T);
   g = silG; try { drawBody(J, `rgb(${rgb})`); } finally { g = main; }

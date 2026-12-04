@@ -51,15 +51,21 @@ function put(src, sx, sy, sw, sh, L, dx = 0) {                // 貼到遊戲畫
   g.save(); g.translate(L.hx + dx, 0); g.scale(L.face, 1);
   g.drawImage(src, sx, sy, sw, sh, -L.S.meta.box.left, L.y, L.w, L.h); g.restore();
 }
+function cellCv(L) {                                          // 每一格第一次用到時切成一張小畫布（之後直接貼小畫布，不用每次從大圖裡找）
+  const S = L.S; S.cells = S.cells || [];
+  let c = S.cells[L.k];
+  if (!c) { const [sx, sy, sw, sh] = cell(L); c = S.cells[L.k] = document.createElement('canvas'); c.width = sw; c.height = sh; c.getContext('2d').drawImage(S.img, sx, sy, sw, sh, 0, 0, sw, sh); }
+  return c;
+}
 function blit(alpha) {
   if (!last) return;
-  const a = g.globalAlpha; g.globalAlpha = a * alpha; put(last.S.img, ...cell(last), last); g.globalAlpha = a;
+  const c = cellCv(last), a = g.globalAlpha; g.globalAlpha = a * alpha; put(c, 0, 0, c.width, c.height, last); g.globalAlpha = a;
 }
 const tintCv = document.createElement('canvas'), tintG = tintCv.getContext('2d');
 function colored(rgb, c = tintCv, cg = tintG) {                // 把這一格染成單色（衝擊幀、殘影用）
   const [sx, sy, sw, sh] = cell(last);
   if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; }
-  cg.globalCompositeOperation = 'copy'; cg.drawImage(last.S.img, sx, sy, sw, sh, 0, 0, sw, sh);
+  cg.globalCompositeOperation = 'copy'; cg.drawImage(cellCv(last), 0, 0);
   cg.globalCompositeOperation = 'source-atop'; cg.fillStyle = `rgb(${rgb})`; cg.fillRect(0, 0, sw, sh);
   return c;
 }

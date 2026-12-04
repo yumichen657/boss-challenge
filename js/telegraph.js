@@ -25,6 +25,53 @@ function teleTime(st, t, e) {
   return Math.max(TELE_MIN, t * TELE_STRETCH);
 }
 const teleK = e => clamp(1 - e.t / e.tMax, 0, 1);              // 0＝剛開始前搖 → 1＝馬上出手
+
+// ---- 離屏畫布：只開「需要的那一塊」 ----
+// 以前外輪廓、半透明角色、鏡子投影都先畫在「跟整個螢幕一樣大」的畫布上再貼回來。
+// 手機螢幕的實際像素很多（例如 2745×1236＝340 萬像素），前搖外輪廓一幀要整張貼 10 次 → 非常卡。
+// 現在只開物體周圍那一塊（通常是螢幕的 1/10～1/5），貼的像素少很多。
+function offCanvas() { const c = document.createElement('canvas'); return { c, g: c.getContext('2d'), x: 0, y: 0, w: 0, h: 0 }; }
+// box：世界座標的範圍（null＝整個螢幕）。M：世界 → 螢幕像素的轉換。成功的話 o.g 已經清空、設好轉換，可以直接畫
+function offBegin(o, box, M) {
+  let x0 = 0, y0 = 0, x1 = cv.width, y1 = cv.height;
+  if (box) {
+    const P = [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]].map(([x, y]) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f]);
+    x0 = Math.max(0, Math.floor(Math.min(...P.map(q => q[0])))); x1 = Math.min(cv.width, Math.ceil(Math.max(...P.map(q => q[0]))));
+    y0 = Math.max(0, Math.floor(Math.min(...P.map(q => q[1])))); y1 = Math.min(cv.height, Math.ceil(Math.max(...P.map(q => q[1]))));
+  }
+  if (x1 - x0 < 2 || y1 - y0 < 2) return false;                 // 整塊都在螢幕外
+  o.x = x0; o.y = y0; o.w = x1 - x0; o.h = y1 - y0;
+  if (o.c.width < o.w || o.c.height < o.h) { o.c.width = Math.max(o.c.width, o.w + 64); o.c.height = Math.max(o.c.height, o.h + 64); }   // 只會變大，不會每幀重開
+  o.g.setTransform(1, 0, 0, 1, 0, 0); o.g.globalAlpha = 1; o.g.globalCompositeOperation = 'source-over'; o.g.clearRect(0, 0, o.w, o.h);
+  o.g.setTransform(M.a, M.b, M.c, M.d, M.e - x0, M.f - y0);
+  return true;
+}
+function offPut(o, alpha = 1, dx = 0, dy = 0) {                 // 貼回主畫面（螢幕像素座標）
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha; g.drawImage(o.c, 0, 0, o.w, o.h, o.x + dx, o.y + dy, o.w, o.h); g.restore();
+}
+function offTint(src, dst, col) {                               // dst＝src 的形狀塗成單色
+  dst.x = src.x; dst.y = src.y; dst.w = src.w; dst.h = src.h;
+  if (dst.c.width < src.w || dst.c.height < src.h) { dst.c.width = Math.max(dst.c.width, src.w + 64); dst.c.height = Math.max(dst.c.height, src.h + 64); }
+  const G = dst.g; G.setTransform(1, 0, 0, 1, 0, 0); G.globalAlpha = 1;
+  G.globalCompositeOperation = 'copy'; G.drawImage(src.c, 0, 0, src.w, src.h, 0, 0, src.w, src.h);
+  G.globalCompositeOperation = 'source-atop'; G.fillStyle = col; G.fillRect(0, 0, src.w, src.h); G.globalCompositeOperation = 'source-over';
+}
+// 每隻 Boss 前搖時實際畫出去的範圍（量出來的，再多留一點）：[左, 上, 右, 下]；'full'＝那個狀態會畫到很遠（例如地上的衝撞路線）
+const TELE_PAD = {
+  'frost-golem': { pad: [200, 232, 200, 144], tele_charge: 'full' },
+  'blade-demon': { pad: [300, 220, 300, 270] },
+  'thunder-hawk': { pad: [250, 200, 250, 480] },
+  'magma-scorpion': { pad: [215, 280, 215, 100], surface_warn: 'full' },
+  'steam-golem': { pad: [150, 130, 150, 80] },
+  'elder-tree': { pad: [320, 210, 320, 90] },
+  'mirror-duke': { pad: [220, 180, 240, 160] },
+};
+function padBox(e, pad) { return { x: e.x - pad[0], y: e.y - pad[1], w: e.w + pad[0] + pad[2], h: e.h + pad[1] + pad[3] }; }
+function teleBounds(b) {
+  const T = TELE_PAD[LEVEL && LEVEL.boss] || {};
+  if (T[b.st] === 'full') return null;
+  return padBox(b, T.pad || [280, 240, 280, 220]);
+}
 function teleActors() {                                       // 會出招的東西：Boss、雙子的夜、傀儡師的木偶
   if (!boss) return [];
   const a = [boss];
@@ -84,31 +131,23 @@ function teleTransform() {
 // Boss 前搖時的畫法（只有一隻 Boss 的關卡；雙子、傀儡師會連木偶一起畫，用身後的光表示就好）：
 //   先把 Boss 畫在另一張畫布 A → 複製一張 B 塗成紅色 → B 往 8 個方向各偏一點畫在後面（＝外輪廓）
 //   → 畫 A（Boss 本體）→ B 改塗白色、半透明疊上去（身體發白光）。判定不變，只是外觀
-const teleA = document.createElement('canvas'), teleAG = teleA.getContext('2d');
-const teleB = document.createElement('canvas'), teleBG = teleB.getContext('2d');
+const teleA = offCanvas(), teleB = offCanvas();
 function teleSingle() { const b = boss; return isTele(b) && !b.moon && !b.pups && !b.dead; }
 function drawBossTele() {                                     // 回傳 true＝已經畫好 Boss（game.js 就不用再畫）
   if (!teleSingle()) return false;
-  const b = boss, k = teleK(b);
-  for (const c of [teleA, teleB]) if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
-  const M = g.getTransform();
-  teleAG.setTransform(1, 0, 0, 1, 0, 0); teleAG.clearRect(0, 0, teleA.width, teleA.height); teleAG.setTransform(M);
-  const g0 = g; g = teleAG;
+  const b = boss, k = teleK(b), M = g.getTransform();
+  if (!offBegin(teleA, teleBounds(b), M)) return false;         // Boss 整個在螢幕外：照平常畫
+  const g0 = g; g = teleA.g;
   try { const tr = teleTransform(); BD.draw(); if (tr) g.restore(); } finally { g = g0; }
-  const tint = col => { teleBG.setTransform(1, 0, 0, 1, 0, 0); teleBG.globalCompositeOperation = 'copy'; teleBG.drawImage(teleA, 0, 0);
-    teleBG.globalCompositeOperation = 'source-atop'; teleBG.fillStyle = col; teleBG.fillRect(0, 0, teleB.width, teleB.height); teleBG.globalCompositeOperation = 'source-over'; };
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
   // 外輪廓：紅光，越接近出手越亮、越粗
-  tint(`rgb(${TELE_COL})`);
+  offTint(teleA, teleB, `rgb(${TELE_COL})`);
   const r = (3 + 3 * k) * M.a, beat = .6 + .4 * Math.sin(timer * (10 + 24 * k));
-  g.globalAlpha = (.55 + .45 * k) * beat;
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.drawImage(teleB, Math.cos(a) * r, Math.sin(a) * r); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; offPut(teleB, (.55 + .45 * k) * beat, Math.cos(a) * r, Math.sin(a) * r); }
   // Boss 本體
-  g.globalAlpha = 1; g.drawImage(teleA, 0, 0);
+  offPut(teleA, 1);
   // 身體發白光
   const fa = (.12 + .5 * k * k) * (.5 + .5 * Math.sin(timer * (10 + 26 * k)));
-  if (fa > .03) { tint('#fff6ee'); g.globalAlpha = fa; g.drawImage(teleB, 0, 0); }
-  g.restore();
+  if (fa > .03) { offTint(teleA, teleB, '#fff6ee'); offPut(teleB, fa); }
   return true;
 }
 
@@ -151,7 +190,8 @@ function drawTeleRelease() {
 
 // ---- 角色和 Boss 疊在一起：角色變半透明（另外畫在一張畫布上，再整張半透明貼回去）----
 let playerFade = 1, fadeLast = 0;
-const fadeCv = document.createElement('canvas'), fadeG = fadeCv.getContext('2d');
+const fadeO = offCanvas();
+const PLAYER_PAD = [320, 220, 320, 140];                       // 角色加上武器、特效大概會畫到的範圍
 function updatePlayerFade() {
   const now = performance.now(), dt = Math.min(.1, (now - fadeLast) / 1000); fadeLast = now;
   const p = player; let over = false;
@@ -163,10 +203,8 @@ function updatePlayerFade() {
 }
 function drawPlayerFaded() {
   if (playerFade > .98) { drawPlayer(); return; }
-  if (fadeCv.width !== cv.width || fadeCv.height !== cv.height) { fadeCv.width = cv.width; fadeCv.height = cv.height; }
-  const M = g.getTransform();
-  fadeG.setTransform(1, 0, 0, 1, 0, 0); fadeG.clearRect(0, 0, fadeCv.width, fadeCv.height); fadeG.setTransform(M);
-  const g0 = g; g = fadeG;
+  if (!offBegin(fadeO, padBox(player, PLAYER_PAD), g.getTransform())) { drawPlayer(); return; }
+  const g0 = g; g = fadeO.g;
   try { drawPlayer(); } finally { g = g0; }
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = playerFade; g.drawImage(fadeCv, 0, 0); g.restore();
+  offPut(fadeO, playerFade);
 }

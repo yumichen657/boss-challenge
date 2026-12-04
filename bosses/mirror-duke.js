@@ -391,18 +391,25 @@ function drawDuke2(b, ghost) {
   }
 }
 // 鏡像：把畫好的東西整個對鏡子翻過去（畫在另一張畫布，再半透明、偏冷色貼回來）
-const mirCv = document.createElement('canvas'), mirG = mirCv.getContext('2d');
-function drawReflected(fn, alpha, tintCol) {
+let mirO = null;                                                // 第一次用到才開（telegraph.js 比這個檔案晚載入）
+// fn：在鏡子另一邊畫的東西；src：那個東西在「鏡子這一邊」大概的範圍 → 翻到另一邊，只開那一塊畫布
+function drawReflected(fn, alpha, tintCol, src) {
   const m = boss.mirror;
-  if (mirCv.width !== cv.width || mirCv.height !== cv.height) { mirCv.width = cv.width; mirCv.height = cv.height; }
-  const M = g.getTransform();
-  mirG.setTransform(1, 0, 0, 1, 0, 0); mirG.clearRect(0, 0, mirCv.width, mirCv.height); mirG.setTransform(M);
   const c2 = Math.cos(2 * m.a), s2 = Math.sin(2 * m.a);
-  mirG.translate(m.x, m.y); mirG.transform(c2, s2, s2, -c2, 0, 0); mirG.translate(-m.x, -m.y);
-  const g0 = g; g = mirG;
+  let box = null;
+  if (src) {
+    const P = [[src.x, src.y], [src.x + src.w, src.y], [src.x, src.y + src.h], [src.x + src.w, src.y + src.h]].map(([x, y]) => reflect(x, y));
+    const xs = P.map(q => q[0]), ys = P.map(q => q[1]);
+    box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  }
+  mirO = mirO || offCanvas();
+  if (!offBegin(mirO, box, g.getTransform())) return;           // 投影整個在螢幕外
+  const G = mirO.g;
+  G.translate(m.x, m.y); G.transform(c2, s2, s2, -c2, 0, 0); G.translate(-m.x, -m.y);
+  const g0 = g; g = G;
   try { fn(); } finally { g = g0; }
-  mirG.setTransform(1, 0, 0, 1, 0, 0); mirG.globalCompositeOperation = 'source-atop'; mirG.fillStyle = `rgba(${tintCol},.35)`; mirG.fillRect(0, 0, mirCv.width, mirCv.height); mirG.globalCompositeOperation = 'source-over';
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = alpha; g.drawImage(mirCv, 0, 0); g.restore();
+  G.setTransform(1, 0, 0, 1, 0, 0); G.globalCompositeOperation = 'source-atop'; G.fillStyle = `rgba(${tintCol},.35)`; G.fillRect(0, 0, mirO.w, mirO.h); G.globalCompositeOperation = 'source-over';
+  offPut(mirO, alpha);
 }
 function drawMirror() {
   const m = boss.mirror; if (!m) return;
@@ -432,8 +439,8 @@ function drawMirrorWorld() {
     // 鏡子另一邊：公爵的投影（前搖時身後也有紅光）、主角的投影
     if (isTele(b)) { const [rx, ry] = reflect(cx(), b.y + b.h / 2), kk = teleK(b), gr = g.createRadialGradient(rx, ry, 10, rx, ry, 130);
       gr.addColorStop(0, `rgba(255,80,60,${.25 + .35 * kk})`); gr.addColorStop(1, 'rgba(255,80,60,0)'); g.fillStyle = gr; g.beginPath(); g.arc(rx, ry, 130, 0, TAU); g.fill(); }
-    drawReflected(() => { drawDuke2(b, true); if (b.st === 'nova') { const R = novaR(b), y = b.y + b.h / 2; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 10; g.beginPath(); g.arc(cx(), y, R, 0, TAU); g.stroke(); } }, .62, GLASS);
-    if (player && player.J) drawReflected(() => drawPlayer(), .4, GLASS);
+    drawReflected(() => { drawDuke2(b, true); if (b.st === 'nova') { const R = novaR(b), y = b.y + b.h / 2; g.strokeStyle = 'rgba(255,255,255,.8)'; g.lineWidth = 10; g.beginPath(); g.arc(cx(), y, R, 0, TAU); g.stroke(); } }, .62, GLASS, padBox(b, TELE_PAD['mirror-duke'].pad));
+    if (player && player.J) drawReflected(() => drawPlayer(), .4, GLASS, padBox(player, PLAYER_PAD));
   }
 }
 function drawHazards() {

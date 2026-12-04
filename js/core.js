@@ -17,7 +17,8 @@ safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibili
 document.documentElement.appendChild(safeProbe);
 let SAFE = { t: 0, r: 0, b: 0, l: 0 };
 function fit() {
-  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  // 最多用 2 倍像素：3 倍的手機（很多 iPhone、Android）每一幀要畫的像素是 2 倍的 2.25 倍，看起來差不多但卡很多
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
   SW = innerWidth; SH = innerHeight;
   document.documentElement.style.setProperty('--vh', SH / 100 + 'px');   // 實際看得到的高度（iPhone Safari 的 vh 會算錯）
   const cs = getComputedStyle(safeProbe);
