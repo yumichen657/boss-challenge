@@ -6,7 +6,9 @@
 // 空中攻擊：大劍朝下往下砸
 // 技能「格擋」：按住舉劍擋（最多 1.6 秒），擋住正面的攻擊；
 //   按下的頭 0.22 秒內被打中＝「完美格擋」：慢動作、打碎附近的攻擊物、往前送出一道反擊劍氣（3），而且技能不用冷卻
-//   一般格擋：擋下不扣血，但會被往後推一點；放開後冷卻 2.5 秒
+//   一般格擋：擋下不扣血，但會被往後推一點；每擋一下存 1 點「反擊」，格擋結束（放開、時間到、出手攻擊）時
+//     往前送出一道反擊劍氣：傷害＝1＋擋下的次數（最多 4）；放開後冷卻 2.5 秒
+//   完美格擋的反擊：傷害 3，劍氣比一般格擋的大（完美格擋只會發生在剛按下的時候，所以前面不會有一般格擋）
 // 奧義「山崩」：天上掉下一把巨劍砸向最近的敵人（落下途中碰到 5，落地爆炸再 5），正中間冒出一根大石柱（3），兩邊一路冒出石柱（每根 2）
 // 霸體：第三段下砸被打中照樣扣血，但招式不會被打斷
 // =====================================================================
@@ -74,16 +76,17 @@ function shoot(kind) {
     for (let i = 0; i < 6; i++) parts.push({ x: x + rand(-20, 20), y: gy, vx: p.face * rand(60, 260), vy: rand(-420, -200), life: .6, max: .6, c: ROCK, r: rand(2.5, 5), grav: 1 });
   } else if (kind === 'plunge') { p.vy = 1100; }             // 空中攻擊：往下砸
 }
-function counterSlash() {                                    // 完美格擋的反擊：往前送出一道很寬的橘色劍氣
+function counterSlash(dmg = 3, size = 1) {                   // 格擋的反擊：往前送出一道很寬的橘色劍氣（size：大小）
   const p = player;
-  p.waves.push({ type: 'slash', x: p.x + p.w / 2 + p.face * 30, y: p.y + p.h / 2 - 6, dir: p.face, life: .45, max: .45, dmg: 3, hit: [] });
+  p.waves.push({ type: 'slash', x: p.x + p.w / 2 + p.face * 30, y: p.y + p.h / 2 - 6, dir: p.face, life: .45, max: .45, dmg, size, hit: [] });
+  tone(520 + dmg * 60, .14, 'sawtooth', .06, .6); shake = Math.max(shake, 4 + dmg);
 }
 function updateWaves(dt) {
   const p = player;
   for (const w of p.waves) {
     w.life -= dt;
     if (w.type === 'quake') { w.x += w.dir * 560 * dt; hitAll(w, { x: w.x - 22, y: w.y - 44, w: 44, h: 44 }); if (Math.random() < .7) parts.push({ x: w.x + rand(-10, 10), y: w.y, vx: rand(-40, 40), vy: rand(-260, -120), life: .4, max: .4, c: ROCK, r: rand(2, 4), grav: 1 }); }
-    else if (w.type === 'slash') { w.x += w.dir * 950 * dt; hitAll(w, { x: w.x - 30, y: w.y - 60, w: 60, h: 120 }); }
+    else if (w.type === 'slash') { const z = w.size || 1; w.x += w.dir * 950 * dt; hitAll(w, { x: w.x - 30 * z, y: w.y - 60 * z, w: 60 * z, h: 120 * z }); }
     else if (w.type === 'pillar') {                          // 奧義的石柱：時間到才冒出來
       if (w.delay > 0) { w.delay -= dt; w.life = w.max; continue; }
       if (!w.up) { w.up = true; shake = Math.max(shake, 5); dust(w.x, GROUND, 6); tone(90, .2, 'sine', .15, .5); }
@@ -118,7 +121,7 @@ function drawWaves() {
       g.fillStyle = `rgba(90,62,45,${k})`;
       for (let i = -2; i <= 2; i++) { const x = w.x + i * 11, h = 26 - Math.abs(i) * 7; g.beginPath(); g.moveTo(x - 6, w.y); g.lineTo(x, w.y - h); g.lineTo(x + 6, w.y); g.fill(); }
     } else if (w.type === 'slash') {                         // 反擊劍氣：一道很寬的橘色月牙
-      g.save(); g.translate(w.x, w.y); g.scale(w.dir, 1); g.globalAlpha = Math.min(1, k * 1.5);
+      const z = w.size || 1; g.save(); g.translate(w.x, w.y); g.scale(w.dir * z, z); g.globalAlpha = Math.min(1, k * 1.5);
       g.fillStyle = `rgba(${MAIN},.4)`; g.beginPath(); g.arc(-30, 0, 70, -1.2, 1.2); g.arc(-48, 0, 62, 1.1, -1.1, true); g.closePath(); g.fill();
       g.fillStyle = `rgb(${LIGHT})`; g.beginPath(); g.arc(-30, 0, 62, -1.1, 1.1); g.arc(-42, 0, 56, 1.0, -1.0, true); g.closePath(); g.fill();
       g.restore();
@@ -142,12 +145,15 @@ function drawWaves() {
 // ---- 技能「格擋」----
 function guardPress() {
   const p = player;
-  p.atk = null; p.guard = { t: 0, blocked: false };
+  p.atk = null; p.guard = { t: 0, blocked: 0 };
   tone(300, .08, 'square', .05, 1.4);
 }
 function guardEnd() {
-  const p = player; if (!p.guard) return;
-  if (!p.guard.perfect) { p.charges = 0; p.chargeT = 0; }   // 完美格擋過：不用冷卻
+  const p = player, G = p.guard; if (!G) return;
+  if (!G.perfect) {
+    p.charges = 0; p.chargeT = 0;                            // 完美格擋過：不用冷卻
+    if (G.blocked > 0) counterSlash(Math.min(4, 1 + G.blocked), .75);   // 一般格擋結束：擋下幾次就反擊多重
+  }
   p.guard = null;
 }
 function onHurt(dmg, fromX) {
@@ -161,15 +167,15 @@ function onHurt(dmg, fromX) {
     flare(x, y, 180, MAIN, .3); flare(x, y, 90, WHITE, .2); spark(x, y, 28, LIGHT, 900, PI);
     for (let i = 0; i < 3; i++) ring(x, y, i ? MAIN : WHITE, i * .07);
     if (BD.slashHazards) BD.slashHazards({ x: px - 140, y: p.y - 110, w: 280, h: 220 });   // 打碎身邊的攻擊物
-    counterSlash();
+    counterSlash(3, 1.15);                                    // 完美格擋：大反擊
     tone(1800, .1, 'square', .06, .6); tone(900, .25, 'triangle', .08, .5); shake = Math.max(shake, 10);
     p.charges = 1; p.mp = Math.min(100, p.mp + 15);
     guardEnd();
   } else {                                                   // ---- 一般格擋：不扣血、往後推、格擋時間被扣掉一點 ----
-    p.inv = .35; p.vx = -p.face * GUARD.push; G.t += .35;
+    p.inv = .35; p.vx = -p.face * GUARD.push; G.t += .35; G.blocked++;   // 存 1 點反擊（格擋結束時放出去）
     const x = px + p.face * 20, y = p.y + p.h * .4;
     spark(x, y, 12, LIGHT, 500, .8, p.face > 0 ? PI : 0); flare(x, y, 70, MAIN, .15);
-    texts.push({ x, y: p.y - 12, t: .6, m: .6, s: '格擋', col: LIGHT });
+    texts.push({ x, y: p.y - 12, t: .6, m: .6, s: `格擋 ×${G.blocked}`, col: LIGHT });
     tone(700, .08, 'square', .05, .5); shake = Math.max(shake, 5);
   }
   return true;
@@ -221,7 +227,7 @@ function drawWorld() {
 CHARACTERS.iron = {
   name: '岩鐵',
   tag: '橘・重劍格擋',
-  desc: '血量 12、移動比較慢；普攻三段重擊，第三段霸體＋震地波<br>技能「格擋」：按住擋正面，剛按下就被打中＝完美格擋（反擊＋不用冷卻）<br>奧義「山崩」：巨劍從天而降＋石柱',
+  desc: '血量 12、移動比較慢；普攻三段重擊，第三段霸體＋震地波<br>技能「格擋」：按住擋正面，格擋結束時反擊（擋越多下越痛）；剛按下就被打中＝完美格擋（大反擊＋不用冷卻）<br>奧義「山崩」：巨劍從天而降＋石柱',
   main: MAIN, deep: '124,45,18',
   scarf: '#c2410c', blade: '#e7e5e4',
   look: { hair: '#2b211b', hairStyle: 'short', coat: '#7c2d12', coat2: '#fb923c', trim: '#fde68a', pants: '#292524', boots: '#1c1917', belt: '#57534e', eye: '#9a3412', tails: 6 },
