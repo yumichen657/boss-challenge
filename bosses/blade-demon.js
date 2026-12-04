@@ -269,7 +269,7 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 function startAttack(a) {
   const b = boss; b.alpha = 1;
   if (a === 'tele') { b.left = P2() ? 4 : 3; setBoss('tele_out', .14); spawnShades('qi', .3); }
-  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(); spawnShades('dash'); }
+  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(true); spawnShades('dash'); }
   else if (a === 'iai') { iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy()); spawnShades('dive', .25); }   // 在它身體的高度橫斬；影子在居合之後從頭上俯衝
   else if (a === 'guard') setBoss('guard', 1.2 * sp());
   else if (a === 'rain') { swordRain(P2() ? 11 : 8, .55); setBoss('rain', .45); }
@@ -283,12 +283,14 @@ function pickSpot(airOnly) {                              // 找一個離主角 
   }
   b.tx = pcx() > VW / 2 ? 200 : VW - 200; b.ty = airOnly ? 350 : GROUND;
 }
-function nextDash() {                                     // 下一段衝刺的目標：主角現在的位置（再往前多衝一點）
+function nextDash(first) {                                // 下一段衝刺的目標：主角現在的位置（再往前多衝一點）
   const b = boss, fx0 = cx(), fy0 = b.y + b.h;
   let [tx, ty] = lead(.18); ty += player.h / 2;          // 預判主角的位置
   const dx = tx - fx0, dy = ty - fy0, L = Math.hypot(dx, dy) || 1;
   tx = clamp(tx + dx / L * 140, 40, VW - 40); ty = clamp(ty + dy / L * 60, 300, GROUND);
   b.dx = tx; b.dy = ty; b.face = tx > fx0 ? 1 : -1;
+  // 第一段：前搖（windup）已經蓄過力了 → 直接衝。以前還會再進 dash_aim（也算前搖，被拉到 0.5 秒）＝連續蓄力兩次
+  if (first) { setBoss('dash_go', 1); b.sx = fx0; b.sy = fy0; SFX.dash(); return; }
   setBoss('dash_aim', P2() ? .18 : .24);
 }
 function fireQi(base) {                                   // 扇形五道劍氣
