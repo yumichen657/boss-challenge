@@ -61,7 +61,7 @@ function shoot(kind) {
   else if (kind === 'orbDown') { p.orbs.push({ x, y, vx: p.face * 700, vy: 620, life: .36, max: .36, dmg: 2, hit: [], r: 13 }); }
   else if (kind === 'lance') {                                   // 蓄力光槍：比較長、穿透、射得比較遠
     p.orbs.push({ x, y, vx: p.face * 1300, vy: 0, life: .36, max: .36, dmg: 3, hit: [], r: 16, pierce: true, lance: true });
-    flare(x, y, 90, MAIN, .15); tone(660, .2, 'triangle', .06, 2);
+    pFlare(x, y, 90, MAIN, .15); tone(660, .2, 'triangle', .06, 2);
   }
 }
 function updateOrbs(dt) {
@@ -72,7 +72,7 @@ function updateOrbs(dt) {
     hitAll(o, o.lance ? { x: o.x - 40, y: o.y - r, w: 80, h: r * 2 } : { x: o.x - r, y: o.y - r, w: r * 2, h: r * 2 });
     if (Math.random() < .5) parts.push({ x: o.x, y: o.y + rand(-5, 5), vx: -o.vx * .1, vy: rand(-20, 20), life: .2, max: .2, c: LIGHT, r: rand(1.5, 2.5) });
     if (o.y > floorBelow(o.x, o.y) && !o.lance) o.life = 0;
-    if (o.life <= 0) spark(o.x, o.y, 4, LIGHT, 200, PI);
+    if (o.life <= 0) pSpark(o.x, o.y, 4, LIGHT, 200, PI);
   }
   p.orbs = p.orbs.filter(o => o.life > 0);
 }
@@ -84,7 +84,7 @@ function heal(n, x, y) {
   const got = p.hp - before; if (got <= 0) return 0;
   texts.push({ x: x ?? p.x + p.w / 2, y: (y ?? p.y) - 14, t: .9, m: .9, s: '+' + got, big: true, col: HEAL });
   for (let i = 0; i < 10; i++) parts.push({ x: p.x + rand(0, p.w), y: p.y + p.h - rand(0, 10), vx: rand(-20, 20), vy: rand(-140, -60), life: .7, max: .7, c: HEAL, r: rand(2, 3.5) });
-  ring(p.x + p.w / 2, p.y + p.h / 2, HEAL); tone(880, .15, 'sine', .06, 1.5); tone(1320, .2, 'sine', .04, 1.3);
+  pRing(p.x + p.w / 2, p.y + p.h / 2, HEAL); tone(880, .15, 'sine', .06, 1.5); tone(1320, .2, 'sine', .04, 1.3);
   return got;
 }
 
@@ -94,7 +94,7 @@ function skillCast(mx, my) {
   p.charges--; p.atk = null;
   const x = clamp(mx, 40, VW - 40), y = floorBelow(x, my - 30);
   p.sanct = { x, y, t: ZSK.life, pulse: 1.0, left: ZSK.heals };
-  ring(x, y - 6, MAIN); ring(x, y - 6, WHITE, .08); spark(x, y - 6, 16, LIGHT, 400, .9, -PI / 2);
+  pRing(x, y - 6, MAIN); pRing(x, y - 6, WHITE, .08); pSpark(x, y - 6, 16, LIGHT, 400, .9, -PI / 2);
   tone(660, .3, 'sine', .06, 1.5); tone(990, .3, 'sine', .04, 1.5);
 }
 function inSanct(S) { const p = player; return Math.abs(p.x + p.w / 2 - S.x) < ZSK.r && Math.abs(p.y + p.h - S.y) < 14; }
@@ -123,7 +123,7 @@ function zhiBurst() {
   heal(3);
   p.ward = 10;                                                 // 光之護盾：10 秒內擋下一次攻擊
   for (const t of allTargets()) p.beams.push({ x: t.x + t.w / 2, t: .45, max: .45, tgt: t, done: false });   // 每個敵人頭上落下光柱
-  for (let i = 0; i < 3; i++) ring(p.x + p.w / 2, p.y + p.h / 2, i % 2 ? WHITE : MAIN, i * .1);
+  for (let i = 0; i < 3; i++) pRing(p.x + p.w / 2, p.y + p.h / 2, i % 2 ? WHITE : MAIN, i * .1);
 }
 function updateBeams(dt) {
   const p = player;
@@ -132,7 +132,7 @@ function updateBeams(dt) {
     if (!B.done && B.t <= .25) {                                // 光柱落地的瞬間造成傷害
       B.done = true; const t = B.tgt;
       if (allTargets().includes(t)) { const box = { x: t.x, y: t.y, w: t.w, h: t.h }; hitTarget(t, 3, box, true); hitFX(box, true, t); }
-      flare(B.x, t.y + t.h / 2, 160, MAIN, .25); shake = Math.max(shake, 8); SFX.heavy();
+      pFlare(B.x, t.y + t.h / 2, 160, MAIN, .25); shake = Math.max(shake, 8); SFX.heavy();
     }
   }
   p.beams = p.beams.filter(B => B.t > 0);
@@ -141,8 +141,8 @@ function onHurt() {                                             // 光之護盾�
   const p = player; if (!(p.ward > 0)) return false;
   p.ward = 0; p.inv = 1.0;
   const x = p.x + p.w / 2, y = p.y + p.h / 2;
-  for (let i = 0; i < 2; i++) ring(x, y, i ? WHITE : MAIN, i * .08);
-  for (let i = 0; i < 12; i++) glint(x + rand(-26, 26), y + rand(-30, 26), LIGHT);
+  for (let i = 0; i < 2; i++) pRing(x, y, i ? WHITE : MAIN, i * .08);
+  for (let i = 0; i < 12; i++) pGlint(x + rand(-26, 26), y + rand(-30, 26), LIGHT);
   texts.push({ x, y: p.y - 16, t: .8, m: .8, s: '護盾', col: MAIN }); tone(1500, .15, 'triangle', .06, .6); shake = Math.max(shake, 6);
   return true;
 }
@@ -192,6 +192,7 @@ function drawWorld() {
 
 CHARACTERS.zhi = {
   name: '白芷',
+  fx: 'holy',                                                     // 特效風格（js/charfx.js）
   tag: '金・治癒聖域',
   desc: '法杖：揮杖射出光球（中距離），第四段蓄力光槍會穿透<br>技能「聖域」：放治療陣，站在裡面每 2 秒回 1 滴血（最多 3 滴，冷卻 15 秒）<br>奧義「天恩」：回 3 滴血＋擋一次攻擊的護盾＋光柱',
   main: MAIN, deep: '133,77,14',

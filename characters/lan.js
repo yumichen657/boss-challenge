@@ -96,16 +96,16 @@ function shoot(kind) {
     const [sx, sy, a] = aimAngle(false);
     fire(sx, sy, a, { dmg: 3, heavy: true, pierce: true, spd: ARROW.heavySpd, life: .7 });
     p.vx = -p.face * 300;                                     // 後座力
-    flare(sx, sy, 130, MAIN, .25); spark(sx, sy, 16, LIGHT, 700, .5, a); parts.push({ ring: true, x: sx, y: sy, life: .35, max: .35, c: MAIN, r: 6 });
+    pFlare(sx, sy, 130, MAIN, .25); pSpark(sx, sy, 16, LIGHT, 700, .5, a); parts.push({ ring: true, x: sx, y: sy, life: .35, max: .35, c: MAIN, r: 6 });
     shake = Math.max(shake, 7); twang(true);
   } else if (kind === 'air') {                               // 空中：兩支散開的箭往前下方
     const [sx, sy, a] = aimAngle(true);
     fire(sx, sy, a - .1, {}); fire(sx, sy, a + .1, {});
-    flare(sx, sy, 60, MAIN, .14); twang(false);
+    pFlare(sx, sy, 60, MAIN, .14); twang(false);
   } else {
     const [sx, sy, a] = aimAngle(false);
     fire(sx, sy, a, {});
-    flare(sx, sy, 55, MAIN, .12); spark(sx, sy, 4, LIGHT, 400, .4, a); twang(false);
+    pFlare(sx, sy, 55, MAIN, .12); pSpark(sx, sy, 4, LIGHT, 400, .4, a); twang(false);
   }
 }
 function arrowHit(ar, t) {
@@ -113,7 +113,7 @@ function arrowHit(ar, t) {
   hitTarget(t, ar.dmg, hb, ar.rain);
   if (ar.rain) {                                             // 箭雨：特效小一點、不停頓（不然一直卡）
     const x = clamp(ar.x, t.x, t.x + t.w), y = clamp(ar.y, t.y, t.y + t.h);
-    spark(x, y, 6, MAIN, 450, .7, -PI / 2); flare(x, y, 50, LIGHT, .12); glint(x + rand(-10, 10), y, MAIN, 0, -60, .35);
+    pSpark(x, y, 6, MAIN, 450, .7, -PI / 2); pFlare(x, y, 50, LIGHT, .12); pGlint(x + rand(-10, 10), y, MAIN, 0, -60, .35);
   } else hitFX(hb, ar.heavy, t);
 }
 function boom(x, y) {                                        // 爆裂箭爆炸：範圍傷害＋炸掉範圍內的劍氣
@@ -123,10 +123,10 @@ function boom(x, y) {                                        // 爆裂箭爆炸�
     if (Math.hypot(nx - x, ny - y) <= R) hitTarget(t, LSK.boomDmg, { x: nx - 10, y: ny - 10, w: 20, h: 20 });
   }
   if (BD.slashHazards) BD.slashHazards(box);
-  flare(x, y, 260, MAIN, .35); flare(x, y, 120, WHITE, .2);
+  pFlare(x, y, 260, MAIN, .35); pFlare(x, y, 120, WHITE, .2);
   parts.push({ ring: true, big: true, x, y, life: .45, max: .45, c: MAIN }); parts.push({ ring: true, big: true, x, y, life: .6, max: .45, c: LIGHT });
-  spark(x, y, 34, LIGHT, 1000, PI); spark(x, y, 14, WHITE, 600, PI);
-  for (let i = 0; i < 12; i++) glint(x + rand(-R, R) * .7, y + rand(-R, R) * .7, MAIN, rand(-80, 80), rand(-160, -30), rand(.35, .7));
+  pSpark(x, y, 34, LIGHT, 1000, PI); pSpark(x, y, 14, WHITE, 600, PI);
+  for (let i = 0; i < 12; i++) pGlint(x + rand(-R, R) * .7, y + rand(-R, R) * .7, MAIN, rand(-80, 80), rand(-160, -30), rand(.35, .7));
   for (let i = 0; i < 10; i++) { const a = rand(0, TAU), s = rand(200, 700); parts.push({ ink: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 150, life: rand(.3, .6), max: .6, c: i % 3 ? MAIN : '6,95,70', r: rand(3, 8), grav: 1, seed: Math.random() * 9 }); }
   shake = Math.max(shake, 10); hitstop = Math.max(hitstop, .05);
   tone(70, .35, 'sine', .3, .5); noiseBurst(.3, .25, 900);
@@ -150,7 +150,7 @@ function updateArrows(dt) {
     }
     if (ar.dead) continue;
     if (ar.y >= GROUND || PLATS.some(pl => ar.vy > 0 && ar.x > pl.x && ar.x < pl.x + pl.w && ar.y > pl.y && ar.y < pl.y + 14)) {   // 插在地上
-      ar.y = Math.min(ar.y, GROUND); ar.stuck = .001; spark(ar.x, ar.y, 4, LIGHT, 250, .7, -PI / 2);
+      ar.y = Math.min(ar.y, GROUND); ar.stuck = .001; pSpark(ar.x, ar.y, 4, LIGHT, 250, .7, -PI / 2);
     } else if (ar.life <= 0 || ar.x < -60 || ar.x > VW + 60 || ar.y < -200) ar.dead = true;
   }
   p.arrows = p.arrows.filter(a => !a.dead);
@@ -182,7 +182,7 @@ function lanSkill(mx, my) {
   p.vx = -p.face * 460; p.vy = Math.min(p.vy, -480); p.ground = false; p.hopT = .3;   // 往後跳
   const a = Math.atan2(my - sy, mx - sx);
   p.arrows.push({ x: sx, y: sy, vx: Math.cos(a) * 1700, vy: Math.sin(a) * 1700, ang: a, life: 1, dmg: 0, hit: [], stuck: 0, bomb: true, tx: mx, ty: my });
-  flare(sx, sy, 80, MAIN, .2); spark(sx, sy, 10, LIGHT, 500, .5, a); dust(p.x + p.w / 2, p.y + p.h, 6);
+  pFlare(sx, sy, 80, MAIN, .2); pSpark(sx, sy, 10, LIGHT, 500, .5, a); dust(p.x + p.w / 2, p.y + p.h, 6);
   twang(true);
 }
 
@@ -198,8 +198,8 @@ function lanBurst() {
   flashEl.style.background = '#6ee7b7'; flashEl.style.transition = 'none'; flashEl.style.opacity = .65;
   setTimeout(() => { flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = 0; setTimeout(() => { flashEl.style.background = '#fff'; flashEl.style.transition = ''; }, 520); }, 60);
   const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
-  for (let i = 0; i < 3; i++) ring(cx, cy, LIGHT, i * .12);
-  flare(cx, cy, 240, MAIN, .45);
+  for (let i = 0; i < 3; i++) pRing(cx, cy, LIGHT, i * .12);
+  pFlare(cx, cy, 240, MAIN, .45);
   // 往天上射的那一箭
   p.arrows.push({ x: cx, y: p.y, vx: 0, vy: -2600, ang: -PI / 2, life: .5, dmg: 0, hit: [], stuck: 0, heavy: true, noHit: true });   // 只是演出，不會打到東西
 }
@@ -230,6 +230,7 @@ function updateLan(dt) {
 
 CHARACTERS.lan = {
   name: '青嵐',
+  fx: 'wind',                                                     // 特效風格（js/charfx.js）
   tag: '綠・弓箭遠程',
   desc: '普攻：射箭，自動瞄準遠處的敵人；第四段是蓄力貫穿箭<br>技能「嵐羽爆矢」：往後跳開＋爆裂箭，會炸掉劍氣（存 2 層）<br>奧義「萬箭天墜」：箭雨追著敵人打',
   main: MAIN, deep: '6,95,70',

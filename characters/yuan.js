@@ -19,7 +19,7 @@ function placeMark(mx, my) {
   // 一道粉紅色的光從手上射到印記
   const [hx, hy] = p.J ? p.J.aH : [cx, cy];
   bolt(hx, hy, mx, my, '244,114,182', 2.5, .22, 2);                // 一道粉紅色閃電射到印記
-  inkSplash(mx, my, p.face, 10, false); flare(mx, my, 90, '244,114,182', .25); spark(mx, my, 12, '249,168,212', 500, PI);
+  inkSplash(mx, my, p.face, 10, false); pFlare(mx, my, 90, '244,114,182', .25); pSpark(mx, my, 12, '249,168,212', 500, PI);
   SFX.mark();
   const mb = { x: mx - 30, y: my - 30, w: 60, h: 60 };
   for (const t of allTargets()) if (overlap(mb, t)) hitTarget(t, SK.markDmg, mb);   // 印記放在敵人身上：小傷害
@@ -51,7 +51,7 @@ function updateSkillDash(dt) {
     const cx0 = d.x0 + p.w / 2, cy0 = d.y0 + p.h / 2, cx1 = p.x + p.w / 2, cy1 = p.y + p.h / 2;
     parts.push({ cut: true, x: (cx0 + cx1) / 2, y: (cy0 + cy1) / 2, ang: Math.atan2(cy1 - cy0, cx1 - cx0), len: Math.hypot(cx1 - cx0, cy1 - cy0) + 80, life: .22, max: .22 });
     bolt(cx0, cy0, cx1, cy1, '244,114,182', 3.5, .3, 3); bolt(cx0, cy0, cx1, cy1, '252,215,235', 1.5, .2, 1);   // 路徑上留下粉紅色閃電
-    flare(cx1, cy1, 110, '244,114,182', .25); spark(cx1, cy1, 18, '249,168,212', 700, PI);
+    pFlare(cx1, cy1, 110, '244,114,182', .25); pSpark(cx1, cy1, 18, '249,168,212', 700, PI);
     p.sdash = null; p.vy = p.ground ? 0 : -180; p.vx = p.face * 120; p.jumps = Math.max(p.jumps, 1);
   }
 }
@@ -66,12 +66,12 @@ function yuanBurst() {
   flashEl.style.background = '#f472b6'; flashEl.style.transition = 'none'; flashEl.style.opacity = .7;
   setTimeout(() => { flashEl.style.transition = 'opacity .5s'; flashEl.style.opacity = 0; setTimeout(() => { flashEl.style.background = '#fff'; flashEl.style.transition = ''; }, 520); }, 60);
   const cx = p.x + p.w / 2, cy = p.y + p.h / 2;
-  for (let i = 0; i < 3; i++) ring(cx, cy, '249,168,212', i * .12);
+  for (let i = 0; i < 3; i++) pRing(cx, cy, '249,168,212', i * .12);
   inkSplash(cx, cy, 1, 18, true); inkSplash(cx, cy, -1, 18, true);
-  flare(cx, cy, 260, '244,114,182', .5);
+  pFlare(cx, cy, 260, '244,114,182', .5);
   for (let i = 0; i < 6; i++) {                          // 天上劈下六道粉紅色的雷
     const x = cx + rand(-320, 320), gy = surfaceY(x);
-    setTimeout(() => { if (state !== 'play') return; bolt(x + rand(-60, 60), -20, x, gy, '244,114,182', 4, .35, 3); flare(x, gy - 6, 120, '249,168,212', .3); spark(x, gy - 6, 14, '251,182,220', 700, .9, -PI / 2); shake = Math.max(shake, 6); tone(80, .25, 'sawtooth', .08, .5); }, 120 + i * 90);
+    setTimeout(() => { if (state !== 'play') return; bolt(x + rand(-60, 60), -20, x, gy, '244,114,182', 4, .35, 3); pFlare(x, gy - 6, 120, '249,168,212', .3); pSpark(x, gy - 6, 14, '251,182,220', 700, .9, -PI / 2); shake = Math.max(shake, 6); tone(80, .25, 'sawtooth', .08, .5); }, 120 + i * 90);
   }
 }
 function updateYuan(dt) {
@@ -111,6 +111,7 @@ function drawMark() {
 
 CHARACTERS.yuan = {
   name: '紫鳶',
+  fx: 'storm',                                                     // 特效風格（js/charfx.js）
   tag: '粉・印記瞬斬',
   desc: '技能：長按拖動選位置放印記，再按一次瞬移斬擊（存 2 層）<br>奧義「紫電解放」：技能補滿 3 層，傷害 ×1.5 十秒（奧義充能較慢）',
   main: '236,72,153', deep: '131,24,67',

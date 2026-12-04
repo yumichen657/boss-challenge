@@ -72,7 +72,7 @@ function shoot(kind) {
   if (kind === 'quake') {                                    // 第三段砸地：往前跑的震地波
     const x = p.face > 0 ? p.x + p.w + 40 : p.x - 40, gy = floorBelow(x, p.y + p.h - 4);
     p.waves.push({ type: 'quake', x, y: gy, dir: p.face, life: .55, max: .55, dmg: 1, hit: [] });
-    shake = Math.max(shake, 12); SFX.slam(); dust(x, gy, 10); spark(x, gy, 14, LIGHT, 600, .9, -PI / 2);
+    shake = Math.max(shake, 12); SFX.slam(); dust(x, gy, 10); pSpark(x, gy, 14, LIGHT, 600, .9, -PI / 2);
     for (let i = 0; i < 6; i++) parts.push({ x: x + rand(-20, 20), y: gy, vx: p.face * rand(60, 260), vy: rand(-420, -200), life: .6, max: .6, c: ROCK, r: rand(2.5, 5), grav: 1 });
   } else if (kind === 'plunge') { p.vy = 1100; }             // 空中攻擊：往下砸
 }
@@ -104,8 +104,8 @@ function impact(w) {                                         // 巨劍落地：�
   const box = { x: w.x - 170, y: GROUND - 220, w: 340, h: 220 };
   hitAll({ hit: [], dmg: 5, skill: true }, box);           // 落地爆炸另外算（落下時打中的目標也會再被炸到）
   shake = 22; hitstop = Math.max(hitstop, .12); SFX.slam(); tone(55, .8, 'sawtooth', .25, .5); noiseBurst(.6, .3, 600);
-  flare(w.x, GROUND - 40, 300, MAIN, .35); spark(w.x, GROUND, 40, LIGHT, 1100, .9, -PI / 2);
-  for (let i = 0; i < 3; i++) ring(w.x, GROUND - 10, i ? MAIN : WHITE, i * .08);
+  pFlare(w.x, GROUND - 40, 300, MAIN, .35); pSpark(w.x, GROUND, 40, LIGHT, 1100, .9, -PI / 2);
+  for (let i = 0; i < 3; i++) pRing(w.x, GROUND - 10, i ? MAIN : WHITE, i * .08);
   makeCrack(w.x, GROUND);
   player.waves.push({ type: 'pillar', x: w.x, delay: .05, life: .7, max: .7, dmg: 3, skill: true, hit: [] });   // 正中間的大石柱
   for (let i = 1; i <= 6; i++) for (const s of [-1, 1]) {
@@ -164,8 +164,8 @@ function onHurt(dmg, fromX) {
     G.perfect = true; p.inv = .5; dodgeSlow = .4;
     const x = px + p.face * 22, y = p.y + p.h * .4;
     texts.push({ x, y: p.y - 18, t: .9, m: .9, s: '完美格擋', col: LIGHT, big: true });
-    flare(x, y, 180, MAIN, .3); flare(x, y, 90, WHITE, .2); spark(x, y, 28, LIGHT, 900, PI);
-    for (let i = 0; i < 3; i++) ring(x, y, i ? MAIN : WHITE, i * .07);
+    pFlare(x, y, 180, MAIN, .3); pFlare(x, y, 90, WHITE, .2); pSpark(x, y, 28, LIGHT, 900, PI);
+    for (let i = 0; i < 3; i++) pRing(x, y, i ? MAIN : WHITE, i * .07);
     if (BD.slashHazards) BD.slashHazards({ x: px - 140, y: p.y - 110, w: 280, h: 220 });   // 打碎身邊的攻擊物
     counterSlash(3, 1.15);                                    // 完美格擋：大反擊
     tone(1800, .1, 'square', .06, .6); tone(900, .25, 'triangle', .08, .5); shake = Math.max(shake, 10);
@@ -174,7 +174,7 @@ function onHurt(dmg, fromX) {
   } else {                                                   // ---- 一般格擋：不扣血、往後推、格擋時間被扣掉一點 ----
     p.inv = .35; p.vx = -p.face * GUARD.push; G.t += .35; G.blocked++;   // 存 1 點反擊（格擋結束時放出去）
     const x = px + p.face * 20, y = p.y + p.h * .4;
-    spark(x, y, 12, LIGHT, 500, .8, p.face > 0 ? PI : 0); flare(x, y, 70, MAIN, .15);
+    pSpark(x, y, 12, LIGHT, 500, .8, p.face > 0 ? PI : 0); pFlare(x, y, 70, MAIN, .15);
     texts.push({ x, y: p.y - 12, t: .6, m: .6, s: `格擋 ×${G.blocked}`, col: LIGHT });
     tone(700, .08, 'square', .05, .5); shake = Math.max(shake, 5);
   }
@@ -196,7 +196,7 @@ function ironBurst() {
   const t = list.length ? list.reduce((a, c) => Math.abs(c.x + c.w / 2 - px) < Math.abs(a.x + a.w / 2 - px) ? c : a) : null;
   const x = t ? t.x + t.w / 2 : clamp(px + p.face * 260, 60, VW - 60);
   p.waves.push({ type: 'bigsword', x, y: -280, vy: 600, life: 2, max: 2, dmg: 5, skill: true, hit: [] });
-  for (let i = 0; i < 3; i++) ring(px, p.y + p.h / 2, LIGHT, i * .1);
+  for (let i = 0; i < 3; i++) pRing(px, p.y + p.h / 2, LIGHT, i * .1);
 }
 
 function updateIron(dt) {
@@ -226,6 +226,7 @@ function drawWorld() {
 
 CHARACTERS.iron = {
   name: '岩鐵',
+  fx: 'stone',                                                     // 特效風格（js/charfx.js）
   tag: '橘・重劍格擋',
   desc: '血量 12、移動比較慢；普攻三段重擊，第三段霸體＋震地波<br>技能「格擋」：按住擋正面，格擋結束時反擊（擋越多下越痛）；剛按下就被打中＝完美格擋（大反擊＋不用冷卻）<br>奧義「山崩」：巨劍從天而降＋石柱',
   main: MAIN, deep: '124,45,18',

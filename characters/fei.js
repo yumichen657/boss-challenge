@@ -96,7 +96,7 @@ function skillCast(mx, my) {
   p.leap = { x0: p.x, y0: p.y, x1, y1, t: 0, ph: 'arc', hit: [] };
   p.face = x1 >= p.x ? 1 : -1;
   skillInv(FSK.dur + .15);
-  SFX.jump(); tone(500, .15, 'triangle', .06, 2); dust(p.x + p.w / 2, p.y + p.h, 8); ring(p.x + p.w / 2, p.y + p.h, LIGHT);
+  SFX.jump(); tone(500, .15, 'triangle', .06, 2); dust(p.x + p.w / 2, p.y + p.h, 8); pRing(p.x + p.w / 2, p.y + p.h, LIGHT);
 }
 function leapBox(p) { return { x: p.x - 8, y: p.y + 10, w: p.w + 16, h: p.h + 30 }; }   // 槍尖朝下：腳底下也算
 function updateLeap(dt) {
@@ -114,7 +114,7 @@ function updateLeap(dt) {
     if (L.hit.includes(t) || !overlap(box, t)) continue;
     if (t === boss && BD.immune && BD.immune(t)) continue;
     L.hit.push(t); hitTarget(t, FSK.hitDmg, box, true); hitFX(box, true, t);
-    flare(p.x + p.w / 2, p.y + p.h, 120, MAIN, .2); spark(p.x + p.w / 2, p.y + p.h, 16, LIGHT, 600, PI);
+    pFlare(p.x + p.w / 2, p.y + p.h, 120, MAIN, .2); pSpark(p.x + p.w / 2, p.y + p.h, 16, LIGHT, 600, PI);
     p.leap = null; p.vy = -460; p.vx = -p.face * 120; p.ground = false; p.jumps = Math.max(p.jumps, 1); p.airLift = true;
     return;
   }
@@ -124,8 +124,8 @@ function updateLeap(dt) {
     p.y = fy - p.h; p.vy = 0; p.vx = 0; p.ground = true; p.jumps = 1; p.leap = null;
     const cx = p.x + p.w / 2, area = { x: cx - 80, y: fy - 70, w: 160, h: 70 };
     hitAll({ hit: L.hit, dmg: FSK.landDmg, skill: true }, area);
-    shake = Math.max(shake, 8); SFX.slam(); dust(cx, fy, 14); spark(cx, fy, 16, LIGHT, 600, .9, -PI / 2);
-    ring(cx, fy - 4, MAIN); ring(cx, fy - 4, WHITE, .06);
+    shake = Math.max(shake, 8); SFX.slam(); dust(cx, fy, 14); pSpark(cx, fy, 16, LIGHT, 600, .9, -PI / 2);
+    pRing(cx, fy - 4, MAIN); pRing(cx, fy - 4, WHITE, .06);
   }
 }
 
@@ -153,7 +153,7 @@ function feiBurst() {
   }
   p.vx = p.vy = 0;
   p.flurry = { t: 0, n: 0, tgt: t };
-  for (let i = 0; i < 3; i++) ring(p.x + p.w / 2, p.y + p.h / 2, LIGHT, i * .1);
+  for (let i = 0; i < 3; i++) pRing(p.x + p.w / 2, p.y + p.h / 2, LIGHT, i * .1);
 }
 function updateFlurry(dt) {
   const p = player, F = p.flurry;
@@ -167,7 +167,7 @@ function updateFlurry(dt) {
     for (const t of allTargets()) if (overlap(box, t)) { hitTarget(t, 1, box, true); hitFX(box, false, t); }
     const hx = p.x + p.w / 2 + p.face * 40, hy = p.y + p.h / 2 - 8 + rand(-20, 20);
     parts.push({ spike: true, x: hx + p.face * 60, y: hy, ang: p.face > 0 ? 0 : PI, len: rand(180, 260), w: rand(2, 4), life: .12, max: .12 });
-    spark(hx + p.face * 90, hy, 6, LIGHT, 500, .6, p.face > 0 ? 0 : PI); tone(700 + F.n * 60, .05, 'square', .04);
+    pSpark(hx + p.face * 90, hy, 6, LIGHT, 500, .6, p.face > 0 ? 0 : PI); tone(700 + F.n * 60, .05, 'square', .04);
   }
   if (F.t >= .86 && F.n < 9) {                                 // 最後一記重刺
     F.n = 9;
@@ -175,7 +175,7 @@ function updateFlurry(dt) {
     for (const t of allTargets()) if (overlap(box, t)) { hitTarget(t, 4, box, true); hitFX(box, true, t); }
     const hx = p.x + p.w / 2 + p.face * 60, hy = p.y + p.h / 2 - 8;
     parts.push({ pillar: true, x: hx, y: hy, ang: p.face > 0 ? 0 : PI, len: 420, w: 40, life: .35, max: .35, c: MAIN });
-    flare(hx + p.face * 120, hy, 260, MAIN, .35); spark(hx + p.face * 120, hy, 30, LIGHT, 900, PI); ring(hx + p.face * 120, hy, WHITE);
+    pFlare(hx + p.face * 120, hy, 260, MAIN, .35); pSpark(hx + p.face * 120, hy, 30, LIGHT, 900, PI); pRing(hx + p.face * 120, hy, WHITE);
     shake = 16; hitstop = Math.max(hitstop, .1); SFX.heavy();
   }
   if (F.t >= 1.0) { p.flurry = null; p.atk = null; p.ground = false; }
@@ -199,6 +199,7 @@ function drawWorld() {
 
 CHARACTERS.fei = {
   name: '緋羽',
+  fx: 'flame',                                                     // 特效風格（js/charfx.js）
   tag: '紅・長槍突刺',
   desc: '長槍：攻擊距離長；第三段回身橫掃（前後都打）、第四段蓄力貫穿＋槍風<br>技能「天穿」：跳向指定位置，槍尖朝下刺下去（存 2 層，打飛行 Boss 很好用）<br>奧義「緋焰百裂」：瞬間貼近敵人連刺九槍',
   main: MAIN, deep: '127,29,29',

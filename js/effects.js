@@ -9,6 +9,11 @@ let impactT = 0, impactX = 0, impactY = 0;
 function hitFX(hb, heavy, target) {
   const b = target || boss, p = player;
   const x = clamp(hb.x + hb.w / 2, b.x + 10, b.x + b.w - 10), y = clamp(hb.y + hb.h / 2, b.y + 20, b.y + b.h - 10);
+  if (styleHit(x, y, heavy)) {                           // 角色有自己的特效風格（js/charfx.js）：雷、風、岩、炎、光
+    hitstop = Math.max(hitstop, heavy ? .14 : .06); shake = Math.max(shake, heavy ? 15 : 5);
+    if (heavy) { impactT = .1; impactX = x; impactY = y; SFX.heavy(); }
+    return;
+  }
   inkSplash(x, y, p.face, fxn(heavy ? 34 : 14), heavy);
   // 火花往打擊方向噴、十字光芒、衝擊波圈、亮晶晶
   spark(x, y, fxn(heavy ? 36 : 14), TH().main, (heavy ? 1100 : 750) * .75, heavy ? 1.1 : .8, p.face < 0 ? PI : 0);
@@ -76,6 +81,7 @@ function shatter(x, y, n, c = '200,235,255') {
 
 // ---- 每一種粒子怎麼畫（glow＝畫在發光層上的版本） ----
 function drawPart(q, glow) {
+  if (q.cfx) return drawCharFX(q, glow);                // 角色風格的特效（js/charfx.js）
   if (drawAnimPart(q, glow)) return true;
   const k = q.life / q.max;
   if (q.spark) {
@@ -248,12 +254,13 @@ function swingFX(atk, A, i) {
   if (Math.abs(a1 - a0) < .6) {                           // 角度幾乎沒變＝突刺：射出巨大刀芒
     const [hx, hy] = p.J.aH, th = ang(a1);
     parts.push({ pillar: true, x: hx, y: hy, ang: th, len: A.heavy ? 380 : 240, w: A.heavy ? 34 : 22, life: .3, max: .3, c: TH().main });
+    if (TH().fx) { styleThrust(hx, hy, th, A.heavy); return; }   // 角色風格：刀芒旁邊加上雷／火／光…（不畫白色長刺）
     for (let k = 0; k < 1; k++) parts.push({ spike: true, x: hx + Math.cos(th) * 140, y: hy + Math.sin(th) * 140 + rand(-26, 26), ang: th + rand(-.06, .06), len: rand(260, 420), w: rand(2, 4), life: .18, max: .18 });
     return;
   }
   const [sx, sy] = p.J.sh, R = (BONE.ua + BONE.fa + BONE.sw) * (A.heavy ? 1.55 : 1.25);   // 月牙：比角色大一點就好（原本 1.85～2.3 倍太大）
   const str = Array.from({ length: 16 }, () => ({ r: rand(.5, 1), u0: rand(0, .5), u1: rand(.55, 1), w: rand(.6, 1.8), a: rand(.3, .9), dark: Math.random() < .35 }));
-  parts.push({ swoosh: true, x: sx, y: sy, r: R, a0: ang(a0), a1: ang(a1), life: .22, max: .22, c: TH().main, str });
+  parts.push({ swoosh: true, x: sx, y: sy, r: R, a0: ang(a0), a1: ang(a1), life: .22, max: .22, c: TH().main, str, style: TH().fx });
 }
 // 打中時的額外特效
 function animHitFX(x, y, heavy) {
@@ -303,6 +310,7 @@ function swordRain(x, gy) {                               // 劍雨：一排白�
 // 沒有速度、或要自己控制移動的特效（在 updateParts 裡跳過一般的移動）
 function updateAnimPart(q, dt) {
   if (q.swoosh || q.pillar || q.spike || q.crack || q.flame) return true;
+  if (q.cfx && q.vx === undefined) return true;           // 角色風格的特效裡不會動的（十字光、光環、電環、光柱…）
   if (q.fsword) {
     if (q.delay > 0) { q.delay -= dt; q.life += dt; return true; }
     if (!q.stuck) { q.y += q.vy * dt; if (q.y >= q.gy) { q.y = q.gy; q.stuck = true; shake = Math.max(shake, 3); spark(q.x, q.gy, 5, q.c, 400, .8, -PI / 2); dust(q.x, q.gy, 3); } }
@@ -334,7 +342,7 @@ function drawAnimPart0(q, glow) {
         g.beginPath(); g.arc(0, 0, q.r * s.r, q.a0 + dth * s.u0 * head, q.a0 + dth * s.u1 * head, dth < 0); g.stroke();
       }
     }
-    g.restore(); return true;
+    g.restore(); styleSwing(q, glow); return true;
   }
   if (q.pillar) {                                         // 巨大刀芒：從手往前射出的白色長刀形
     const grow = EASE.out(Math.min(1, age / (q.max * .2))), L = q.len * FXS * grow, w = q.w * FXS * (.3 + .7 * k);
