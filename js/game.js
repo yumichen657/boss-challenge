@@ -75,6 +75,13 @@ function hitTarget(t, dmg, hb, fromSkill) {
   texts.push({ x: hx + rand(-12, 12), y: hy - 10, t: .7, m: .7, s: String(dmg), big: fromSkill, col: fromSkill ? '255,214,107' : '255,190,200' });
   if (t.hp <= 0 && BD.targetDown) BD.targetDown(t);
 }
+function fmtHP(v) {                                     // 血量顯示：刺客撿匕首會回 1/3 格 → 顯示成 2⅓、2⅔
+  const n = Math.floor(v + 1e-6), f = v - n;
+  if (f < .02) return String(n);
+  if (Math.abs(f - 1 / 3) < .03) return (n || '') + '⅓';
+  if (Math.abs(f - 2 / 3) < .03) return (n || '') + '⅔';
+  return v.toFixed(1);
+}
 function setBoss(st, t) {   // 切換 Boss 的狀態（動作）與持續時間；前搖會被拉長、最少 0.5 秒（js/telegraph.js）
   t = teleTime(st, t, boss); boss.st = st; boss.t = t; boss.tMax = t; boss.sub = 0; }
 // ---------------------------------------------------------------------
@@ -160,10 +167,11 @@ function drawUI() {
   // ---- 玩家：畫面下方中間 ----
   p.hs = p.hs ?? p.hp; p.hs += (p.hp - p.hs) * .08;
   const pw = Math.min(240 * u, SW * .2), px = (SW - pw) / 2, py = SH - 22 * u - 6 - SAFE.b * .6;   // 避開 iPhone 底部的 Home 指示條
-  const low = p.hp <= 2;
+  const low = p.hp <= Math.max(1, p.maxHp / 4);           // 剩 1/4 以下變紅（4 格血的刺客＝剩 1 格）
   bar(px, py, pw, 6 * u, p.hp / p.maxHp, p.hs / p.maxHp, low ? '#e0443c' : '#76c85a', low ? '#ff7a5c' : '#b4ee7a');
   g.shadowBlur = 4; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#fff';
-  g.textAlign = 'center'; g.fillText(`${Math.max(0, p.hp)} / ${p.maxHp}`, SW / 2, py - 7 * u);
+  if (p.maxHp <= 6) { g.fillStyle = 'rgba(10,12,24,.85)'; for (let i = 1; i < p.maxHp; i++) g.fillRect(px + pw * i / p.maxHp - 1, py, 2, 6 * u); g.fillStyle = '#fff'; }   // 血量少的角色：血條分格，看得出一格多少
+  g.textAlign = 'center'; g.fillText(`${fmtHP(Math.max(0, p.hp))} / ${p.maxHp}`, SW / 2, py - 7 * u);
   g.textAlign = 'left'; g.fillStyle = '#ffd98a'; g.fillText(`Lv.1 ${TH().name}`, px, py - 7 * u);
   if (p.buffT > 0) { g.textAlign = 'right'; g.fillStyle = `rgb(${TH().burstColor || '255,255,255'})`; g.fillText(`傷害 ×1.5　${p.buffT.toFixed(1)}s`, px + pw, py - 7 * u - 16 * u); }
   // ---- 右上：時間 ----

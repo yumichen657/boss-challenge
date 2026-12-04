@@ -67,6 +67,8 @@
   .dots i { width: calc(var(--vh) * 1.6); height: calc(var(--vh) * 1.6); min-width: 7px; min-height: 7px; border-radius: 50%; border: 1px solid rgba(var(--bc, 230,210,255),.85); background: rgba(20,10,40,.55); }
   .dots i.on { background: #fff; box-shadow: 0 0 6px 2px rgb(var(--bi1, 192,132,252)); }
   .dots i.hide { display: none; }
+  #cutText.violet { color: #f5f3ff; text-shadow: 0 0 18px #8b5cf6, 0 0 40px #4c1d95; }   /* 寫在其他顏色前面：其他角色的奧義會蓋過去 */
+  #cutText.violet small { color: #ddd6fe; }
   #cutText.pink { color: #fff2f8; text-shadow: 0 0 18px #f472b6, 0 0 40px #db2777; }
   #cutText.pink small { color: #fbcfe8; }
   #cutText.red { color: #fff1f2; text-shadow: 0 0 18px #f87171, 0 0 40px #991b1b; }

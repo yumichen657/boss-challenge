@@ -6,6 +6,7 @@
 //   stone 岩（岩鐵）：飛濺的石塊、塵土、地面震波；重擊＝地面裂開
 //   flame 炎（緋羽）：火焰炸開、往上飄的火星、紅色羽毛；重擊＝火柱
 //   holy  光（白芷）：金色十字光、往上飄的光點、光環；重擊＝天上照下一道光柱
+//   shadow 影（玄燕）：細細的銀色刀痕、黑紫色的煙、斷開的影環；重擊＝一彎巨大的黑月斬
 // 用法：
 //   ・角色檔案裡用 pSpark／pFlare／pRing／pGlint（角色專用版）代替 spark／flare／ring／glint
 //     → 照角色的風格畫；Boss 用的還是原本的（不受影響）
@@ -36,6 +37,12 @@ function pSpark(x, y, n, c, spd = 700, spread = PI, dir = 0) {
     for (let i = 0; i < Math.ceil(n / 4); i++) leaf(x, y, c);
     return;
   }
+  if (st === 'shadow') {                                        // 影：銀色細刀痕往外射＋幾團黑紫色的煙
+    for (let i = 0; i < n; i++) { const a = dir + rand(-spread, spread), s = rand(spd * .7, spd * 1.3);
+      parts.push({ cfx: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 7, life: rand(.14, .26), max: .26, c: i % 3 ? '226,232,240' : c, w: rand(.8, 1.6) }); }
+    for (let i = 0; i < Math.ceil(n / 5); i++) smoke(x, y, c);
+    return;
+  }
   if (st === 'holy') {                                          // 光點：軟軟的亮點慢慢往上飄
     for (let i = 0; i < n; i++) { const a = dir + rand(-spread, spread), s = rand(spd * .1, spd * .35);
       parts.push({ cfx: 'mote', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, drag: 3, gv: -60, life: rand(.5, .9), max: .9, c, r: rand(2, 4), ph: rand(0, 6) }); }
@@ -50,6 +57,7 @@ function pFlare(x, y, size, c, life = .22) {
   if (st === 'stone') { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + rand(-.3, .3); parts.push({ puff: true, x: x + Math.cos(a) * size * .15, y: y + Math.sin(a) * size * .1, vx: Math.cos(a) * size * .8, vy: Math.sin(a) * size * .5 - 30, life: life * 2.5, max: life * 2.5, c: '170,140,110', r: size * .12 }); } return; }
   if (st === 'wind') { parts.push({ cfx: 'swirl', x, y, life: life * 1.8, max: life * 1.8, c, r: size * .45, rot: rand(0, TAU), dir: Math.random() < .5 ? 1 : -1 }); return; }
   if (st === 'holy') { parts.push({ cfx: 'cross', x, y, life: life * 1.8, max: life * 1.8, c, s: size * .6 }); return; }
+  if (st === 'shadow') { parts.push({ cfx: 'umbra', x, y, life: life * 1.6, max: life * 1.6, c, r: size * .5 }); for (let i = 0; i < 3; i++) smoke(x, y, c); return; }
   flare(x, y, size, c, life);
 }
 function pRing(x, y, c, delay = 0) {
@@ -59,6 +67,7 @@ function pRing(x, y, c, delay = 0) {
   if (st === 'stone') return parts.push(Object.assign(base, { cfx: 'shock' }));
   if (st === 'wind') return parts.push(Object.assign(base, { cfx: 'swirl', r: 70, rot: rand(0, TAU), dir: 1, grow: true }));
   if (st === 'holy') return parts.push(Object.assign(base, { cfx: 'halo', rot: rand(0, TAU) }));
+  if (st === 'shadow') return parts.push(Object.assign(base, { cfx: 'cring', rot: rand(0, TAU) }));
   ring(x, y, c, delay);
 }
 function pGlint(x, y, c, vx = 0, vy = 0, life = .45) {
@@ -67,6 +76,9 @@ function pGlint(x, y, c, vx = 0, vy = 0, life = .45) {
   if (st === 'wind') return leaf(x, y, c, vx, vy);
   if (st === 'holy') return parts.push({ cfx: 'mote', x, y, vx, vy, drag: 3, gv: -50, life, max: life, c, r: rand(2, 3.5), ph: rand(0, 6) });
   glint(x, y, c, vx, vy, life);
+}
+function smoke(x, y, c) {                                       // 黑紫色的煙：慢慢變大、變淡（不發光）
+  parts.push({ cfx: 'smoke', x: x + rand(-8, 8), y: y + rand(-8, 8), vx: rand(-70, 70), vy: rand(-80, -10), drag: 3, life: rand(.4, .7), max: .7, c, r: rand(7, 13) });
 }
 function leaf(x, y, c, vx = rand(-160, 160), vy = rand(-220, -60)) {
   parts.push({ cfx: 'leaf', x, y, vx, vy, drag: 2.2, gv: 80, life: rand(.6, 1.1), max: 1.1, c, s: rand(4, 7), rot: rand(0, TAU), vr: rand(-9, 9), ph: rand(0, 6) });
@@ -120,6 +132,13 @@ function styleHit(x, y, heavy) {
     if (heavy) parts.push({ cfx: 'beam', x, y: floorBelow(x, y), life: .5, max: .5, c });
     return true;
   }
+  if (st === 'shadow') {
+    parts.push({ cfx: 'slits', x, y, life: heavy ? .22 : .15, max: heavy ? .22 : .15, c, n: heavy ? 4 : 2, L: heavy ? 90 : 60, rot: rand(0, PI), seed: rand(0, 99) });
+    for (let i = 0; i < (heavy ? 4 : 2); i++) smoke(x, y, c);
+    for (let i = 0; i < (heavy ? 8 : 4); i++) { const a = dir + rand(-1, 1), s = rand(500, 1000); parts.push({ cfx: 'streak', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, drag: 7, life: .2, max: .2, c: '226,232,240', w: 1.1 }); }
+    if (heavy) { parts.push({ cfx: 'moon', x, y, life: .32, max: .32, c, dir: p.face, r: 70 }); feather(x, y, '40,30,60'); feather(x, y, c); }
+    return true;
+  }
   return false;
 }
 
@@ -131,6 +150,8 @@ function styleThrust(hx, hy, th, heavy) {
   else if (st === 'holy') for (let i = 0; i < 4; i++) { const u = (i + 1) / 5; parts.push({ cfx: 'cross', x: hx + (ex - hx) * u, y: hy + (ey - hy) * u, life: .25, max: .25, c, s: 14 }); }
   else if (st === 'wind') for (let i = 0; i < 6; i++) parts.push({ cfx: 'streak', x: hx, y: hy + rand(-10, 10), vx: Math.cos(th) * rand(900, 1400), vy: Math.sin(th) * rand(900, 1400), drag: 5, life: .25, max: .25, c, w: 1.4 });
   else if (st === 'stone') for (let i = 0; i < 5; i++) rockChip(ex, ey, th, .6, 500, c);
+  else if (st === 'shadow') { for (let i = 0; i < 5; i++) { const u = rand(.1, .9); smoke(hx + (ex - hx) * u, hy + (ey - hy) * u, c); }
+    for (let i = 0; i < 4; i++) parts.push({ cfx: 'streak', x: hx, y: hy + rand(-8, 8), vx: Math.cos(th) * rand(1100, 1600), vy: Math.sin(th) * rand(1100, 1600), drag: 5, life: .22, max: .22, c: '226,232,240', w: 1.2 }); }
 }
 
 // ---------- 揮劍的月牙：照風格加上不同的邊（drawAnimPart 畫完月牙之後呼叫）----------
@@ -157,6 +178,11 @@ function styleSwing(q, glow) {
   } else if (st === 'wind') {                                   // 三條細細的風痕
     for (let j = 0; j < 3; j++) { g.strokeStyle = `rgba(${j === 1 ? '255,255,255' : q.c},${k * .8})`; g.lineWidth = 1.4;
       g.beginPath(); g.arc(0, 0, q.r * (1.06 + j * .07), q.a0 + dth * head * (.3 + j * .1), q.a0 + dth * head, dth < 0); g.stroke(); }
+  } else if (st === 'shadow') {                                 // 一條銀色細邊＋內側一層黑影
+    g.strokeStyle = `rgba(20,14,34,${k * .55})`; g.lineWidth = 6 * k + 1;
+    g.beginPath(); g.arc(0, 0, q.r * .9, q.a0 + dth * head * .25, q.a0 + dth * head, dth < 0); g.stroke();
+    g.strokeStyle = `rgba(240,244,255,${k})`; g.lineWidth = 1.3;
+    g.beginPath(); g.arc(0, 0, q.r * 1.05, q.a0 + dth * head * .15, q.a0 + dth * head, dth < 0); g.stroke();
   } else if (st === 'holy') {                                   // 沿著月牙一排亮亮的小十字
     for (let i = 0; i < 6; i++) { const [x, y] = at(.2 + .8 * i / 5, q.r * .92), s = 6 * k * (.6 + .4 * Math.sin(age * 30 + i));
       g.fillStyle = `rgba(255,255,240,${k})`; g.beginPath(); g.moveTo(x - s, y); g.lineTo(x, y - s * .25); g.lineTo(x + s, y); g.lineTo(x, y + s * .25); g.fill();
@@ -257,6 +283,43 @@ function drawCharFX(q, glow) {
       if (q.cfx === 'beam') g.fillRect(q.x - w / 2, q.y - H, w, H);
       else { g.beginPath(); g.moveTo(q.x - w / 2, q.y); for (let i = 0; i <= 8; i++) g.lineTo(q.x - w / 2 + Math.sin(i * 1.7 + t * 30) * 6 * k, q.y - H * i / 8); g.lineTo(q.x, q.y - H - 20); for (let i = 8; i >= 0; i--) g.lineTo(q.x + w / 2 + Math.sin(i * 1.3 + t * 30) * 6 * k, q.y - H * i / 8); g.fill(); }
       return true;
+    }
+    case 'smoke': {                                             // 黑紫色的煙（發光層不畫）
+      if (glow) return true;
+      const r = q.r * (1 + t * 1.4);
+      const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); gr.addColorStop(0, `rgba(24,16,40,${.55 * k})`); gr.addColorStop(.6, `rgba(${q.c},${.22 * k})`); gr.addColorStop(1, `rgba(${q.c},0)`);
+      g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r, 0, TAU); g.fill(); return true;
+    }
+    case 'umbra': {                                             // 影爆：中間暗、外圈一道紫色的邊往外擴
+      const R = q.r * (.4 + .9 * EASE.out(t));
+      if (glow) { g.strokeStyle = `rgba(${q.c},${k})`; g.lineWidth = 6 * k; g.beginPath(); g.arc(q.x, q.y, R, 0, TAU); g.stroke(); return true; }
+      const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, R); gr.addColorStop(0, `rgba(16,10,28,${.6 * k})`); gr.addColorStop(.75, `rgba(16,10,28,${.25 * k})`); gr.addColorStop(1, `rgba(${q.c},${.8 * k})`);
+      g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, R, 0, TAU); g.fill(); return true;
+    }
+    case 'cring': {                                             // 斷開的影環：四段弧，一邊轉一邊擴散
+      if (q.life > q.max) return true;
+      const R = 10 + EASE.out(t) * 64, rot = q.rot + t * 4;
+      g.strokeStyle = `rgba(${glow ? q.c : '236,232,255'},${k})`; g.lineWidth = (glow ? 4 : 2) * k + .6;
+      for (let i = 0; i < 4; i++) { g.beginPath(); g.arc(q.x, q.y, R, rot + i * PI / 2, rot + i * PI / 2 + 1.1); g.stroke(); }
+      return true;
+    }
+    case 'slits': {                                             // 刀痕：幾條很細、很長的銀色斬線交叉
+      const grow = Math.min(1, t * 6);
+      for (let i = 0; i < q.n; i++) {
+        const a = q.rot + i * PI / q.n + Math.sin(q.seed + i) * .3, L = q.L * (.8 + .3 * Math.sin(q.seed * 3 + i)) * grow, w = 2.6 * k + .4;
+        const cx = Math.cos(a), sy = Math.sin(a);
+        g.fillStyle = glow ? `rgba(${q.c},${k})` : `rgba(245,247,255,${k})`;
+        g.beginPath(); g.moveTo(q.x - cx * L, q.y - sy * L); g.lineTo(q.x - sy * w, q.y + cx * w); g.lineTo(q.x + cx * L, q.y + sy * L); g.lineTo(q.x + sy * w, q.y - cx * w); g.fill();
+      }
+      return true;
+    }
+    case 'moon': {                                              // 黑月斬：一彎很大的新月，外緣銀色
+      const R = q.r * (1 + .5 * EASE.out(t)), a0 = q.dir > 0 ? -1.2 : PI - 1.2;
+      g.save(); g.translate(q.x, q.y); if (q.dir < 0) g.scale(-1, 1);
+      g.fillStyle = glow ? `rgba(${q.c},${k})` : `rgba(18,12,32,${.8 * k})`;
+      g.beginPath(); g.arc(0, 0, R, -1.25, 1.25); g.arc(-R * .35, 0, R * .9, 1.1, -1.1, true); g.closePath(); g.fill();
+      if (!glow) { g.strokeStyle = `rgba(235,240,255,${k})`; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R, -1.25, 1.25); g.stroke(); }
+      g.restore(); return true;
     }
     case 'twister': {                                           // 小龍捲：一層層往上越來越寬的橢圓
       if (glow) return true;

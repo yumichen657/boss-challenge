@@ -12,7 +12,7 @@ const LOOK_DEFAULT = {
   skin: '#f1d2bd', hair: '#2b2233', hairStyle: 'short',   // hairStyle：'pony' 馬尾、'short' 短髮
   coat: '#3a3f58', coat2: '#6a7194', trim: '#e6e9f2',     // 外套、外套亮面、滾邊
   pants: '#23252e', boots: '#15161c', belt: '#6b4a2e', tie: '#d9dde8',
-  eye: '#1a1420', tails: 12, quiver: false                // tails：衣襬長度；quiver：背上有沒有箭筒
+  eye: '#1a1420', tails: 12, quiver: false, mask: null    // tails：衣襬長度；quiver：背上有沒有箭筒；mask：蒙面布的顏色（刺客）
 };
 
 // ---- 小工具 ----
@@ -98,6 +98,11 @@ function drawBody(J, mono) {
     const e = at(J.head, 3.4, -.8);
     g.fillStyle = L.eye; g.beginPath(); g.ellipse(e[0], e[1], 1, 1.6, Math.atan2(fw[1], fw[0]), 0, TAU); g.fill();
     dot(at(J.head, 3.8, -.2), .45, '#fff');                      // 眼睛的反光
+    if (L.mask) {                                                 // 蒙面：遮住下半張臉的布（刺客）
+      g.fillStyle = L.mask; g.beginPath();
+      g.moveTo(...at(J.head, -2.5, -2.2)); g.lineTo(...at(J.head, hr + .9, -2.5)); g.lineTo(...at(J.head, hr - .6, -hr + .8)); g.lineTo(...at(J.head, -1.5, -hr)); g.closePath(); g.fill();   // 在眼睛下面
+      g.strokeStyle = L.tie; g.lineWidth = .7; g.beginPath(); g.moveTo(...at(J.head, -2.2, -2.3)); g.lineTo(...at(J.head, hr + .6, -2.6)); g.stroke();
+    }
   }
   // 9. 前手、武器、握著武器的手
   limb(J.sh, J.aE, 5.4, 4.8, C('coat')); limb(J.aE, J.aH, 4.8, 4, C('coat'));
