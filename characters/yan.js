@@ -3,10 +3,11 @@
 // 黑紫色配銀色；特效風格「影」（js/charfx.js 的 shadow）
 //
 // 閃避反擊「燕返三斬」：衝向 Boss，三刀連成「之」字穿過牠。兩種方法可以用：
-//   ・完美閃避（攻擊擦過閃避的無敵幀）之後 0.9 秒內按攻擊 → 直接用（不用層數）
+//   ・完美閃避（攻擊擦過閃避的無敵幀）→ 存 1 次「反擊」（最多 5 次）；1.2 秒內再完美閃避會接著存（時間重算）
+//     → 按攻擊：存了幾次就連續斬幾輪（例如劍鬼連衝四下、四次都完美閃避 → 按一下攻擊連斬 4 輪＝12 刀）
 //   ・有「燕返層數」時，按閃避之後 0.9 秒內按攻擊 → 用掉 1 層
 //   層數：普攻打完一輪（第四段打中）＋1 層、技能＋1 層，最多 5 層；完美閃避不會讓時間變慢（玄燕專用）
-//   ① 從下面往斜上方斬過去（弧線，擦過 Boss 上面）② 折回來往斜下方斬（穿過 Boss）③ 再往斜上方斬穿（穿過 Boss 正中間）
+//   ① 從下面往斜上方斬過去（弧線，斬過 Boss 的上半身）② 折回來往斜下方斬（穿過 Boss）③ 再往斜上方斬穿（穿過 Boss 正中間）
 //   每刀 1、1、1.5 點；斬的途中無敵
 //   → 玄燕要靠「看前搖 → 閃避 → 馬上反擊」打傷害（跟這個遊戲的玩法一樣：看懂前搖才打得痛）
 // 技能「殺意」（一按就放，冷卻 10 秒）：① 燕返層數＋1 ② 8 秒內閃避反擊的傷害 ×2
@@ -17,7 +18,8 @@
 const MAIN = '139,92,246', DEEP = '46,16,101', LIGHT = '221,214,254', SILVER = '226,232,240', WHITE = '255,255,255';
 const CNT = { window: .9, range: 460, vRange: 520, dmg: [1, 1, 1.5] };     // 閃避後 0.9 秒內按攻擊；Boss 要在左右 460、上下 520 以內（飛在空中的 Boss 也打得到）
 const KILL = { cd: 10, time: 8, mul: 2 };
-const STK_MAX = 5;                                                           // 燕返層數最多 5 層                                    // 殺意：冷卻 10 秒、8 秒內反擊 ×2
+const STK_MAX = 5;                                                           // 燕返層數最多 5 層
+const PEND = { max: 5, window: 1.2 };                                        // 完美閃避存的反擊：最多 5 次、1.2 秒內要用（每次完美閃避重算）
 const STAR = { dmg: [2, 2, 2, 2, 6] };
 
 // ---- 普攻：雙匕首四段（很輕）----
@@ -54,7 +56,7 @@ function drawDaggers(J, col) {
   const [bx, by] = J.bH, [ex, ey] = J.bE; let ux = ex - bx, uy = ey - by; const M = Math.hypot(ux, uy) || 1; ux /= M; uy /= M;   // 後手：反握，刀身沿著前臂往後
   knife(bx, by, ux * .85 + p.face * .15, uy * .85 + .15, 20, col, normal);
 }
-function counterReady() { const p = player; return p.pfT > 0 || (p.cntT > 0 && p.stk > 0); }   // 完美閃避後，或「有層數＋剛閃避」
+function counterReady() { const p = player; return (p.pfT > 0 && p.pend > 0) || (p.cntT > 0 && p.stk > 0); }   // 完美閃避存的反擊，或「有層數＋剛閃避」
 function weaponGlow(J) {
   if (!counterReady()) return;                                   // 可以反擊：前手的匕首發紫光
   const [hx, hy] = J.aH, [tx, ty] = J.tip;
@@ -120,6 +122,11 @@ function updatePath(dt) {
 }
 function endPath() {
   const p = player, P = p.path; p.path = null; p.atk = null; p.dashT = 0;
+  if (P.kind === 'tri' && p.chain > 0) {                           // 還有存的反擊：直接接下一輪（往回斬）
+    const t = nearTarget(CNT.range + 200, CNT.vRange + 200);
+    if (t) { startTriple(t); return; }
+    p.chain = 0;
+  }
   p.vx = p.face * 140; p.vy = -180; p.ground = false; p.jumps = Math.max(p.jumps, 1);
   if (P.kind === 'star') {                                        // 五芒：最後所有斬痕一起閃一下
     for (const L of p.slashes) L.flash = .25;
@@ -133,23 +140,25 @@ function triSegs(t) {
   let s = p.x + p.w / 2 <= cx ? 1 : -1;                          // 從你這一邊往另一邊斬
   if (cx + s * (hw + 140) > VW - 30 || cx + s * (hw + 140) < 30) s = -s;   // 另一邊是牆：反過來
   const yLow = Math.min(bot - 24, GROUND - p.h / 2), yHigh = Math.max(70, top - 50);
-  const A = clampPt([cx + s * (hw + 70), yHigh]);                 // ① 往斜上方（弧線擦過 Boss 上面）
+  const A = clampPt([cx + s * (hw + 70), yHigh]);                 // ① 往斜上方（弧線斬過 Boss 的上半身）
   const B = clampPt([cx - s * (hw + 60), yLow]);                  // ② 折回斜下方（穿過 Boss）
   const D = clampPt([cx + s * (hw + 140), Math.max(60, top - 80)]);   // ③ 再往斜上方斬穿（穿過 Boss 正中間）
   const start = [p.x + p.w / 2, p.y + p.h / 2];
-  const ctrl = [(start[0] + A[0]) / 2 - s * 20, Math.min(start[1], A[1]) - 60];
+  const ctrl = [cx, top + Math.min(40, (bot - top) * .25)];         // 弧線的彎曲點在 Boss 上半身 → 第一刀也會斬到
   return [{ to: A, ctrl, dur: .11, dmg: CNT.dmg[0], gap: .03 }, { to: B, dur: .08, dmg: CNT.dmg[1], gap: .03 }, { to: D, dur: .1, dmg: CNT.dmg[2] }];
 }
 function startTriple(t) {
   const p = player, mul = p.killT > 0 ? KILL.mul : 1;
-  if (p.pfT > 0) p.pfT = 0; else { p.stk--; p.cntT = 0; }          // 完美閃避的反擊不用層數；不然用掉 1 層
+  if (p.chain > 0) p.chain--;                                       // 連斬的下一輪
+  else if (p.pfT > 0 && p.pend > 0) { p.chain = p.pend - 1; p.pend = 0; p.pfT = 0; }   // 完美閃避存的：一次全部用掉，連續斬
+  else { p.stk--; p.cntT = 0; }                                    // 用 1 層燕返層數
   // 先瞬間貼到 Boss 這一邊的下方（反擊要夠得到）
   const cx = t.x + t.w / 2, s = p.x + p.w / 2 <= cx ? 1 : -1;
   const sx = cx - s * (t.w / 2 + 50);
   if (Math.abs(p.x + p.w / 2 - sx) > 60) { for (let i = 0; i < 4; i++) p.ghosts.push({ J: p.J, life: .15 }); p.x = clamp(sx - p.w / 2, 8, VW - 8 - p.w); }
   startPath(triSegs(t), 'tri', mul);
   pRing(p.x + p.w / 2, p.y + p.h / 2, mul > 1 ? '255,214,107' : LIGHT);
-  texts.push({ x: p.x + p.w / 2, y: p.y - 18, t: .6, m: .6, s: mul > 1 ? '燕返・殺' : '燕返', col: mul > 1 ? '255,214,107' : LIGHT });
+  texts.push({ x: p.x + p.w / 2, y: p.y - 18, t: .6, m: .6, s: (mul > 1 ? '燕返・殺' : '燕返') + (p.chain > 0 ? ` ×${p.chain + 1}` : ''), col: mul > 1 ? '255,214,107' : LIGHT });
 }
 
 // ---- 技能「殺意」----
@@ -211,6 +220,11 @@ function drawYanWorld() {
       g.strokeStyle = col; g.lineWidth = w; g.beginPath(); L.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
     }
   }
+  if (p.pfT > 0 && p.pend > 0 && p.J) {                           // 完美閃避存的反擊：頭上一排金色小刀（幾次就幾把，快到時間會閃）
+    const [nx, ny] = p.J.head, n = p.pend, bl = p.pfT < .35 && Math.floor(p.pfT * 16) % 2 === 0;
+    if (!bl) for (let i = 0; i < n; i++) { const x = nx + (i - (n - 1) / 2) * 9, y = ny - 22;
+      g.fillStyle = 'rgba(255,214,107,.95)'; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 2.5, y); g.lineTo(x, y + 7); g.lineTo(x - 2.5, y); g.fill(); }
+  }
   if (p.stk > 0 && p.J) {                                         // 燕返層數：身邊繞著幾道小刀光（殺意中變金色）
     const [hx, hy] = p.J.hip, n = p.stk;
     for (let i = 0; i < n; i++) { const a = timer * 4 + i * TAU / n, x = hx + Math.cos(a) * 24, y = hy - 22 + Math.sin(a) * 9;
@@ -218,9 +232,10 @@ function drawYanWorld() {
   }
 }
 
-function onPerfectDodge() {                                       // 完美閃避：0.9 秒內按攻擊＝燕返三斬（不用層數）
-  const p = player; p.pfT = CNT.window;
+function onPerfectDodge() {                                       // 完美閃避：存 1 次反擊（1.2 秒內按攻擊；再完美閃避就接著存）
+  const p = player; p.pend = Math.min(PEND.max, (p.pfT > 0 ? p.pend : 0) + 1); p.pfT = PEND.window;
   pRing(p.x + p.w / 2, p.y + p.h / 2, '255,214,107');
+  texts.push({ x: p.x + p.w / 2, y: p.y - 34, t: .6, m: .6, s: `反擊 ×${p.pend}`, col: '255,214,107' });
 }
 function updateYan(dt) {
   const p = player;
@@ -249,7 +264,7 @@ CHARACTERS.yan = {
   name: '玄燕',
   fx: 'shadow',                                                  // 特效風格（js/charfx.js）：影
   tag: '紫・刺客（難）',
-  desc: '<b style="color:#f87171">高難度：血量 4 格；普攻很輕，傷害靠閃避反擊</b><br>閃避反擊「燕返三斬」：衝向 Boss「之」字三刀（1＋1＋1.5），途中無敵<br>・完美閃避後 0.9 秒內按攻擊＝直接用<br>・有燕返層數時：閃避後 0.9 秒內按攻擊＝用掉 1 層<br>燕返層數：普攻打完一輪＋1、技能＋1（最多 5 層）<br>技能「殺意」：燕返層數＋1，8 秒內反擊傷害 ×2（冷卻 10 秒）<br>奧義「燕舞・五芒」：像畫星星一樣圍著 Boss 連斬五刀（2×4＋6），全程無敵',
+  desc: '<b style="color:#f87171">高難度：血量 4 格；普攻很輕，傷害靠閃避反擊</b><br>閃避反擊「燕返三斬」：衝向 Boss「之」字三刀（1＋1＋1.5），途中無敵<br>・完美閃避＝存 1 次反擊（最多 5 次），1.2 秒內按攻擊＝存幾次就連斬幾輪<br>・有燕返層數時：閃避後 0.9 秒內按攻擊＝用掉 1 層<br>燕返層數：普攻打完一輪＋1、技能＋1（最多 5 層）<br>技能「殺意」：燕返層數＋1，8 秒內反擊傷害 ×2（冷卻 10 秒）<br>奧義「燕舞・五芒」：像畫星星一樣圍著 Boss 連斬五刀（2×4＋6），全程無敵',
   main: MAIN, deep: DEEP,
   scarf: '#6d28d9', blade: `rgb(${SILVER})`,
   // 外觀（js/body.js）：黑紫色長外套（燕尾）、深色短髮、蒙面
@@ -264,7 +279,7 @@ CHARACTERS.yan = {
     busy: () => !!player.path,
     cast: killCast
   },
-  init(p) { p.path = null; p.slashes = []; p.cntT = 0; p.pfT = 0; p.stk = 0; p.killT = 0; p.wasDash = false; },
+  init(p) { p.path = null; p.slashes = []; p.cntT = 0; p.pfT = 0; p.pend = 0; p.chain = 0; p.stk = 0; p.killT = 0; p.wasDash = false; },
   onPerfectDodge, noDodgeSlow: true,                             // 完美閃避：不讓時間變慢（反擊要馬上接）
   update: updateYan,
   override(dt) {                                                 // 斬擊路線中由角色自己控制位置（可以穿過 Boss 的身體）
