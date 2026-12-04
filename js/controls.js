@@ -38,13 +38,14 @@ addEventListener('contextmenu', e => e.preventDefault());   // 右鍵是閃避�
 // ---- 左右搖桿：按下的位置就是搖桿中心，手指往左右推多遠就跑多快 ----
 const zone = document.getElementById('stickZone'), sBase = document.getElementById('stickBase'), sKnob = document.getElementById('stickKnob');
 let stickId = null, stickX = 0, stickCX = 0, stickCY = 0;
-const STICK_R = 52;
+const BTN_SCALE = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bs')) || 1;   // 按鈕大小倍率（css/style.css 的 --bs）
+const STICK_R = 52 * BTN_SCALE;                          // 搖桿能推多遠（跟著搖桿一起放大）
 zone.addEventListener('pointerdown', e => {
   e.preventDefault(); audioInit(); if (canRestart()) startGame();
   if (stickId !== null) return;
   stickId = e.pointerId; zone.setPointerCapture(e.pointerId);
   const r = zone.getBoundingClientRect();
-  stickCX = clamp(e.clientX - r.left, 70, r.width - 40); stickCY = clamp(e.clientY - r.top, 70, r.height - 70);
+  const m = 70 * BTN_SCALE; stickCX = clamp(e.clientX - r.left, m, r.width - 40); stickCY = clamp(e.clientY - r.top, m, r.height - m);   // 搖桿不超出畫面
   sBase.style.left = stickCX + 'px'; sBase.style.top = stickCY + 'px'; sBase.classList.add('active');
   moveStick(e);
 });

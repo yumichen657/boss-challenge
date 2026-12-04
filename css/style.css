@@ -11,14 +11,14 @@
   .cutting .touchui, .menu .touchui .b, .menu #stickBase { opacity: 0; pointer-events: none; }
   /* 左邊：移動搖桿（手指按哪裡，搖桿就出現在哪裡） */
   #stickZone { position: fixed; left: 0; top: 22%; bottom: 0; width: 46%; z-index: 6; }
-  #stickBase { position: absolute; left: calc(max(20px, env(safe-area-inset-left)) + 78px); top: calc(100% - 100px - env(safe-area-inset-bottom));
-    width: 132px; height: 132px; margin: -66px 0 0 -66px; border-radius: 50%; opacity: .5; transition: opacity .15s;
+  #stickBase { position: absolute; left: calc(max(20px, env(safe-area-inset-left)) + 78px * var(--bs)); top: calc(100% - 100px * var(--bs) - env(safe-area-inset-bottom));
+    width: calc(132px * var(--bs)); height: calc(132px * var(--bs)); margin: calc(-66px * var(--bs)) 0 0 calc(-66px * var(--bs)); border-radius: 50%; opacity: .5; transition: opacity .15s;
     border: 2px solid rgba(255,255,255,.45); background: radial-gradient(circle, rgba(15,20,35,.12) 40%, rgba(15,20,35,.42) 100%); }
   #stickBase.active { opacity: 1; transition: none; }
   #stickBase::before, #stickBase::after { content: ""; position: absolute; top: 50%; margin-top: -7px; border: 7px solid transparent; }
   #stickBase::before { left: 8px; border-right: 9px solid rgba(255,255,255,.55); }
   #stickBase::after { right: 8px; border-left: 9px solid rgba(255,255,255,.55); }
-  #stickKnob { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; border-radius: 50%;
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: calc(58px * var(--bs)); height: calc(58px * var(--bs)); margin: calc(-29px * var(--bs)); border-radius: 50%;
     background: radial-gradient(circle at 38% 35%, #ffffff, #d5deef 60%, #aab6cf); box-shadow: 0 2px 10px rgba(0,0,0,.45); }
   /* 右邊：攻擊、跳、衝刺、奧義 */
   .b { position: fixed; z-index: 6; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -29,17 +29,20 @@
   .b.fade { opacity: .22; }   /* 角色、Boss、攻擊跑到按鈕後面時自動變透明 */
   .b.on { transform: scale(.9); background: radial-gradient(circle, rgba(255,255,255,.28) 55%, rgba(18,22,34,.5)); }
   .b .key { position: absolute; bottom: -18px; font: 700 11px "Noto Sans TC", sans-serif; color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; }
+  /* 按鈕大小倍率：改這個數字就能整組放大縮小（中心位置不變）。1.2＝比原本大 20% */
+  :root { --bs: 1.2; }
   /* 位置照原神右下角：從截圖量出每顆按鈕的中心和大小，換算成「螢幕高度的百分比」（vh），
      原神的介面就是跟著螢幕高度縮放，所以不同手機看起來位置都一樣
        攻擊（中間大顆）　中心距右 44.4%、距下 23.6%，直徑 16.7%
        跳躍（右上）　　　中心距右 27.2%、距下 34.7%，直徑 13%
        衝刺（右下）　　　中心距右 27.2%、距下 13.9%，直徑 13%
-       大招（最左下，原神的 Q）中心距右 76.8%、距下 10.2%，直徑 11.5% */
-  .b.atk  { width: calc(var(--vh) * 16.7); height: calc(var(--vh) * 16.7); right: calc(env(safe-area-inset-right, 0px) + calc(var(--vh) * 36.05)); bottom: calc(env(safe-area-inset-bottom, 0px) + calc(var(--vh) * 15.25)); }
-  .b.jump { width: calc(var(--vh) * 13); height: calc(var(--vh) * 13); right: calc(env(safe-area-inset-right, 0px) + calc(var(--vh) * 20.7)); bottom: calc(env(safe-area-inset-bottom, 0px) + calc(var(--vh) * 28.2)); }
-  .b.dash { width: calc(var(--vh) * 13); height: calc(var(--vh) * 13); right: calc(env(safe-area-inset-right, 0px) + calc(var(--vh) * 20.7)); bottom: calc(env(safe-area-inset-bottom, 0px) + calc(var(--vh) * 7.4)); }
+       大招（最左下，原神的 Q）中心距右 76.8%、距下 10.2%，直徑 11.5%
+     下面直接寫「中心距右、距下」和直徑，right／bottom 用「中心 − 直徑 × 倍率 ÷ 2」算，放大時中心不會跑掉 */
+  .b.atk { width: calc(var(--vh) * 16.7 * var(--bs)); height: calc(var(--vh) * 16.7 * var(--bs)); right: calc(env(safe-area-inset-right, 0px) + var(--vh) * (44.4 - 16.7 * var(--bs) / 2)); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--vh) * (23.6 - 16.7 * var(--bs) / 2)); }
+  .b.jump { width: calc(var(--vh) * 13 * var(--bs)); height: calc(var(--vh) * 13 * var(--bs)); right: calc(env(safe-area-inset-right, 0px) + var(--vh) * (27.2 - 13 * var(--bs) / 2)); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--vh) * (34.7 - 13 * var(--bs) / 2)); }
+  .b.dash { width: calc(var(--vh) * 13 * var(--bs)); height: calc(var(--vh) * 13 * var(--bs)); right: calc(env(safe-area-inset-right, 0px) + var(--vh) * (27.2 - 13 * var(--bs) / 2)); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--vh) * (13.9 - 13 * var(--bs) / 2)); }
   .b.dash.cd svg { opacity: .35; }
-  .b.burst { width: calc(var(--vh) * 11.5); height: calc(var(--vh) * 11.5); right: calc(env(safe-area-inset-right, 0px) + calc(var(--vh) * 71.05)); bottom: calc(env(safe-area-inset-bottom, 0px) + calc(var(--vh) * 4.45)); padding: calc(var(--vh) * .5); border: none;
+  .b.burst { width: calc(var(--vh) * 11.5 * var(--bs)); height: calc(var(--vh) * 11.5 * var(--bs)); right: calc(env(safe-area-inset-right, 0px) + var(--vh) * (76.8 - 11.5 * var(--bs) / 2)); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--vh) * (10.2 - 11.5 * var(--bs) / 2)); padding: calc(var(--vh) * .5); border: none;
     background: conic-gradient(rgb(var(--bc, 255,227,154)) var(--p, 0%), rgba(255,255,255,.22) 0); }
   .b.burst .in { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, rgba(18,22,34,.5) 55%, rgba(18,22,34,.72)); }
   .b.burst .in svg { width: 52%; height: 52%; opacity: .45; }
@@ -49,7 +52,7 @@
   /* 奧義按鈕的顏色跟著角色（角色檔案裡的 burstColor／burstIn） */
   @keyframes burstGlow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(var(--bc, 255,227,154),.6); } 50% { box-shadow: 0 0 14px 4px rgba(var(--bc, 255,227,154),1); } }
   /* 技能鍵（顏色跟著角色的 --bc）：位置是原神 E 的位置（中心距右 61%、距下 13.9%、直徑 11.6%） */
-  .b.eskill { width: calc(var(--vh) * 11.6); height: calc(var(--vh) * 11.6); right: calc(env(safe-area-inset-right, 0px) + calc(var(--vh) * 55.2)); bottom: calc(env(safe-area-inset-bottom, 0px) + calc(var(--vh) * 8.1)); display: none;
+  .b.eskill { width: calc(var(--vh) * 11.6 * var(--bs)); height: calc(var(--vh) * 11.6 * var(--bs)); right: calc(env(safe-area-inset-right, 0px) + var(--vh) * (61 - 11.6 * var(--bs) / 2)); bottom: calc(env(safe-area-inset-bottom, 0px) + var(--vh) * (13.9 - 11.6 * var(--bs) / 2)); display: none;
     background: conic-gradient(rgba(var(--bc, 200,160,255),.4) var(--cd, 0%), rgba(0,0,0,0) 0), radial-gradient(circle, rgba(18,22,34,.38) 55%, rgba(18,22,34,.58)); }
   .has-skill .b.eskill { display: flex; }   /* 有技能的角色才顯示技能鍵 */
   .b.eskill .i2 { display: none; }
@@ -60,7 +63,7 @@
   .b.eskill .eknob { position: absolute; left: 50%; top: 50%; width: 46%; height: 46%; margin: -23% 0 0 -23%; border-radius: 50%; display: none;
     background: radial-gradient(circle at 38% 35%, #fff, rgb(var(--bc, 226,204,255)) 60%, rgb(var(--bi1, 185,140,245))); box-shadow: 0 0 10px rgba(var(--bi1, 190,130,255),.9); }
   .b.eskill.aiming .eknob { display: block; } .b.eskill.aiming svg { opacity: .2; }
-  .b.eskill .dots { position: absolute; top: -calc(var(--vh) * 1.9); left: 50%; transform: translateX(-50%); display: flex; gap: calc(var(--vh) * .8); }
+  .b.eskill .dots { position: absolute; top: calc(var(--vh) * -1.9 * var(--bs)); left: 50%; transform: translateX(-50%); display: flex; gap: calc(var(--vh) * .8); }
   .dots i { width: calc(var(--vh) * 1.6); height: calc(var(--vh) * 1.6); min-width: 7px; min-height: 7px; border-radius: 50%; border: 1px solid rgba(var(--bc, 230,210,255),.85); background: rgba(20,10,40,.55); }
   .dots i.on { background: #fff; box-shadow: 0 0 6px 2px rgb(var(--bi1, 192,132,252)); }
   .dots i.hide { display: none; }
