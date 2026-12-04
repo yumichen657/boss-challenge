@@ -371,7 +371,12 @@ function spawnShades(kind, delay = 0) {
   if (kind !== 'qi' && shadeCount() > 0) { hazards.push({ type: 'shadeQ', kind, delay, wait: 0 }); return; }
   spawnShadesNow(kind, delay);
 }
-function shadeFair(h) { return player.dashCd + SHADE_REACT <= SHADE.wind + h.delay || h.wait >= 1; }   // 前搖做完時你可以閃避了嗎
+// 影子的前搖＝本體同一招的前搖（一樣長，含所有 Boss 共用的「拉長 15%、最少 0.5 秒」）
+function shadeWind(kind) {
+  const b = boss, base = kind === 'qi' ? (b.sky ? WINDUP.aqi : WINDUP.tele * sp()) : (b.sky ? WINDUP.adive : WINDUP.dash * sp());
+  return Math.max(TELE_MIN, base * TELE_STRETCH);
+}
+function shadeFair(h) { return player.dashCd + SHADE_REACT <= shadeWind(h.kind) + Math.max(0, h.delay) || h.wait >= 1; }   // 前搖做完時你可以閃避了嗎
 function spawnShadesNow(kind, delay = 0) {
   const n = shadeCount(), b = boss;
   for (let i = 0; i < n; i++) {
@@ -381,7 +386,8 @@ function spawnShadesNow(kind, delay = 0) {
     } else if (kind === 'dash') {                            // 衝刺：在你的另一邊（本體在左邊就從右邊來）
       const side = cx() < pcx() ? 1 : -1; x = clamp(pcx() + side * (330 + i * 130), 60, VW - 60); y = i ? Math.max(380, pcy() - 120) + 75 : GROUND;
     } else { x = clamp(pcx() + (i ? 1 : -1) * 70, 60, VW - 60); y = 380; }   // 俯衝：在你頭上
-    const sh = { type: 'shade', kind, x, y: Math.min(y, GROUND), face: pcx() > x ? 1 : -1, t: SHADE.wind + delay + i * SHADE.gap, tMax: SHADE.wind + delay + i * SHADE.gap, ph: 'wind', pose: Object.assign({}, kind === 'qi' ? BP.teleA : BP.dashA), alpha: 0, life: 9 };
+    const w = shadeWind(kind) + Math.max(0, delay) + i * SHADE.gap;   // 前搖跟本體一樣長（第二隻再晚一點）
+    const sh = { type: 'shade', kind, x, y: Math.min(y, GROUND), face: pcx() > x ? 1 : -1, t: w, tMax: w, ph: 'wind', pose: Object.assign({}, kind === 'qi' ? BP.teleA : BP.dashA), alpha: 0, life: 9 };
     hazards.push(sh);
     burst(x, sh.y - 70, 10); tone(140, .3, 'sawtooth', .07, .5);
   }
@@ -576,7 +582,11 @@ function drawHazards() {
       g.restore();
     } else if (h.type === 'shade') {                    // 影分身：錯開、閃爍的紅色殘影；前搖時身上紅霧越來越濃
       const j = Math.sin(h.ph2 * 23) * 4 + Math.sin(h.ph2 * 7) * 2;
-      if (h.ph === 'wind') { const q = clamp(1 - h.t / h.tMax, 0, 1), ag = g.createRadialGradient(h.x, h.y - 75, 8, h.x, h.y - 75, 120); ag.addColorStop(0, `rgba(${RED},${.15 + .3 * q})`); ag.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = ag; g.fillRect(h.x - 120, h.y - 195, 240, 240); }
+      if (h.ph === 'wind') {                            // 前搖：跟本體一樣明顯 —— 紅光越來越濃、一圈往內縮、快出手時白光一閃
+        const q = clamp(1 - h.t / h.tMax, 0, 1), ag = g.createRadialGradient(h.x, h.y - 75, 8, h.x, h.y - 75, 120); ag.addColorStop(0, `rgba(${RED},${.2 + .45 * q})`); ag.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = ag; g.fillRect(h.x - 120, h.y - 195, 240, 240);
+        const R = 130 - 90 * q; g.strokeStyle = `rgba(255,${200 - 120 * q},${180 - 140 * q},${.35 + .55 * q})`; g.lineWidth = 2 + 3 * q; g.beginPath(); g.arc(h.x, h.y - 70, R, 0, TAU); g.stroke();
+        if (q > .78) { const f = (q - .78) / .22; g.fillStyle = `rgba(255,255,255,${.5 * f})`; g.beginPath(); g.arc(h.x, h.y - 70, 18 + 22 * f, 0, TAU); g.fill(); }
+      }
       drawFigure(h.x + j, h.y, h.face, h.pose, `rgba(${RED},.55)`, `rgba(${RED},.35)`, 6, h.alpha, false);
       drawFigure(h.x, h.y, h.face, h.pose, '#2a0a14', '#3a1020', 4.6, h.alpha * .8, true);
       if (h.ph === 'wind' && h.kind === 'qi') { const L = 60, tx = h.x + Math.cos(h.aim || 0) * L, ty = h.y - 70 + Math.sin(h.aim || 0) * L, q = clamp(1 - h.t / h.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * q); gr.addColorStop(0, `rgba(255,255,255,${q})`); gr.addColorStop(.4, `rgba(${RED},${.8 * q})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
