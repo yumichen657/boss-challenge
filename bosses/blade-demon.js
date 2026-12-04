@@ -132,6 +132,7 @@ function update(dt) {
         fx({ type: 'trail', x0: b.sx, y0: b.sy - 60, x1: b.dx, y1: b.dy - 60, max: .45 });
         spark(b.dx, b.dy - 60, 10, RED, 600, PI); flare(b.dx, b.dy - 60, 90, RED, .2); shake = Math.max(shake, 5);
         b.left--;
+        if ((b.left <= 0 || b.sky) && b.shadeAfter !== undefined && b.shadeAfter !== null) { spawnShades('dash', b.shadeAfter); b.shadeAfter = null; }   // 最後一段衝完：影子出現
         if (b.sky) skyRecover();                            // 天斬中的俯衝：只有一段
         else if (b.left > 0) nextDash();
         else if (Math.random() < (P2() ? .6 : .4)) setBoss('dash_qi', .26 * sp());   // 連突的最後一段：有時候直接轉身補一發劍氣
@@ -269,7 +270,7 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 function startAttack(a) {
   const b = boss; b.alpha = 1;
   if (a === 'tele') { b.left = P2() ? 4 : 3; setBoss('tele_out', .14); spawnShades('qi', .3); }
-  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(true); spawnShades('dash'); }
+  else if (a === 'dash') { b.left = P2() ? 5 : 4; nextDash(true); b.shadeAfter = 0; }   // 影子在連突最後一段衝完才出現（不然你閃本體的同時影子也衝過來，躲不掉）
   else if (a === 'iai') { iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy()); spawnShades('dive', .25); }   // 在它身體的高度橫斬；影子在居合之後從頭上俯衝
   else if (a === 'guard') setBoss('guard', 1.2 * sp());
   else if (a === 'rain') { swordRain(P2() ? 11 : 8, .55); setBoss('rain', .45); }
@@ -346,7 +347,7 @@ function skyAttack(a) {
   if (a === 'aqi') { const [lx, ly] = lead(.35), an = Math.atan2(ly - cy(), lx - cx()); fireQi(an); b.volley = { t: .22, a: an + .19 }; skyRecover(); spawnShades('qi', -.2); }   // 兩波交錯的劍氣
   else if (a === 'adive') {                               // 俯衝到主角的位置
     b.left = 1; b.dx = lead(.2)[0]; b.dy = Math.min(GROUND, player.y + player.h + 20); b.face = b.dx > cx() ? 1 : -1;
-    b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash(); spawnShades('dash', .45);   // 影子晚本體一拍（原本 -.2：本體剛衝完、你剛閃完，影子就到了，躲不掉）
+    b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash(); b.shadeAfter = -.2;   // 影子在俯衝結束後才出現（前搖一樣是原本的 0.35 秒）
   }
   else if (a === 'arain') skyRecover();
   else if (a === 'iai') iaiStrike(GROUND - 26);
@@ -363,7 +364,15 @@ function endSky() {
 // 影分身：本體出招時一起出現，出完那一招就消失（打不到、也沒有血量）
 // ---------------------------------------------------------------------
 function shadeCount() { const b = boss; return b.st === 'dead' ? 0 : b.sky ? SHADE.sky : b.skyDone ? SHADE.after : 0; }
+// 會衝過來的影子（衝刺、俯衝）：本體衝完才出現；如果這時候出現，前搖做完衝過來時你的閃避還在冷卻（剛閃完）→ 先不出現，
+// 等到你來得及再閃避（再多 0.25 秒反應時間）才出現；最多晚 1 秒。影子出現之後的前搖長度跟原本一樣，不會一直蓄力
+const SHADE_REACT = .25;
 function spawnShades(kind, delay = 0) {
+  if (kind !== 'qi' && shadeCount() > 0) { hazards.push({ type: 'shadeQ', kind, delay, wait: 0 }); return; }
+  spawnShadesNow(kind, delay);
+}
+function shadeFair(h) { return player.dashCd + SHADE_REACT <= SHADE.wind + h.delay || h.wait >= 1; }   // 前搖做完時你可以閃避了嗎
+function spawnShadesNow(kind, delay = 0) {
   const n = shadeCount(), b = boss;
   for (let i = 0; i < n; i++) {
     let x, y;
@@ -382,8 +391,6 @@ function updateShade(h, dt) {
   if (h.ph === 'wind') {
     h.alpha = Math.min(.85, h.alpha + dt * 4); h.face = pcx() > h.x ? 1 : -1;
     if (h.kind === 'qi') { const [lx, ly] = lead(.3); h.aim = Math.atan2(ly - (h.y - 70), lx - h.x); }
-    // 影子要衝的時候，你剛閃避完、閃避還在冷卻 → 等你可以再閃避（再多 0.25 秒反應時間）才衝；最多等 1 秒
-    if (h.t <= 0 && h.kind !== 'qi' && (h.hold || 0) < 1 && (player.dashT > 0 || player.dashCd > -.25)) { const w = Math.min(.1, 1 - (h.hold || 0)); h.t += w; h.hold = (h.hold || 0) + w; }
     if (h.t <= 0) {
       if (h.kind === 'qi') {                                  // 一道大劍氣
         const v = 430; hazards.push({ type: 'qi', big: true, x: h.x, y: h.y - 70, vx: Math.cos(h.aim) * v, vy: Math.sin(h.aim) * v, ang: h.aim, life: 3, age: 0 });
@@ -417,7 +424,7 @@ function parry(b, dmg, hb) {
 }
 function onDamage(b) {                                    // 半血 → 天斬
   if (b.hp <= b.maxHp / 2 && b.phase === 1) {
-    b.phase = 2; b.alpha = 1; b.sky = { t: SKY_TIME, n: 0, last: '' };
+    b.phase = 2; b.alpha = 1; b.sky = { t: SKY_TIME, n: 0, last: '' }; b.shadeAfter = null;
     hazards = hazards.filter(h => h.fx); setBoss('roar', 1.2); SFX.roar();
   }
 }
@@ -449,6 +456,7 @@ function updateHazards(dt) {
   for (const h of hazards) {
     if (h.fx) { h.life -= dt; if (h.type === 'puff') h.y += h.vy * dt; if (h.life <= 0) h.dead = true; continue; }
     if (h.type === 'shade') { updateShade(h, dt); continue; }
+    if (h.type === 'shadeQ') { h.wait += dt; if (shadeFair(h)) { h.dead = true; spawnShadesNow(h.kind, h.delay); } continue; }   // 等著出現的影子（看不到）
     if (h.type === 'qi') {
       h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt; h.age += dt;
       if (Math.random() < dt * 40) { const [px, py] = qiPoints(h)[Math.floor(rand(0, 7))]; parts.push({ spark: true, x: px, y: py, vx: -h.vx * .25 + rand(-40, 40), vy: -h.vy * .25 + rand(-40, 40), drag: 5, gv: 0, life: .25, max: .25, c: RED, w: 1.4 }); }
