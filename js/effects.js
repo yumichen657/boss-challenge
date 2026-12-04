@@ -211,7 +211,7 @@ function drawParts(glow) {
     }
     if (q.cut) {                                         // 斬擊線：一條很細很長、中間粗兩頭尖的線
       const k = 1 - q.life / q.max, L = q.len * FXS * (.35 + .65 * Math.min(1, k * 4)), w = 4 * (1 - k) + 1;
-      g.save(); g.translate(q.x, q.y); g.rotate(q.ang); g.globalAlpha = 1 - k * k;
+      g.save(); g.translate(q.x, q.y); g.rotate(q.ang); g.globalAlpha = (1 - k * k) * (typeof playerFade === 'number' ? playerFade : 1);
       g.fillStyle = `rgb(${TH().main})`; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w); g.lineTo(L / 2, 0); g.lineTo(0, w); g.fill();
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-L / 2, 0); g.lineTo(0, -w * .4); g.lineTo(L / 2, 0); g.lineTo(0, w * .4); g.fill();
       g.restore(); continue;
@@ -310,7 +310,11 @@ function updateAnimPart(q, dt) {
   }
   return false;
 }
-function drawAnimPart(q, glow) {
+function drawAnimPart(q, glow) {                          // 角色和 Boss 疊在一起時，揮劍特效跟角色一樣變淡（js/telegraph.js 的 playerFade）
+  if (typeof playerFade === 'number' && playerFade < .98 && (q.swoosh || q.pillar || q.spike || q.flame)) { g.save(); g.globalAlpha *= playerFade; const r = drawAnimPart0(q, glow); g.restore(); return r; }
+  return drawAnimPart0(q, glow);
+}
+function drawAnimPart0(q, glow) {
   const k = q.life / q.max, age = q.max - q.life;
   if (q.swoosh) {
     const head = Math.min(1, age / (q.max * .3)), dth = q.a1 - q.a0, n = 30;

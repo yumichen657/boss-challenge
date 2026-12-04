@@ -76,7 +76,7 @@ function hitTarget(t, dmg, hb, fromSkill) {
   if (t.hp <= 0 && BD.targetDown) BD.targetDown(t);
 }
 function setBoss(st, t) {   // 切換 Boss 的狀態（動作）與持續時間；前搖會被拉長、最少 0.5 秒（js/telegraph.js）
-  t = teleTime(st, t); boss.st = st; boss.t = t; boss.tMax = t; boss.sub = 0; }
+  t = teleTime(st, t, boss); boss.st = st; boss.t = t; boss.tMax = t; boss.sub = 0; }
 // ---------------------------------------------------------------------
 // 繪圖
 // ---------------------------------------------------------------------
@@ -259,7 +259,7 @@ function draw() {
   }
   if (BD.drawBack) BD.drawBack();
   drawPlats();
-  if (state !== 'title') { BD.drawHazards(); drawTeleBack(); const tr = teleTransform(); BD.draw(); if (tr) g.restore(); drawTeleFlash(); drawTeleFront(); drawLock(); drawAir(); if (TH().drawWorld) TH().drawWorld(); drawAim(); drawPlayer(); drawParts(); if (BD.drawFront) BD.drawFront(); }   // drawFront：Boss 蓋在最上面的畫面效果（例如領域的暗角）
+  if (state !== 'title') { BD.drawHazards(); drawTeleBack(); if (!drawBossTele()) BD.draw(); drawTeleFront(); drawLock(); drawAir(); if (TH().drawWorld) TH().drawWorld(); drawAim(); updatePlayerFade(); drawPlayerFaded(); drawTeleRelease(); drawParts(); if (BD.drawFront) BD.drawFront(); }   // drawFront：Boss 蓋在最上面的畫面效果（例如領域的暗角）
   g.restore();
   drawGlowLayer(sx, sy);                                 // 發光層疊上去
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
