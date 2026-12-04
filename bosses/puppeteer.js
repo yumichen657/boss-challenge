@@ -6,11 +6,13 @@
 //   傀儡師・絲線切割：雙手張開、手指一彈 → 舞台上浮現幾條細細的絲線（一直抖、越來越亮）→ 猛然拉緊（碰到就受傷）
 //   傀儡師・牽絲（第二階段）：手往後一拉 → 射出一條絲線，被纏到會被拉到半空中
 // 木偶被打倒會散掉，過一陣子傀儡師會把它重新拉起來；兩隻都倒下時傀儡師會慌張地掉下來（大破綻）
+// 絲線反噬：木偶被打倒時，連著它的絲線會發亮，一顆光珠順著絲線衝回傀儡師 → 扣傀儡師 15 點血
+//   （傀儡師飄在高處不好打，打木偶也能削它的血）
 // 傀儡師本體一直都打得到，但飄在高處：要從平台跳上去，或趁它掉下來的時候打
 // 所有狀態都存在 boss（木偶在 boss.pups 裡）和 hazards 裡（錄影工具才能存檔／讀檔）
 // =====================================================================
 (() => {
-const HP = 170, PUP_HP = 18, HOVER = 365;
+const HP = 170, PUP_HP = 18, HOVER = 365, SNAP_DMG = 15, SNAP_T = .35;   // 打倒一隻木偶扣傀儡師 15 點（光珠 0.35 秒飛到）
 const SILK = '226,232,255', CRIM = '190,40,70', GOLD = '240,200,120', WOOD = '#b98a5a', WOOD2 = '#8a5f3a';
 const P2 = () => boss.phase === 2, K = () => P2() ? .82 : 1;
 const cx = () => boss.x + boss.w / 2, cy = () => boss.y + boss.h / 2;
@@ -20,7 +22,7 @@ function pup(kind, x) { return { kind, x, y: GROUND - 84, w: 40, h: 84, face: -1
 function create() {
   return { x: 900, y: HOVER - 45, w: 60, h: 90, face: -1, hp: HP, maxHp: HP, phase: 1,
     st: 'intro', t: 1.4, tMax: 1.4, flash: 0, ph: 0, hand: 0, pull: 0, fall: 0, atkT: 2.5, last: '',
-    pups: [pup('sword', 700), pup('cannon', 1180)] };
+    pups: [pup('sword', 700), pup('cannon', 1180)], snaps: [] };
 }
 const alive = q => q.st !== 'down' && q.st !== 'rise';
 function setP(q, st, t) { t = teleTime(st, t, q); q.st = st; q.t = t; q.tMax = t; }   // 木偶的前搖也拉長（js/telegraph.js）
@@ -32,6 +34,18 @@ function faceTo(q) { q.face = pcx() > q.x + q.w / 2 ? 1 : -1; }
 function update(dt) {
   const b = boss, p = player;
   b.flash -= dt; b.t -= dt; b.ph += dt;
+  // 絲線反噬：光珠飛到傀儡師 → 扣血（damageBoss：一樣會換階段、打倒就贏）
+  for (let i = b.snaps.length - 1; i >= 0; i--) {
+    const sn = b.snaps[i]; sn.t -= dt;
+    if (sn.t > 0) continue;
+    b.snaps.splice(i, 1);
+    if (b.st === 'dead' || state !== 'play') continue;
+    const [hx, hy] = handPos(sn.i);
+    damageBoss(SNAP_DMG, { x: hx - 10, y: hy - 10, w: 20, h: 20 }, true);
+    for (let j = 0; j < 10; j++) parts.push({ spark: true, x: hx, y: hy, vx: Math.cos(j / 10 * TAU) * 420, vy: Math.sin(j / 10 * TAU) * 420, drag: 6, gv: 300, life: .35, max: .35, c: CRIM, w: 2 });
+    tone(220, .25, 'sawtooth', .07, -.4);
+    if (b.st === 'dead') return;
+  }
   const k = b.tMax ? clamp(1 - b.t / b.tMax, 0, 1) : 1;
   let hand = 0, pull = 0;
   const hoverY = HOVER - 45 + Math.sin(b.ph * 1.6) * 10;
@@ -195,8 +209,10 @@ function onDamage(b) {
   if (b.phase === 1 && b.hp <= HP / 2) { b.phase = 2; hazards = []; setBoss('roar', 1.6); SFX.roar(); }
 }
 const targets = () => boss.pups.filter(alive);
-function targetDown(q) {                                   // 木偶被打倒：散掉，過一陣子再被拉起來
+function targetDown(q) {                                   // 木偶被打倒：散掉，過一陣子再被拉起來；絲線反噬傀儡師
   q.hp = 0; setP(q, 'down', 99); q.down = P2() ? 4.5 : 6;
+  boss.snaps.push({ i: boss.pups.indexOf(q), x: q.x + q.w / 2, y: q.y + 20, t: SNAP_T });
+  tone(1400, .12, 'triangle', .06, -.6);
   for (let i = 0; i < 14; i++) parts.push({ x: q.x + rand(0, q.w), y: q.y + rand(0, q.h), vx: rand(-200, 200), vy: rand(-400, -100), life: .8, max: .8, c: '185,138,90', r: rand(2, 4), grav: 1 });
   SFX.shatter(); tone(300, .3, 'triangle', .07, .5); shake = Math.max(shake, 5);
 }
@@ -243,10 +259,25 @@ function drawStrings() {                                    // 傀儡師手上�
     g.beginPath(); for (const [ox, oy] of [[0, -74], [-12, -50], [14, -50]]) { g.moveTo(hx, hy); g.lineTo(x + ox * q.face, GROUND + oy); } g.stroke();
   });
 }
+function drawSnaps() {                                      // 絲線反噬：一條發亮的線從木偶連到傀儡師的手，光珠順著線衝上去
+  const b = boss;
+  for (const sn of b.snaps) {
+    const [hx, hy] = handPos(sn.i), k = 1 - sn.t / SNAP_T, e = k * k;
+    const bx = sn.x + (hx - sn.x) * e, by = sn.y + (hy - sn.y) * e;
+    g.save(); g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = `rgba(${CRIM},${.5 + .4 * Math.sin(k * 30)})`; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(sn.x, sn.y); g.lineTo(hx, hy); g.stroke();
+    g.strokeStyle = `rgba(255,230,235,.9)`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(sn.x, sn.y); g.lineTo(hx, hy); g.stroke();
+    const gr = g.createRadialGradient(bx, by, 0, bx, by, 22);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.4, `rgba(${CRIM},.9)`); gr.addColorStop(1, `rgba(${CRIM},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(bx, by, 22, 0, TAU); g.fill();
+    g.restore();
+  }
+}
 function draw() {
   const b = boss, white = b.flash > 0, x = cx(), y = b.y, f = b.face;
   for (const q of b.pups) drawPup(q);
-  drawStrings();
+  drawStrings(); drawSnaps();
   g.save(); if (b.st === 'dead') g.globalAlpha = clamp(b.t / 2, 0, 1);
   const tilt = b.fall * .5 * Math.sin(b.ph * 10);
   g.translate(x, y + 45); g.rotate(tilt); g.translate(-x, -(y + 45));
@@ -345,6 +376,6 @@ BOSSES.puppeteer = {
   status: b => b.st === 'exposed' ? '破綻！' : '',
   paintBG, drawBack, drawPlat, noSnow: true, band: ['#5a3a24', '#1e100a'],
   debug: { go: a => { if (a === 'threads' || a === 'yank') setBoss('tele_' + a, .55); else if (a === 'fall') { for (const q of boss.pups) targetDown(q); } else { const q = boss.pups.find(q => q.kind === (a === 'fire' ? 'cannon' : 'sword')); if (q && alive(q)) setP(q, 'tele_' + a, .6); } } },
-  hint: b => b.phase === 2 ? '提示：手往後一拉＝要射絲線把你拉上去，可以用武器砍斷；劍偶轉圈時往反方向跑' : '提示：絲線浮現後會猛然拉緊，趁還在抖的時候離開那條線；把兩隻木偶都打倒，傀儡師會掉下來'
+  hint: b => b.phase === 2 ? '提示：打倒木偶也會扣傀儡師的血。手往後一拉＝要射絲線把你拉上去，可以用武器砍斷；劍偶轉圈時往反方向跑' : '提示：打倒木偶也會扣傀儡師的血。絲線浮現後會猛然拉緊，趁還在抖的時候離開那條線；把兩隻木偶都打倒，傀儡師會掉下來'
 };
 })();
