@@ -132,9 +132,9 @@ function update(dt) {
   b.lift += (lift - b.lift) * s; b.sink += (sink - b.sink) * s; b.sway += (sway - b.sway) * s; b.lean += (lean - b.lean) * s; b.eye += (eye - b.eye) * s;
   for (const sp of b.sprouts) updateSprout(sp, dt);
   b.sprouts = b.sprouts.filter(sp => sp.st !== 'gone');
-  // 樹幹是一面牆：推開主角
+  // 樹幹是一面牆：推開主角（玄燕的影閃例外：p.phasing）
   const body = { x: b.x + 30, y: b.y + 20, w: b.w - 60, h: b.h - 20 };
-  if (overlap(p, body)) { if (pcx() < tcx()) p.x = Math.min(p.x, body.x - p.w); else p.x = Math.max(p.x, body.x + body.w); }
+  if (overlap(p, body) && !p.phasing) { if (pcx() < tcx()) p.x = Math.min(p.x, body.x - p.w); else p.x = Math.max(p.x, body.x + body.w); }
 }
 function endAttack(rec) { setBoss('recover', rec * K()); }
 
