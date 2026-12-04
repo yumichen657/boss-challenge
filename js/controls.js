@@ -5,12 +5,12 @@
 // ---------------------------------------------------------------------
 // 輸入：鍵盤＋觸控按鈕（支援多指同時按）
 // ---------------------------------------------------------------------
-const keys = { left: false, right: false, jump: false, attack: false, dash: false, skill: false, eskill: false };
+const keys = { left: false, right: false, jump: false, down: false, attack: false, dash: false, skill: false, eskill: false };
 const pressed = {};                                  // 這一格「剛按下」
 // 電腦：A D 移動、空白跳、滑鼠左鍵攻擊、右鍵閃避、E 技能、Q 奧義（keys 裡的 'skill' 是奧義）
 // J／K／Shift 留著當沒有滑鼠（觸控板）時的備用鍵
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
-  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', KeyQ: 'skill', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
+  Space: 'jump', ArrowUp: 'jump', KeyW: 'jump', ArrowDown: 'down', KeyS: 'down', KeyQ: 'skill', KeyJ: 'attack', KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
 function press(k) { if (!keys[k]) pressed[k] = true; keys[k] = true; audioInit(); if (canRestart()) startGame(); }
 function canRestart() { return state === 'title' || ((state === 'win' || state === 'lose') && performance.now() - endAt > 1800); }
 function release(k) { keys[k] = false; }
@@ -37,7 +37,7 @@ addEventListener('contextmenu', e => e.preventDefault());   // 右鍵是閃避�
 
 // ---- 左右搖桿：按下的位置就是搖桿中心，手指往左右推多遠就跑多快 ----
 const zone = document.getElementById('stickZone'), sBase = document.getElementById('stickBase'), sKnob = document.getElementById('stickKnob');
-let stickId = null, stickX = 0, stickCX = 0, stickCY = 0;
+let stickId = null, stickX = 0, stickY = 0, stickCX = 0, stickCY = 0;   // stickY：上下（一般移動不用；玄燕的影閃可以 360 度）
 const BTN_SCALE = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bs')) || 1;   // 按鈕大小倍率（css/style.css 的 --bs）
 const STICK_R = 52 * BTN_SCALE;                          // 搖桿能推多遠（跟著搖桿一起放大）
 zone.addEventListener('pointerdown', e => {
@@ -52,14 +52,15 @@ zone.addEventListener('pointerdown', e => {
 function moveStick(e) {
   if (e.pointerId !== stickId) return;
   const r = zone.getBoundingClientRect();
-  const dx = clamp(e.clientX - r.left - stickCX, -STICK_R, STICK_R), dy = clamp(e.clientY - r.top - stickCY, -STICK_R, STICK_R) * .25;
+  const dx = clamp(e.clientX - r.left - stickCX, -STICK_R, STICK_R), dy0 = clamp(e.clientY - r.top - stickCY, -STICK_R, STICK_R);
+  const free = !!(window.player && TH().specialDash && TH().specialDash()), dy = dy0 * (free ? 1 : .25);   // 有影閃時搖桿可以上下推（看得出往哪個方向衝）
   sKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-  stickX = dx / STICK_R;
+  stickX = dx / STICK_R; stickY = dy0 / STICK_R;
   keys.left = stickX < -.22; keys.right = stickX > .22;
 }
 function endStick(e) {
   if (e.pointerId !== stickId) return;
-  stickId = null; stickX = 0; keys.left = keys.right = false;
+  stickId = null; stickX = 0; stickY = 0; keys.left = keys.right = false;
   sKnob.style.transform = ''; sBase.style.left = ''; sBase.style.top = ''; sBase.classList.remove('active');
 }
 zone.addEventListener('pointermove', moveStick);
@@ -262,6 +263,7 @@ function beginAim(src) {
   if (state !== 'play' || cut || !S || (S.busy && S.busy())) return false;
   if (S.armed && S.armed()) { S.recast(); skillInv(SKILL_INV); return false; }   // 已經放好了：直接觸發第二段
   if (p.charges <= 0) { tone(200, .08, 'square', .04); return false; }
+  if (S.instant) { S.cast(); skillInv(SKILL_INV); return false; }   // 不用瞄準的技能（玄燕的燕羽）：一按就放
   if (S.hold) { aim = { src, hold: true, dx: 0, dy: 0 }; S.press(); return true; }   // 按住型的技能（例如格擋）：按下開始、放開結束，不用瞄準
   aim = { src, dx: 0, dy: 0, moved: false };
   return true;

@@ -12,8 +12,9 @@ document.title = LEVEL.name;
 try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.getItem('fg-char'); } catch (e) {}
 
 const eIcon = document.querySelector('#eBtn .i1'), eIconDefault = eIcon.innerHTML;
+var enemySlowT = 0, enemySlowK = 1;                     // 敵人（Boss 和牠的攻擊）變慢：剩幾秒、速度倍率（var：角色檔案用 window.enemySlowT 設定）
 function startGame() {
-  cut = null; aim = null; for (const k in pressed) pressed[k] = false;
+  enemySlowT = 0; cut = null; aim = null; for (const k in pressed) pressed[k] = false;
   state = 'play'; dodgeSlow = 0; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
   player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0, jumpHold: 0, airLift: true, dodgeT: 0, dodged: false,
     dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
@@ -201,7 +202,7 @@ function drawUI() {
   g.shadowBlur = 0;
   // 手機按鈕：奧義能量圈、衝刺冷卻
   if (skillBtn) { const v = Math.round(p.mp) + '%'; if (skillBtn.style.getPropertyValue('--p') !== v) skillBtn.style.setProperty('--p', v); skillBtn.classList.toggle('ready', p.mp >= 100); }
-  if (dashBtn) dashBtn.classList.toggle('cd', p.dashCd > 0);
+  if (dashBtn) { dashBtn.classList.toggle('cd', p.dashCd > 0 && !(TH().specialDash && TH().specialDash())); dashBtn.classList.toggle('special', !!(TH().specialDash && TH().specialDash())); }   // special：下一次閃避是影閃（玄燕）
   if (eBtn && TH().skill) {                       // 手機技能鍵：小圓點＝層數，亮起來＝可以瞬移
     const S = TH().skill, armed = !!(S.armed && S.armed()), n = Math.max(S.cap, p.charges), key = `${p.charges}|${armed}|${n}`;
     if (eBtn.dataset.k2 !== key) {
@@ -395,7 +396,7 @@ function frame(now) {
     acc += dt * (state === 'play' ? k : slowmo);
     while (acc >= STEP) {
       acc -= STEP;
-      if (state === 'play') { timer += STEP; if (!(BD.freezePlayer && BD.freezePlayer())) updatePlayer(STEP * (BD.playerTime ? BD.playerTime() : 1)); BD.update(STEP); BD.updateHazards(STEP); }   // freezePlayer：時停中主角不能動；playerTime：主角的時間倍率（時緩）
+      if (state === 'play') { timer += STEP; if (!(BD.freezePlayer && BD.freezePlayer())) updatePlayer(STEP * (BD.playerTime ? BD.playerTime() : 1)); const es = enemySlowT > 0 ? enemySlowK : 1; enemySlowT = Math.max(0, enemySlowT - STEP); BD.update(STEP * es); BD.updateHazards(STEP * es); }   // es：敵人變慢（玄燕撿第 2 把匕首）   // freezePlayer：時停中主角不能動；playerTime：主角的時間倍率（時緩）
       else if (state === 'win') { BD.update(STEP); boss.t -= STEP; }
       updateParts(STEP);
       for (const k in pressed) pressed[k] = false;

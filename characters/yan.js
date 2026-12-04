@@ -1,40 +1,44 @@
 // =====================================================================
-// 角色：玄燕（刺客・雙匕首）　難度高：血量只有 4 格
+// 角色：玄燕（刺客・雙匕首）　難度高：血量只有 4 格；靠技能打傷害（普攻很輕）
 // 黑紫色配銀色；特效風格「影」（js/charfx.js 的 shadow）
 //
-// 核心玩法（「撿匕首」循環）：
-//   技能「穿影」：往瞄準的方向衝刺突刺，可以穿過 Boss；刺中 → Boss 前面、後面各插一把匕首
-//   撿到匕首：① 下一下普攻變成「影突」（往前衝的強力突刺，3 點）② 技能冷卻立刻歸零 ③ 回 1/3 格血
-//   → 理想的一輪：穿影穿過 Boss → 撿背後的匕首 → 影突 → 穿影穿回來 → 撿前面的匕首 → ……
-//   匕首插在地上 4 秒就消失；沒撿到，技能就要等滿 5 秒冷卻，傷害立刻掉下來
-// 普攻：雙匕首快速四段（1 → 1 → 1＋1 → 突進 2）
-// 奧義「燕影決鬥」：衝到 Boss 身邊開始 8 秒決鬥；決鬥中普攻打中 Boss 也會掉匕首（每 0.7 秒最多一把）
-//   決鬥結束：瞬移到 Boss 背後「千刃終幕」，傷害＝4＋決鬥中撿到的匕首數（最多 ＋8）
+// 技能「燕羽」：在自己腳下的地面畫一個看不見的半圓（半徑＝閃避距離 × 0.9），
+//   把三把匕首丟到半圓的 30°、90°、150°（半圓平分成三格，每格 60°，匕首在每格的正中間）
+//   → 你到每把匕首、相鄰兩把匕首之間的距離都一樣（正三角形），而且都比一次閃避短一點：
+//     中心 → 一把 → 下一把 → 下一把，每一段剛好一次閃避
+// 放技能時得到 1 次「影閃」（特殊閃避）：按閃避鍵時，搖桿（方向鍵）往哪邊就往哪邊衝，360 度都可以
+//   影閃穿過敵人＝1 點傷害；只有影閃撿得到匕首；撿到一把＝再得到 1 次影閃
+//   這一輪撿到第 1 把：回 1/3 格血　第 2 把：敵人的動作變慢 20%（5 秒）　第 3 把：下一次影閃變成「燕返」（4 點）
+// 技能冷卻看這一輪撿到幾把：0 把 11 秒、1 把 8 秒、2 把 5 秒、3 把 0 秒（馬上可以再放）
+// 普攻：雙匕首四段，傷害很低（0.5 → 0.5 → 0.5＋0.5 → 1）
+// 奧義「燕影決鬥」：衝到 Boss 身邊開始 8 秒決鬥，決鬥中技能沒有冷卻；結束時瞬移到 Boss 背後「千刃終幕」
+//   傷害＝4＋決鬥中撿到的匕首數（最多 ＋8）
 // =====================================================================
 (() => {
 const MAIN = '139,92,246', DEEP = '46,16,101', LIGHT = '221,214,254', SILVER = '226,232,240', WHITE = '255,255,255';
-const YSK = { cd: 5, cap: 1, range: 400, ahead: 300, spd: 2600, through: 110, dmg: 3 };
-const DAG = { life: 4.2, heal: 1 / 3, max: 4, empMax: 2, side: 120, fly: .26 };   // side：插在 Boss 邊緣外面多遠（穿過去之後要再走一小段才撿得到）
-const DUEL = { time: 8, dropCd: .7, base: 4, maxBonus: 8 };
+const DASH_DIST = DASH * .2;                                    // 一般閃避的距離（衝刺速度 × 0.2 秒 ＝ 144）
+const YSK = { cap: 1, cds: [11, 8, 5, 0], range: 0, ahead: 0, r: DASH_DIST * .9, angs: [30, 90, 150] };
+const DAG = { life: 3.5, fly: .14, pick: 30, heal: 1 / 3 };
+const SD = { spd: DASH, time: .2, dmg: 1, big: 4, inv: .3, grace: 1.2 };   // 影閃：速度、時間跟一般閃避一樣；燕返 4 點
+const SLOW = { k: .8, time: 5 };                                // 第 2 把：敵人變慢 20%、5 秒
+const DUEL = { time: 8, base: 4, maxBonus: 8 };
 
 // ---- 姿勢：雙匕首（前手正握、後手反握）----
 Object.assign(POSES, {
-  ycast: pose({ hx: 6, hy: -22, t: PI - .7, aU: 1.6, aL: 1.6, sw: 1.6, bU: -1.4, bL: -1.6, lT: 1.1, lS: .4, rT: -1.0, rS: -1.2 }),   // 穿影：整個人壓低往前衝
-  ye1: pose({ hx: -4, hy: -24, t: PI + .1, aU: -1.2, aL: -1.4, sw: -1.5, bU: 1.0, bL: 1.3, lT: .6, lS: .1, rT: -.6, rS: -.5 }),     // 影突：往後收
-  ye2: pose({ hx: 16, hy: -18, t: PI - .8, aU: 1.57, aL: 1.57, sw: 1.57, bU: -1.6, bL: -1.8, lT: 1.3, lS: .6, rT: -1.3, rS: -1.5 }) // 影突：刺出去
+  ythrow: pose({ hx: 2, hy: -26, t: PI - .2, aU: 2.6, aL: 2.4, sw: 2.2, bU: -2.4, bL: -2.2, lT: .5, lS: .1, rT: -.4, rS: -.3 }),   // 燕羽：雙手往上、往兩邊甩
+  ysd: pose({ hx: 6, hy: -22, t: PI - .7, aU: 1.6, aL: 1.6, sw: 1.6, bU: -1.4, bL: -1.6, lT: 1.1, lS: .4, rT: -1.0, rS: -1.2 })    // 影閃：整個人壓低往前衝
 });
 const YATKS = {
-  n1: { keys: [[.06, 'n1a', 'io'], [.11, 'n1b', 'out'], [.24, 'n1c', 'io']], hits: [[.06, .11, 1, 100, -34, 96]], lunge: [.06, .11, 300], cancel: .14, next: 'n2' },
-  n2: { keys: [[.06, 'n2a', 'io'], [.11, 'n2b', 'out'], [.24, 'n2c', 'io']], hits: [[.06, .11, 1, 95, -64, 124]], lunge: [.06, .11, 220], cancel: .14, next: 'n3' },
+  n1: { keys: [[.06, 'n1a', 'io'], [.11, 'n1b', 'out'], [.24, 'n1c', 'io']], hits: [[.06, .11, .5, 100, -34, 96]], lunge: [.06, .11, 300], cancel: .14, next: 'n2' },
+  n2: { keys: [[.06, 'n2a', 'io'], [.11, 'n2b', 'out'], [.24, 'n2c', 'io']], hits: [[.06, .11, .5, 95, -64, 124]], lunge: [.06, .11, 220], cancel: .14, next: 'n3' },
   n3: { keys: [[.05, 'n3a', 'io'], [.09, 'n3b', 'out'], [.13, 'n3b', 'lin'], [.18, 'n3c', 'out'], [.32, 'n3c', 'io']],
-        hits: [[.05, .09, 1, 100, -26, 80], [.13, .18, 1, 110, -26, 80]], lunge: [.13, .18, 380], cancel: .2, next: 'n4' },
-  n4: { keys: [[.08, 'n4a', 'io'], [.18, 'n4a', 'lin'], [.23, 'n4b', 'out'], [.46, 'n4c', 'io']], hits: [[.18, .24, 2, 140, -12, 60]],
+        hits: [[.05, .09, .5, 100, -26, 80], [.13, .18, .5, 110, -26, 80]], lunge: [.13, .18, 380], cancel: .2, next: 'n4' },
+  n4: { keys: [[.08, 'n4a', 'io'], [.18, 'n4a', 'lin'], [.23, 'n4b', 'out'], [.46, 'n4c', 'io']], hits: [[.18, .24, 1, 140, -12, 60]],
         lunge: [.18, .23, 1300], cancel: .36, next: null, heavy: true, charge: [.06, .18] },
-  air: { keys: [[.05, 'aira', 'io'], [.11, 'airb', 'out'], [.26, 'airb', 'io']], hits: [[.05, .11, 1, 105, -30, 100]], cancel: .24, next: null },
-  emp: { keys: [[.05, 'ye1', 'io'], [.1, 'ye2', 'out'], [.3, 'ye2', 'io']], hits: [[.06, .13, 3, 150, -20, 70]], lunge: [.05, .12, 1500], cancel: .22, next: 'n1', heavy: true },   // 影突（撿匕首之後的下一下普攻）
-  cast: { keys: [[.04, 'ycast', 'out'], [.18, 'ycast', 'io']], hits: [], cancel: .18, next: null }
+  air: { keys: [[.05, 'aira', 'io'], [.11, 'airb', 'out'], [.26, 'airb', 'io']], hits: [[.05, .11, .5, 105, -30, 100]], cancel: .24, next: null },
+  cast: { keys: [[.05, 'ythrow', 'out'], [.2, 'ythrow', 'io']], hits: [], cancel: .12, next: null }
 };
-function atkSfx(id) { noiseBurst(.05, .1, 4200); tone(id === 'emp' ? 380 : 760, .05, 'triangle', .035, 2); }
+function atkSfx(id) { noiseBurst(.05, .1, 4200); tone(760, .05, 'triangle', .035, 2); }
 
 // ---- 雙匕首的畫法 ----
 function knife(x, y, dx, dy, L, col, normal) {                 // 從 (x, y) 往 (dx, dy) 方向的一把匕首
@@ -50,130 +54,184 @@ function knife(x, y, dx, dy, L, col, normal) {                 // 從 (x, y) 往
 function drawDaggers(J, col) {
   const normal = col === '#f4f7ff', p = player;
   let [hx, hy] = J.aH, dx = J.tip[0] - hx, dy = J.tip[1] - hy;
-  if (J === p.J && !p.atk && !p.pierce) { dx = p.face * .8; dy = .6; }     // 平常：刀尖朝前下方
+  if (J === p.J && !p.atk && !p.sdash) { dx = p.face * .8; dy = .6; }     // 平常：刀尖朝前下方
   const L = Math.hypot(dx, dy) || 1;
   knife(hx, hy, dx / L, dy / L, 26, col, normal);
-  // 後手：反握，刀身沿著前臂往後
-  const [bx, by] = J.bH, [ex, ey] = J.bE; let ux = ex - bx, uy = ey - by; const M = Math.hypot(ux, uy) || 1; ux /= M; uy /= M;
-  knife(bx, by, ux * .85 + p.face * .15, uy * .85 + .15, 20, normal ? col : col, normal);
+  const [bx, by] = J.bH, [ex, ey] = J.bE; let ux = ex - bx, uy = ey - by; const M = Math.hypot(ux, uy) || 1; ux /= M; uy /= M;   // 後手：反握，刀身沿著前臂往後
+  knife(bx, by, ux * .85 + p.face * .15, uy * .85 + .15, 20, col, normal);
 }
 function weaponGlow(J) {
-  if (!(player.emp > 0)) return;                                // 有「影突」可以用：前手的匕首發紫光
+  if (!(player.sd > 0)) return;                                 // 有影閃可以用：前手的匕首發紫光
   const [hx, hy] = J.aH, [tx, ty] = J.tip;
   g.strokeStyle = `rgba(${MAIN},.95)`; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + (tx - hx) * .9, hy + (ty - hy) * .9); g.stroke();
 }
 
-// ---- 地上的匕首 ----
-function dropDagger(t, side) {                                  // 從 Boss 身上飛出一把匕首，插到 Boss 前面或後面的地上
-  const p = player, cx = t.x + t.w / 2, cy = t.y + t.h * .5;
-  const x = clamp(cx + side * (t.w / 2 + DAG.side), 30, VW - 30), y = floorBelow(x, Math.max(cy, t.y + t.h - 10));
-  p.dags.push({ x0: cx, y0: cy, x, y, t: 0, life: DAG.life, tilt: side * rand(.15, .35) });
-  while (p.dags.length > DAG.max) p.dags.shift();
+// ---- 技能「燕羽」：三把匕首丟到腳下半圓的 30°、90°、150° ----
+function dagPositions(px) {                                     // 圓心＝自己腳下的地面；太靠牆就整個半圓往場內推（形狀不變）
+  const r = YSK.r, cx = clamp(px, r + 30, VW - r - 30), cy = floorBelow(cx, player.y + player.h - 4);
+  return YSK.angs.map(a => { const th = a * PI / 180; return [cx + Math.cos(th) * r, cy - Math.sin(th) * r]; });   // 地面「上方」：y 往上是減
+}
+function throwDaggers() {
+  const p = player, [hx, hy] = p.J ? p.J.aH : [p.x + p.w / 2, p.y + 20];
+  p.charges = 0; p.chargeT = 0;
+  const pos = dagPositions(p.x + p.w / 2);
+  p.round = { n: 0, cx: pos[1][0], cy: pos[0][1] + Math.sin(PI / 6) * YSK.r, idle: 0 };
+  p.dags = pos.map(([x, y], i) => ({ x0: hx, y0: hy, x, y, t: 0, life: DAG.life, i }));
+  p.sd = 1; p.sdBig = false;                                     // 先給 1 次影閃（不然撿不到第一把）
+  p.atk = null; startAtk('cast');
+  pRing(p.x + p.w / 2, p.y + p.h, MAIN); noiseBurst(.1, .1, 3600);
+  for (let i = 0; i < 3; i++) setTimeout(() => tone(1300 + i * 260, .05, 'triangle', .035, .4), i * 40);
+}
+// 這一輪結束（三把都撿完、或匕首都消失了）→ 照撿到的數量決定冷卻
+function endRound() {
+  const p = player, n = p.round ? p.round.n : 0;
+  p.round = null; p.dags = []; p.sd = 0; p.sdBig = false;
+  p.ycd = p.duel ? 0 : YSK.cds[Math.min(3, n)];
+  if (p.ycd <= 0) { p.charges = YSK.cap; p.chargeT = 0; SFX.ready && SFX.ready(); } else { p.charges = 0; p.chargeT = 0; }
+}
+
+// ---- 影閃（特殊閃避）：方向＝搖桿／方向鍵（360 度） ----
+let mouseW = null;                                               // 電腦：最後一次滑鼠在遊戲畫面上的位置（沒按方向鍵時朝滑鼠衝）
+addEventListener('mousemove', e => { if (typeof scale === 'number') mouseW = { x: e.clientX / scale - offX, y: e.clientY / scale - offY, t: performance.now() }; });
+function sdDir() {
+  const p = player, cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+  if (stickId !== null && Math.hypot(stickX, stickY) > .3) return [stickX, stickY];   // 手機：搖桿往哪邊就往哪邊
+  const kx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), ky = (keys.down ? 1 : 0) - (keys.jump ? 1 : 0);
+  if (kx || ky) return [kx, ky];                                   // 鍵盤：A／D 左右、W 上、S 下（可以斜）
+  if (!isTouch && mouseW && performance.now() - mouseW.t < 4000) return [mouseW.x - cx, mouseW.y - cy];   // 電腦：朝滑鼠
+  const left = (p.dags || []).filter(d => d.t >= DAG.fly);         // 什麼都沒按：朝最近的匕首（不然朝面前）
+  if (left.length) { const d = left.reduce((a, b) => Math.hypot(a.x - cx, a.y - cy) < Math.hypot(b.x - cx, b.y - cy) ? a : b); return [d.x - cx, d.y - cy]; }
+  return [p.face, 0];
+}
+function startShadowDash() {
+  const p = player; let [dx, dy] = sdDir(); const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
+  p.sd--; p.atk = null; p.dashT = 0; p.hurtT = 0;
+  p.sdash = { dx, dy, t: 0, hit: [], big: p.sdBig };
+  p.sdBig = false;
+  if (Math.abs(dx) > .1) p.face = dx > 0 ? 1 : -1;
+  p.dodgeT = Math.max(p.dodgeT, SD.inv); p.dodged = false;       // 跟一般閃避一樣有無敵幀（擦過攻擊＝完美閃避）
+  noiseBurst(.1, .12, 3400); tone(p.sdash.big ? 300 : 640, .1, 'sawtooth', .045, 2.4);
+  if (p.sdash.big) { pRing(p.x + p.w / 2, p.y + p.h / 2, LIGHT); shake = Math.max(shake, 6); }
+}
+function updateShadowDash(dt) {
+  const p = player, d = p.sdash;
+  d.t += dt;
+  p.x = clamp(p.x + d.dx * SD.spd * dt, 8, VW - 8 - p.w);
+  p.y = clamp(p.y + d.dy * SD.spd * dt, 0, GROUND - p.h);
+  p.vx = p.vy = 0;
+  if (Math.random() < .9 && p.J) p.ghosts.push({ J: p.J, life: d.big ? .24 : .16 });
+  if (Math.random() < .7) parts.push({ x: p.x + p.w / 2, y: p.y + rand(8, p.h - 6), vx: -d.dx * rand(40, 120), vy: -d.dy * rand(40, 120), life: .3, max: .3, c: MAIN, r: rand(1.5, 3) });
+  // 穿過敵人：1 點（燕返 4 點）
+  const box = { x: p.x - 10, y: p.y - 6, w: p.w + 20, h: p.h + 12 };
+  for (const t of allTargets()) {
+    if (d.hit.includes(t) || !overlap(box, t)) continue;
+    d.hit.push(t);
+    const hb = { x: clamp(p.x, t.x, t.x + t.w - 20), y: p.y, w: 20, h: p.h };
+    hitTarget(t, d.big ? SD.big : SD.dmg, hb, d.big); hitFX(hb, d.big, t);
+  }
+  if (BD.slashHazards) BD.slashHazards(box);
+  // 撿匕首（只有影閃撿得到）
+  const pc = [p.x + p.w / 2, p.y + p.h / 2];
+  for (const g2 of p.dags || []) {
+    if (g2.dead || g2.t < DAG.fly) continue;
+    const nx = clamp(g2.x, p.x, p.x + p.w), ny = clamp(g2.y, p.y, p.y + p.h);
+    if (Math.hypot(nx - g2.x, ny - g2.y) <= DAG.pick) {
+      pickDagger(g2);
+      // 撿到就停在匕首的位置（身體中心對準匕首）→ 下一把一定在一次閃避的距離內（相鄰兩把的距離＝半徑＝閃避的 0.9 倍）
+      p.x = clamp(g2.x - p.w / 2, 8, VW - 8 - p.w); p.y = clamp(g2.y - p.h / 2, 0, GROUND - p.h);
+      p.sdash = null; p.vx = 0; p.vy = -60; p.ground = p.y >= GROUND - p.h; p.jumps = Math.max(p.jumps, 1);
+      return;
+    }
+  }
+  if (d.t >= SD.time) {
+    if (d.big) {                                                   // 燕返：最後一條長長的斬線
+      const ex = p.x + p.w / 2, ey = p.y + p.h / 2, L = SD.spd * SD.time;
+      parts.push({ cut: true, x: ex - d.dx * L / 2, y: ey - d.dy * L / 2, ang: Math.atan2(d.dy, d.dx), len: L + 120, life: .3, max: .3 });
+      pFlare(ex, ey, 160, MAIN, .3);
+    }
+    p.sdash = null; p.vx = d.dx * 160; p.vy = d.dy < -.3 ? -200 : 0; p.ground = false; p.jumps = Math.max(p.jumps, 1);
+  }
+}
+function pickDagger(d) {
+  const p = player, R = p.round; d.dead = true;
+  if (R) R.n++;
+  if (p.duel) p.duel.n++;
+  const n = R ? R.n : 1, x = d.x, y = d.y;
+  p.sd++;                                                         // 撿到一把＝再一次影閃
+  let msg = '', col = LIGHT;
+  if (n === 1) { if (healThird()) { msg = '+⅓'; col = '180,255,190'; } else msg = '影閃'; }
+  else if (n === 2) { enemySlow(SLOW.time); msg = '減速'; col = '190,210,255'; }
+  else { p.sdBig = true; msg = '燕返'; col = '255,214,107'; }
+  pRing(x, y, MAIN); pSpark(x, y, 10, LIGHT, 420, PI); glint(x, y, SILVER, 0, -80, .4);
+  texts.push({ x, y: y - 22, t: .8, m: .8, s: msg, col });
+  tone(1100 + n * 220, .07, 'triangle', .05, .6); tone(1650 + n * 220, .1, 'sine', .035);
+  if (p.dags.every(q => q.dead)) p.round && (p.round.idle = 0);
 }
 function healThird() {
   const p = player; if (p.hp >= p.maxHp) return false;
   p.hp = Math.min(p.maxHp, Math.round((p.hp + DAG.heal) * 3) / 3);   // 用「三分之一」為單位存，不會有 0.3333… 的誤差
   return true;
 }
-function pickDagger(d) {
-  const p = player;
-  p.emp = Math.min(DAG.empMax, (p.emp || 0) + 1);
-  p.charges = YSK.cap; p.chargeT = 0;                           // 技能冷卻歸零
-  const healed = healThird();
-  if (p.duel) p.duel.n++;
-  const x = d.x, y = d.y - 26;
-  pRing(x, y, MAIN); pSpark(x, y, 10, LIGHT, 420, PI); glint(x, y - 10, SILVER, 0, -80, .4);
-  texts.push({ x, y: y - 24, t: .7, m: .7, s: healed ? '+⅓' : '影突', col: healed ? '180,255,190' : LIGHT });
-  tone(1100, .07, 'triangle', .05, .6); tone(1650, .1, 'sine', .035);
-  SFX.ready && SFX.ready();
-}
-function updateDaggers(dt) {
-  const p = player, pb = { x: p.x - 8, y: p.y - 6, w: p.w + 16, h: p.h + 12 };
+function enemySlow(t) { window.enemySlowT = Math.max(window.enemySlowT || 0, t); window.enemySlowK = SLOW.k; }   // game.js：敵人這段時間 ×0.8 速度
+
+function updateRound(dt) {
+  const p = player; if (!p.round) return;
   for (const d of p.dags) {
+    if (d.dead) continue;
     d.t += dt; d.life -= dt;
-    if (d.t < DAG.fly) continue;                                // 還在飛：撿不到
-    if (!d.landed) { d.landed = true; dust(d.x, d.y, 4); spark(d.x, d.y - 4, 5, SILVER, 260, .8, -PI / 2); tone(1900, .04, 'square', .02); }
-    if (overlap(pb, { x: d.x - 16, y: d.y - 54, w: 32, h: 56 })) { d.dead = true; pickDagger(d); continue; }
-    if (d.life <= 0) { d.dead = true; pSpark(d.x, d.y - 20, 6, MAIN, 200, PI); }
+    if (d.t >= DAG.fly && !d.landed) { d.landed = true; spark(d.x, d.y, 5, SILVER, 240, PI); }
+    if (d.life <= 0) { d.dead = true; pSpark(d.x, d.y, 6, MAIN, 200, PI); }
   }
   p.dags = p.dags.filter(d => !d.dead);
+  // 匕首都沒了：剩下的影閃再留一下（例如撿完第 3 把要放燕返），沒用掉就結束這一輪
+  if (!p.dags.length && !p.sdash) { p.round.idle += dt; if (p.sd <= 0 || p.round.idle > SD.grace) endRound(); }
 }
-function drawDagWorld() {
-  const p = player; if (!p || !p.dags) return;
-  for (const d of p.dags) {
+
+// ---- 畫：空中的匕首、決鬥的燕紋、敵人變慢的光環 ----
+function drawYanWorld() {
+  const p = player; if (!p) return;
+  for (const d of p.dags || []) {
     let x, y, ang;
-    if (d.t < DAG.fly) {                                        // 飛行中：拋物線＋旋轉
-      const k = d.t / DAG.fly; x = d.x0 + (d.x - d.x0) * k; y = d.y0 + (d.y - 30 - d.y0) * k - 90 * 4 * k * (1 - k); ang = d.t * 30;
-    } else { x = d.x; y = d.y - 30; ang = PI / 2 + d.tilt; }   // 插在地上：刀尖朝下、稍微斜（刀尖插進地裡）
-    const blink = d.life < 1.1 && Math.floor(d.life * 10) % 2 === 0;
-    if (d.t >= DAG.fly) {                                       // 光暈＋一圈慢慢轉的標記（撿得到）
-      const pulse = .75 + .25 * Math.sin(timer * 8 + d.x), a = blink ? .25 : 1;
-      const gr = g.createRadialGradient(x, y + 8, 2, x, y + 8, 40); gr.addColorStop(0, `rgba(${MAIN},${.5 * a})`); gr.addColorStop(1, `rgba(${MAIN},0)`);
-      g.fillStyle = gr; g.fillRect(x - 40, y - 32, 80, 80);
-      g.strokeStyle = `rgba(${LIGHT},${.7 * a * pulse})`; g.lineWidth = 2;
-      g.beginPath(); g.ellipse(x, d.y - 2, 26 * pulse, 7 * pulse, 0, timer * 3, timer * 3 + 4.6); g.stroke();
-      if (blink) continue;
+    if (d.t < DAG.fly) { const k = EASE.out(d.t / DAG.fly); x = d.x0 + (d.x - d.x0) * k; y = d.y0 + (d.y - d.y0) * k; ang = d.t * 40; }   // 飛出去：一邊轉
+    else { x = d.x; y = d.y + Math.sin(timer * 4 + d.i) * 2; ang = PI / 2; }   // 停在空中：刀尖朝下，上下浮動
+    const blink = d.life < 1 && Math.floor(d.life * 10) % 2 === 0;
+    if (d.t >= DAG.fly) {
+      const a = blink ? .3 : 1, pulse = .8 + .2 * Math.sin(timer * 8 + d.i * 2);
+      const gr = g.createRadialGradient(x, y, 2, x, y, 34); gr.addColorStop(0, `rgba(${MAIN},${.5 * a})`); gr.addColorStop(1, `rgba(${MAIN},0)`);
+      g.fillStyle = gr; g.fillRect(x - 34, y - 34, 68, 68);
+      g.strokeStyle = `rgba(${LIGHT},${.75 * a})`; g.lineWidth = 2;
+      g.beginPath(); g.arc(x, y, DAG.pick * pulse, timer * 3, timer * 3 + 4.4); g.stroke();   // 撿得到的範圍
     }
-    g.save(); g.translate(x, y); g.rotate(ang); g.scale(1.45, 1.45);   // 畫大一點：手機上才看得清楚
-    // 匕首（刀尖朝 +x）：刀身銀色、護手紫色、柄黑色
+    if (blink) continue;
+    g.save(); g.translate(x, y); g.rotate(ang); g.scale(1.45, 1.45); g.translate(-10, 0);
     g.fillStyle = `rgb(${SILVER})`; g.beginPath(); g.moveTo(0, -3); g.quadraticCurveTo(14, -3.5, 24, 0); g.lineTo(0, 2.5); g.closePath(); g.fill();
     g.strokeStyle = `rgb(${MAIN})`; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -6); g.lineTo(0, 6); g.stroke();
     g.strokeStyle = '#1c1628'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-1, 0); g.lineTo(-11, 0); g.stroke();
     g.fillStyle = `rgb(${LIGHT})`; g.beginPath(); g.arc(-12, 0, 2.2, 0, TAU); g.fill();
     g.restore();
   }
+  // 敵人變慢中：Boss 腳下一圈慢慢轉的紫色鐘紋
+  if (window.enemySlowT > 0) for (const t of allTargets()) {
+    const x = t.x + t.w / 2, y = Math.min(GROUND, t.y + t.h) - 2, R = Math.max(40, t.w * .7), a = Math.min(1, enemySlowT);
+    g.strokeStyle = `rgba(${LIGHT},${.6 * a})`; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(x, y, R, R * .22, 0, 0, TAU); g.stroke();
+    for (let i = 0; i < 12; i++) { const th = i / 12 * TAU - timer * .8; g.beginPath(); g.moveTo(x + Math.cos(th) * R * .82, y + Math.sin(th) * R * .18); g.lineTo(x + Math.cos(th) * R, y + Math.sin(th) * R * .22); g.stroke(); }
+  }
   // 決鬥中：Boss 頭上一個紫色的燕紋，數字＝這次決鬥撿到幾把
   const D = p.duel; if (D && D.tgt && allTargets().includes(D.tgt)) {
     const t = D.tgt, x = t.x + t.w / 2, y = t.y - 34 + Math.sin(timer * 4) * 3;
     g.save(); g.translate(x, y);
     g.fillStyle = `rgba(${DEEP},.85)`; g.strokeStyle = `rgb(${MAIN})`; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(0, -16); g.lineTo(13, -2); g.lineTo(5, 0); g.lineTo(16, 12); g.lineTo(0, 5); g.lineTo(-16, 12); g.lineTo(-5, 0); g.lineTo(-13, -2); g.closePath(); g.fill(); g.stroke();   // 燕子形狀
+    g.beginPath(); g.moveTo(0, -16); g.lineTo(13, -2); g.lineTo(5, 0); g.lineTo(16, 12); g.lineTo(0, 5); g.lineTo(-16, 12); g.lineTo(-5, 0); g.lineTo(-13, -2); g.closePath(); g.fill(); g.stroke();
     g.fillStyle = '#fff'; g.font = '700 13px sans-serif'; g.textAlign = 'center'; g.fillText(String(D.n), 0, 32);
     g.restore();
-    // 決鬥剩下的時間：腳下一圈慢慢缺掉的紫環
-    const k = D.t / DUEL.time; g.strokeStyle = `rgba(${MAIN},.8)`; g.lineWidth = 3;
+    const k = D.t / DUEL.time; g.strokeStyle = `rgba(${MAIN},.8)`; g.lineWidth = 3;   // 決鬥剩下的時間：腳下一圈慢慢缺掉的紫環
     g.beginPath(); g.arc(p.x + p.w / 2, p.y + p.h + 2, 20, -PI / 2, -PI / 2 + TAU * k); g.stroke();
   }
-  // 有「影突」：身邊飄著紫色的小刀光（幾層就幾道）
-  if (p.emp > 0 && p.J) for (let i = 0; i < p.emp; i++) {
-    const a = timer * 5 + i * PI, [hx, hy] = p.J.hip, x = hx + Math.cos(a) * 22, y = hy - 22 + Math.sin(a) * 8;
-    g.save(); g.translate(x, y); g.rotate(a + PI / 2); g.fillStyle = `rgba(${LIGHT},.9)`; g.beginPath(); g.moveTo(0, -7); g.lineTo(2, 0); g.lineTo(0, 7); g.lineTo(-2, 0); g.fill(); g.restore();
-  }
-}
-
-// ---- 技能「穿影」：往瞄準的方向衝刺突刺，穿過 Boss ----
-function pierceCast(mx, my) {
-  const p = player, [cx, cy] = playerCenter();
-  p.charges--;
-  let dx = mx - cx, dy = my - cy; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
-  const L = Math.min(YSK.range, d) + YSK.through;                // 刺過目標再多衝一段 → 穿到 Boss 的另一邊
-  const x1 = clamp(cx + dx * L - p.w / 2, 8, VW - 8 - p.w), y1 = Math.min(cy + dy * L - p.h * .45, GROUND - p.h);
-  const dist = Math.hypot(x1 - p.x, y1 - p.y);
-  p.pierce = { x0: p.x, y0: p.y, x1, y1, t: 0, dur: clamp(dist / YSK.spd, .08, .22), hit: [] };
-  if (Math.abs(dx) > .05) p.face = dx > 0 ? 1 : -1;
-  p.atk = null; startAtk('cast'); p.dashT = 0; p.vx = p.vy = 0;
-  pFlare(cx, cy, 70, MAIN, .2); noiseBurst(.12, .14, 3000); tone(520, .12, 'sawtooth', .05, 2.2);
-}
-function updatePierce(dt) {
-  const p = player, d = p.pierce;
-  d.t += dt;
-  const k = EASE.out(clamp(d.t / d.dur, 0, 1));
-  p.x = d.x0 + (d.x1 - d.x0) * k; p.y = d.y0 + (d.y1 - d.y0) * k;
-  if (Math.random() < .9) p.ghosts.push({ J: p.J, life: .16 });
-  const box = { x: Math.min(d.x0, p.x) - 8, y: Math.min(d.y0, p.y) - 8, w: Math.abs(p.x - d.x0) + p.w + 16, h: Math.abs(p.y - d.y0) + p.h + 16 };
-  for (const t of allTargets()) {
-    if (d.hit.includes(t) || !overlap(box, t)) continue;
-    d.hit.push(t);
-    const hb = { x: clamp(p.x, t.x, t.x + t.w - 20), y: p.y, w: 20, h: p.h }, hp0 = t.hp;
-    hitTarget(t, YSK.dmg, hb); hitFX(hb, true, t);
-    if (t.hp < hp0) { dropDagger(t, -1); dropDagger(t, 1); }      // 真的刺中（沒被擋、不是無敵）→ 前後各掉一把匕首
-  }
-  if (BD.slashHazards) BD.slashHazards(box);
-  if (d.t >= d.dur) {
-    const cx0 = d.x0 + p.w / 2, cy0 = d.y0 + p.h / 2, cx1 = p.x + p.w / 2, cy1 = p.y + p.h / 2;
-    parts.push({ cut: true, x: (cx0 + cx1) / 2, y: (cy0 + cy1) / 2, ang: Math.atan2(cy1 - cy0, cx1 - cx0), len: Math.hypot(cx1 - cx0, cy1 - cy0) + 60, life: .2, max: .2 });
-    pSpark(cx1, cy1, 10, LIGHT, 500, .6, Math.atan2(cy1 - cy0, cx1 - cx0));
-    p.pierce = null; p.vy = p.ground ? 0 : -160; p.vx = p.face * 140; p.jumps = Math.max(p.jumps, 1);
+  // 有影閃：身邊飄著紫色的小刀光（幾次就幾道）
+  if (p.sd > 0 && p.J) for (let i = 0; i < Math.min(3, p.sd); i++) {
+    const a = timer * 5 + i * TAU / Math.min(3, p.sd), [hx, hy] = p.J.hip, x = hx + Math.cos(a) * 22, y = hy - 22 + Math.sin(a) * 8;
+    g.save(); g.translate(x, y); g.rotate(a + PI / 2); g.fillStyle = p.sdBig ? 'rgba(255,214,107,.95)' : `rgba(${LIGHT},.9)`; g.beginPath(); g.moveTo(0, -7); g.lineTo(2, 0); g.lineTo(0, 7); g.lineTo(-2, 0); g.fill(); g.restore();
   }
 }
 
@@ -185,7 +243,7 @@ function burstTarget() {
 }
 function yanBurst() {
   const p = player, t = burstTarget();
-  p.mp = 0; p.atk = null; p.pierce = null; p.dashT = 0;
+  p.mp = 0; p.atk = null; p.sdash = null; p.dashT = 0;
   hitstop = .3; shake = 12; SFX.burst2();
   cutText.innerHTML = '<small>奧 義</small>燕影決鬥'; cutText.classList.remove('pink', 'green', 'orange', 'red', 'gold'); cutText.classList.add('violet');
   cutText.style.transition = 'none'; cutText.style.opacity = 1; cutText.style.transform = 'translateX(-50%) scale(1.15)';
@@ -197,24 +255,25 @@ function yanBurst() {
     const side = ox < t.x + t.w / 2 ? -1 : 1;
     p.x = clamp(side < 0 ? t.x - p.w - 14 : t.x + t.w + 14, 8, VW - 8 - p.w);
     p.y = Math.min(Math.max(p.y, t.y + t.h - p.h), GROUND - p.h); p.face = -side;
-    for (let i = 0; i < 6; i++) { const u = i / 6; p.ghosts.push({ J: p.J, life: .2 - u * .1 }); }
+    for (let i = 0; i < 6; i++) p.ghosts.push({ J: p.J, life: .2 - i * .015 });
     parts.push({ cut: true, x: (ox + p.x + p.w / 2) / 2, y: (oy + p.y + p.h / 2) / 2, ang: Math.atan2(p.y + p.h / 2 - oy, p.x + p.w / 2 - ox), len: Math.abs(p.x + p.w / 2 - ox) + 40, life: .25, max: .25 });
   }
   p.vx = p.vy = 0;
-  p.duel = { t: DUEL.time, n: 0, cd: 0, tgt: t, hp: t ? t.hp : 0, side: 1 };
+  p.duel = { t: DUEL.time, n: 0, tgt: t };
+  if (!p.round) { p.charges = YSK.cap; p.chargeT = 0; }            // 決鬥中技能沒有冷卻
   for (let i = 0; i < 3; i++) pRing(p.x + p.w / 2, p.y + p.h / 2, LIGHT, i * .1);
   pFlare(p.x + p.w / 2, p.y + p.h / 2, 220, MAIN, .4);
 }
 function duelFinish() {                                          // 決鬥結束：瞬移到 Boss 背後「千刃終幕」
   const p = player, D = p.duel; p.duel = null;
   const t = D.tgt && allTargets().includes(D.tgt) ? D.tgt : burstTarget(); if (!t) return;
-  const dmg = DUEL.base + Math.min(DUEL.maxBonus, D.n), bf = BD.immune && t === boss && BD.immune(t);
+  const dmg = DUEL.base + Math.min(DUEL.maxBonus, D.n), imm = BD.immune && t === boss && BD.immune(t);
   const back = t === boss && boss.face ? -boss.face : (p.x + p.w / 2 < t.x + t.w / 2 ? 1 : -1);   // Boss 背後那一邊
   const ox = p.x + p.w / 2, oy = p.y + p.h / 2;
   p.x = clamp(back > 0 ? t.x + t.w + 10 : t.x - p.w - 10, 8, VW - 8 - p.w); p.y = Math.min(Math.max(p.y, t.y + t.h - p.h), GROUND - p.h); p.face = -back;
-  p.atk = null; p.vx = p.vy = 0; skillInv(.4);
+  p.atk = null; p.sdash = null; p.vx = p.vy = 0; skillInv(.4);
   const cx = t.x + t.w / 2, cy = t.y + t.h / 2, hb = { x: cx - 30, y: cy - 30, w: 60, h: 60 };
-  if (!bf) { hitTarget(t, dmg, hb, true); hitFX(hb, true, t); }
+  if (!imm) { hitTarget(t, dmg, hb, true); hitFX(hb, true, t); }
   for (let i = 0; i < 8; i++) { const a = i / 8 * PI + rand(-.1, .1); parts.push({ cut: true, x: cx, y: cy, ang: a, len: 220 + i * 10, life: .18 + i * .025, max: .3 }); }
   bolt(ox, oy, p.x + p.w / 2, p.y + p.h / 2, MAIN, 2, .25, 1);
   pFlare(cx, cy, 260, MAIN, .4); pRing(cx, cy, LIGHT); pRing(cx, cy, WHITE, .08); pSpark(cx, cy, 24, SILVER, 900, PI);
@@ -225,20 +284,16 @@ function duelFinish() {                                          // 決鬥結束
 function updateYan(dt) {
   const p = player;
   if (p.char !== 'yan') return;
-  if (p.charges < YSK.cap) { p.chargeT += dt; if (p.chargeT >= YSK.cd) { p.charges++; p.chargeT = 0; SFX.ready(); } } else p.chargeT = 0;
-  // 影突：撿到匕首之後的下一下普攻（連段中過了可以接下一段的時間點也可以直接接）
-  const want = pressed.attack || (p.atk && p.atk.queued);       // 剛按攻擊，或連段中已經預約了下一下
-  if (p.emp > 0 && want && !p.pierce && p.hurtT <= 0 && p.dashT <= 0 && (!p.atk || (p.atk.id !== 'emp' && p.atk.id !== 'cast' && p.atk.t >= AT(p.atk.id).cancel))) {
-    p.emp--; p.atk = null; startAtk('emp'); pressed.attack = false;
+  // 技能冷卻：這一輪進行中不回；結束後照撿到的數量（11／8／5／0 秒）
+  if (!p.round && p.charges < YSK.cap) {
+    if (p.duel) { p.charges = YSK.cap; p.chargeT = 0; }
+    else { p.chargeT += dt; if (p.chargeT >= p.ycd) { p.charges = YSK.cap; p.chargeT = 0; SFX.ready(); } }
   }
-  updateDaggers(dt);
-  if (p.duel) {                                                  // 決鬥中：普攻打中 Boss 也會掉匕首
-    const D = p.duel; D.t -= dt; D.cd -= dt;
-    const t = D.tgt;
-    if (t && allTargets().includes(t)) {
-      if (t.hp < D.hp && p.atk && p.atk.id !== 'cast' && D.cd <= 0) { D.cd = DUEL.dropCd; D.side = -D.side; dropDagger(t, D.side); }
-      D.hp = t.hp;
-    }
+  // 影閃：有次數時，按閃避鍵＝影閃（取代一般閃避）
+  if (p.sd > 0 && pressed.dash && !p.sdash) { pressed.dash = false; startShadowDash(); }
+  updateRound(dt);
+  if (p.duel) {
+    const D = p.duel; D.t -= dt;
     if (Math.random() < dt * 24) parts.push({ x: p.x + rand(0, p.w), y: p.y + rand(6, p.h), vx: rand(-20, 20), vy: rand(-90, -40), life: .45, max: .45, c: MAIN, r: rand(1.5, 3) });
     if (D.t <= 0) duelFinish();
   }
@@ -248,7 +303,7 @@ CHARACTERS.yan = {
   name: '玄燕',
   fx: 'shadow',                                                  // 特效風格（js/charfx.js）：影
   tag: '紫・刺客（難）',
-  desc: '<b style="color:#f87171">高難度：血量只有 4 格</b><br>技能「穿影」：往瞄準方向衝刺突刺，穿過 Boss；刺中會在 Boss 前後各插一把匕首<br>撿匕首：下一下普攻變「影突」（3 點）、技能冷卻歸零、回 1/3 格血<br>奧義「燕影決鬥」：8 秒內普攻也會掉匕首，結束時千刃終幕（撿越多越痛）',
+  desc: '<b style="color:#f87171">高難度：血量 4 格；普攻很輕，傷害靠技能</b><br>技能「燕羽」：在腳下的半圓丟出三把匕首，得到一次「影閃」<br>影閃：閃避時搖桿往哪就衝哪（360°），穿過敵人 1 點；只有影閃撿得到匕首，撿到再給一次<br>第 1 把回 1/3 血、第 2 把敵人變慢 20%、第 3 把下一次影閃變燕返（4 點）<br>技能冷卻：撿 0／1／2／3 把＝11／8／5／0 秒<br>奧義「燕影決鬥」：8 秒內技能沒有冷卻，結束時千刃終幕（撿越多越痛）',
   main: MAIN, deep: DEEP,
   scarf: '#6d28d9', blade: `rgb(${SILVER})`,
   // 外觀（js/body.js）：黑紫色長外套（燕尾）、深色短髮、蒙面
@@ -257,15 +312,18 @@ CHARACTERS.yan = {
   atks: YATKS, atkSfx, drawWeapon: drawDaggers, weaponGlow,
   burstColor: LIGHT, burstIn: [MAIN, DEEP],
   skill: {
-    cap: YSK.cap, cd: YSK.cd, range: YSK.range, ahead: YSK.ahead,
-    icon: '<path d="M4 20L14 10"/><path d="M14 10l5-6 1 1-6 5"/><path d="M10 6l-3 3"/><path d="M18 14l-3 3"/>',
-    busy: () => !!player.pierce,
-    cast: pierceCast
+    cap: YSK.cap, range: YSK.range, ahead: YSK.ahead,
+    get cd() { return Math.max(.01, player && player.ycd || YSK.cds[0]); },   // 冷卻長度每一輪不一樣（給技能鍵的冷卻圈用）
+    icon: '<path d="M12 4v7"/><path d="M5 9l4 4"/><path d="M19 9l-4 4"/><path d="M4 19h16"/>',
+    instant: true,                                               // 不用瞄準：一按就丟（匕首的位置固定在自己腳下的半圓）
+    busy: () => !!player.sdash || !!player.round,
+    cast: throwDaggers
   },
-  init(p) { p.pierce = null; p.dags = []; p.emp = 0; p.duel = null; },
+  specialDash: () => player.sd > 0,                              // 手機閃避鍵變紫色（下一次閃避是影閃）
+  init(p) { p.sdash = null; p.dags = []; p.round = null; p.sd = 0; p.sdBig = false; p.duel = null; p.ycd = YSK.cds[0]; window.enemySlowT = 0; },
   update: updateYan,
-  override(dt) { if (!player.pierce) return false; updatePierce(dt); return true; },   // 穿影中由角色自己控制位置
-  drawWorld: drawDagWorld,
+  override(dt) { if (!player.sdash) return false; updateShadowDash(dt); return true; },   // 影閃中由角色自己控制位置
+  drawWorld: drawYanWorld,
   burst: yanBurst
 };
 })();
