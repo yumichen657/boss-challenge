@@ -253,7 +253,8 @@ function playerVisuals(dt) {
 // 完美閃避：攻擊在無敵幀裡擦過去 → 子彈時間 + 衝刺冷卻立即重置（每次衝刺只觸發一次）
 function perfectDodge() {
   const p = player, x = p.x + p.w / 2, y = p.y + p.h / 2;
-  p.dodged = true; p.dodgeT = Math.max(p.dodgeT, .35); p.dashCd = 0; dodgeSlow = .45;
+  p.dodged = true; p.dodgeT = Math.max(p.dodgeT, .35); p.dashCd = 0; if (!TH().noDodgeSlow) dodgeSlow = .45;   // noDodgeSlow：角色可以關掉慢動作（玄燕）
+  if (TH().onPerfectDodge) TH().onPerfectDodge();
   texts.push({ x, y: p.y - 16, t: .8, m: .8, s: '閃避', col: '150,230,255' });
   ring(x, y, '150,230,255'); ring(x, y, '220,245,255', .08); for (let i = 0; i < 6; i++) glint(x + rand(-24, 24), y + rand(-30, 20), '200,240,255');
   tone(1500, .08, 'sine', .05); tone(2200, .12, 'sine', .03);

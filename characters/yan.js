@@ -2,19 +2,22 @@
 // 角色：玄燕（刺客・雙匕首）　難度高：血量只有 4 格；普攻很輕，傷害靠「閃避反擊」
 // 黑紫色配銀色；特效風格「影」（js/charfx.js 的 shadow）
 //
-// 閃避反擊「燕返三斬」：閃避之後 0.9 秒內按攻擊 → 衝向 Boss，三刀連成「之」字穿過牠
+// 閃避反擊「燕返三斬」：衝向 Boss，三刀連成「之」字穿過牠。兩種方法可以用：
+//   ・完美閃避（攻擊擦過閃避的無敵幀）之後 0.9 秒內按攻擊 → 直接用（不用層數）
+//   ・有「燕返層數」時，按閃避之後 0.9 秒內按攻擊 → 用掉 1 層
+//   層數：普攻打完一輪（第四段打中）＋1 層、技能＋1 層，最多 5 層；完美閃避不會讓時間變慢（玄燕專用）
 //   ① 從下面往斜上方斬過去（弧線，擦過 Boss 上面）② 折回來往斜下方斬（穿過 Boss）③ 再往斜上方斬穿（穿過 Boss 正中間）
 //   每刀 1、1、1.5 點；斬的途中無敵
 //   → 玄燕要靠「看前搖 → 閃避 → 馬上反擊」打傷害（跟這個遊戲的玩法一樣：看懂前搖才打得痛）
-// 技能「殺意」（一按就放，冷卻 10 秒）：
-//   ① 立刻得到一次燕返三斬（不用先閃避，下一次按攻擊就出）② 8 秒內閃避反擊的傷害 ×2
+// 技能「殺意」（一按就放，冷卻 10 秒）：① 燕返層數＋1 ② 8 秒內閃避反擊的傷害 ×2
 // 奧義「燕舞・五芒」：圍著 Boss 連斬五刀，像畫星星一樣交叉穿過牠（2＋2＋2＋2，最後一刀長斬 6），全程無敵
 // 普攻：雙匕首四段，傷害很低（0.5 → 0.5 → 0.5＋0.5 → 1）
 // =====================================================================
 (() => {
 const MAIN = '139,92,246', DEEP = '46,16,101', LIGHT = '221,214,254', SILVER = '226,232,240', WHITE = '255,255,255';
 const CNT = { window: .9, range: 460, vRange: 520, dmg: [1, 1, 1.5] };     // 閃避後 0.9 秒內按攻擊；Boss 要在左右 460、上下 520 以內（飛在空中的 Boss 也打得到）
-const KILL = { cd: 10, time: 8, mul: 2 };                                    // 殺意：冷卻 10 秒、8 秒內反擊 ×2
+const KILL = { cd: 10, time: 8, mul: 2 };
+const STK_MAX = 5;                                                           // 燕返層數最多 5 層                                    // 殺意：冷卻 10 秒、8 秒內反擊 ×2
 const STAR = { dmg: [2, 2, 2, 2, 6] };
 
 // ---- 普攻：雙匕首四段（很輕）----
@@ -51,7 +54,7 @@ function drawDaggers(J, col) {
   const [bx, by] = J.bH, [ex, ey] = J.bE; let ux = ex - bx, uy = ey - by; const M = Math.hypot(ux, uy) || 1; ux /= M; uy /= M;   // 後手：反握，刀身沿著前臂往後
   knife(bx, by, ux * .85 + p.face * .15, uy * .85 + .15, 20, col, normal);
 }
-function counterReady() { const p = player; return p.cntT > 0 || p.freeTri > 0; }
+function counterReady() { const p = player; return p.pfT > 0 || (p.cntT > 0 && p.stk > 0); }   // 完美閃避後，或「有層數＋剛閃避」
 function weaponGlow(J) {
   if (!counterReady()) return;                                   // 可以反擊：前手的匕首發紫光
   const [hx, hy] = J.aH, [tx, ty] = J.tip;
@@ -139,7 +142,7 @@ function triSegs(t) {
 }
 function startTriple(t) {
   const p = player, mul = p.killT > 0 ? KILL.mul : 1;
-  if (p.freeTri > 0 && !(p.cntT > 0)) p.freeTri--;                // 用的是殺意給的那一次
+  if (p.pfT > 0) p.pfT = 0; else { p.stk--; p.cntT = 0; }          // 完美閃避的反擊不用層數；不然用掉 1 層
   // 先瞬間貼到 Boss 這一邊的下方（反擊要夠得到）
   const cx = t.x + t.w / 2, s = p.x + p.w / 2 <= cx ? 1 : -1;
   const sx = cx - s * (t.w / 2 + 50);
@@ -153,7 +156,7 @@ function startTriple(t) {
 function killCast() {
   const p = player;
   p.charges = 0; p.chargeT = 0;
-  p.freeTri = 1; p.killT = KILL.time;
+  p.stk = Math.min(STK_MAX, p.stk + 1); p.killT = KILL.time;
   p.atk = null; startAtk('cast');
   const x = p.x + p.w / 2, y = p.y + p.h / 2;
   pFlare(x, y, 160, MAIN, .3); pRing(x, y, LIGHT); pRing(x, y, MAIN, .1);
@@ -208,13 +211,17 @@ function drawYanWorld() {
       g.strokeStyle = col; g.lineWidth = w; g.beginPath(); L.pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
     }
   }
-  if (p.killT > 0 && p.J) {                                       // 殺意中：身邊一圈金紫色的光點
-    const [hx, hy] = p.J.hip;
-    for (let i = 0; i < 3; i++) { const a = timer * 4 + i * TAU / 3, x = hx + Math.cos(a) * 24, y = hy - 22 + Math.sin(a) * 9;
-      g.fillStyle = 'rgba(255,214,107,.9)'; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 2, y); g.lineTo(x, y + 6); g.lineTo(x - 2, y); g.fill(); }
+  if (p.stk > 0 && p.J) {                                         // 燕返層數：身邊繞著幾道小刀光（殺意中變金色）
+    const [hx, hy] = p.J.hip, n = p.stk;
+    for (let i = 0; i < n; i++) { const a = timer * 4 + i * TAU / n, x = hx + Math.cos(a) * 24, y = hy - 22 + Math.sin(a) * 9;
+      g.fillStyle = p.killT > 0 ? 'rgba(255,214,107,.95)' : `rgba(${LIGHT},.9)`; g.beginPath(); g.moveTo(x, y - 6); g.lineTo(x + 2, y); g.lineTo(x, y + 6); g.lineTo(x - 2, y); g.fill(); }
   }
 }
 
+function onPerfectDodge() {                                       // 完美閃避：0.9 秒內按攻擊＝燕返三斬（不用層數）
+  const p = player; p.pfT = CNT.window;
+  pRing(p.x + p.w / 2, p.y + p.h / 2, '255,214,107');
+}
 function updateYan(dt) {
   const p = player;
   if (p.char !== 'yan') return;
@@ -222,10 +229,15 @@ function updateYan(dt) {
   p.killT = Math.max(0, p.killT - dt);
   for (const L of p.slashes) { L.life -= dt; if (L.flash > 0) L.flash -= dt; }
   p.slashes = p.slashes.filter(L => L.life > 0);
-  // 閃避一開始：打開反擊的時間（閃避 0.2 秒＋之後 0.7 秒）
-  if (p.dashT > 0 && !p.wasDash && !p.path) { p.cntT = CNT.window; parts.push({ cfx: 'cring', x: p.x + p.w / 2, y: p.y + p.h / 2, life: .3, max: .3, delay: 0, c: MAIN, rot: rand(0, TAU) }); }
+  // 閃避一開始：有層數的話打開反擊的時間（閃避 0.2 秒＋之後 0.7 秒）
+  if (p.dashT > 0 && !p.wasDash && !p.path) { p.cntT = CNT.window; if (p.stk > 0) parts.push({ cfx: 'cring', x: p.x + p.w / 2, y: p.y + p.h / 2, life: .3, max: .3, delay: 0, c: MAIN, rot: rand(0, TAU) }); }
   p.wasDash = p.dashT > 0 && !p.path;
-  p.cntT = Math.max(0, p.cntT - dt);
+  p.cntT = Math.max(0, p.cntT - dt); p.pfT = Math.max(0, p.pfT - dt);
+  // 普攻打完一輪（第四段打中）：燕返層數＋1
+  if (p.atk && p.atk.id === 'n4' && !p.atk.stk && p.atk.hit[0] && p.atk.hit[0].length) {
+    p.atk.stk = true;
+    if (p.stk < STK_MAX) { p.stk++; texts.push({ x: p.x + p.w / 2, y: p.y - 18, t: .6, m: .6, s: `燕返 ${p.stk}`, col: LIGHT }); tone(1300 + p.stk * 120, .06, 'triangle', .04, .5); }
+  }
   // 可以反擊時按攻擊 → 燕返三斬（閃避中按也可以，會直接接上）
   if (counterReady() && pressed.attack && !p.path && p.hurtT <= 0) {
     const t = nearTarget(CNT.range, CNT.vRange);
@@ -237,7 +249,7 @@ CHARACTERS.yan = {
   name: '玄燕',
   fx: 'shadow',                                                  // 特效風格（js/charfx.js）：影
   tag: '紫・刺客（難）',
-  desc: '<b style="color:#f87171">高難度：血量 4 格；普攻很輕，傷害靠閃避反擊</b><br>閃避反擊「燕返三斬」：閃避後 0.9 秒內按攻擊，衝向 Boss 「之」字三刀（1＋1＋1.5），斬的途中無敵<br>技能「殺意」：立刻得到一次燕返三斬（不用閃避），8 秒內反擊傷害 ×2（冷卻 10 秒）<br>奧義「燕舞・五芒」：像畫星星一樣圍著 Boss 連斬五刀（2×4＋6），全程無敵',
+  desc: '<b style="color:#f87171">高難度：血量 4 格；普攻很輕，傷害靠閃避反擊</b><br>閃避反擊「燕返三斬」：衝向 Boss「之」字三刀（1＋1＋1.5），途中無敵<br>・完美閃避後 0.9 秒內按攻擊＝直接用<br>・有燕返層數時：閃避後 0.9 秒內按攻擊＝用掉 1 層<br>燕返層數：普攻打完一輪＋1、技能＋1（最多 5 層）<br>技能「殺意」：燕返層數＋1，8 秒內反擊傷害 ×2（冷卻 10 秒）<br>奧義「燕舞・五芒」：像畫星星一樣圍著 Boss 連斬五刀（2×4＋6），全程無敵',
   main: MAIN, deep: DEEP,
   scarf: '#6d28d9', blade: `rgb(${SILVER})`,
   // 外觀（js/body.js）：黑紫色長外套（燕尾）、深色短髮、蒙面
@@ -252,7 +264,8 @@ CHARACTERS.yan = {
     busy: () => !!player.path,
     cast: killCast
   },
-  init(p) { p.path = null; p.slashes = []; p.cntT = 0; p.freeTri = 0; p.killT = 0; p.wasDash = false; },
+  init(p) { p.path = null; p.slashes = []; p.cntT = 0; p.pfT = 0; p.stk = 0; p.killT = 0; p.wasDash = false; },
+  onPerfectDodge, noDodgeSlow: true,                             // 完美閃避：不讓時間變慢（反擊要馬上接）
   update: updateYan,
   override(dt) {                                                 // 斬擊路線中由角色自己控制位置（可以穿過 Boss 的身體）
     const p = player;
