@@ -382,7 +382,26 @@ pauseMenu.addEventListener('click', e => {
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });   // 切到別的 App、分頁 → 自動暫停
 if (isTouch && fsBtn.classList.contains('can')) document.body.classList.add('fs-can');
 
+// ---- 省電、不卡 ----
+// ① 最多每秒 60 張：120Hz 的手機 requestAnimationFrame 一秒會叫 120 次，畫兩倍的畫面＝兩倍耗電，但遊戲本來就是照時間算的，看不出差別
+// ② 標題畫面每秒 30 張、暫停中每秒 5 張（畫面幾乎不動）
+// ③ autoQuality：遊戲中如果每秒不到 45 張，就把畫面解析度往下調一級（2 → 1.5 → 1.25 → 1 倍像素），記在手機裡下次直接用
+let lastDraw = 0, qT = 0, qN = 0, qSum = 0;
+function autoQuality(gap) {
+  if (state !== 'play' || paused || cut || document.hidden) { qT = qN = qSum = 0; return; }
+  qSum += Math.min(gap, 100); qN++; qT += gap;
+  if (qT < 2500) return;
+  const avg = qSum / qN; qT = qN = qSum = 0;
+  if (avg > 22 && renderCap > 1 && Math.min(devicePixelRatio || 1, renderCap) > 1) {
+    renderCap = renderCap > 1.5 ? 1.5 : renderCap > 1.25 ? 1.25 : 1;
+    try { localStorage.setItem('bc_renderCap', renderCap); } catch (e) {}
+    fit();
+  }
+}
 function frame(now) {
+  const minGap = paused ? 190 : state === 'title' ? 32 : 15.5;
+  if (now - lastDraw < minGap) { requestAnimationFrame(frame); return; }
+  autoQuality(now - lastDraw); lastDraw = now;
   let dt = Math.min(.05, (now - last) / 1000); last = now;
   document.body.classList.toggle('playing', state === 'play');
   if (paused) { draw(); requestAnimationFrame(frame); return; }   // 暫停中：只畫畫面，什麼都不動

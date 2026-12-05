@@ -16,9 +16,12 @@ const safeProbe = document.createElement('div');
 safeProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
 document.documentElement.appendChild(safeProbe);
 let SAFE = { t: 0, r: 0, b: 0, l: 0 };
+let renderCap = 2;
+try { const v = parseFloat(localStorage.getItem('bc_renderCap')); if (v >= 1 && v <= 2) renderCap = v; } catch (e) {}   // 上次調低過就從那裡開始
 function fit() {
   // 最多用 2 倍像素：3 倍的手機（很多 iPhone、Android）每一幀要畫的像素是 2 倍的 2.25 倍，看起來差不多但卡很多
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // renderCap：手機跑不動（每秒不到 45 張）時會自動往下調（2 → 1.5 → 1.25 → 1），見 game.js 的 autoQuality
+  dpr = Math.min(window.devicePixelRatio || 1, renderCap);
   SW = innerWidth; SH = innerHeight;
   document.documentElement.style.setProperty('--vh', SH / 100 + 'px');   // 實際看得到的高度（iPhone Safari 的 vh 會算錯）
   const cs = getComputedStyle(safeProbe);

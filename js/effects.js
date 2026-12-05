@@ -135,6 +135,7 @@ function drawPart(q, glow) {
 const GLOW_DIV = 3;
 const glowCv = document.createElement('canvas'), gg = glowCv.getContext('2d');
 const canFilter = typeof gg.filter === 'string';
+const glowB = document.createElement('canvas'), gb = glowB.getContext('2d');   // 小張的「模糊後」光暈：在小畫布上先模糊好，主畫面只要貼一次
 function drawEmissive() {
   const p = player;
   g.globalAlpha = .45; BD.drawHazards(); g.globalAlpha = 1;       // Boss 丟出來的東西微微發光
@@ -169,14 +170,18 @@ function drawGlowLayer(sx, sy) {
   const main = g; g = gg;
   try { drawEmissive(); } finally { g = main; }
   gg.restore();
-  // 疊回主畫面：模糊的大光暈＋比較銳利的小光暈，都用「相加」
-  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter';
-  if (canFilter) { g.filter = `blur(${Math.round(4 * dpr)}px)`; g.globalAlpha = .95; g.drawImage(glowCv, 0, 0, cv.width, cv.height); g.filter = 'none'; }
+  // 模糊的大光暈＋比較銳利的小光暈：先在「小畫布」上合成好（小畫布只有主畫面的 1/9 像素，模糊很便宜），
+  // 再用「相加」貼到主畫面一次。以前是在整個主畫面大小上做模糊、再貼兩次 → 手機的顯示晶片每一幀都要算很多，又卡又耗電
+  if (glowB.width !== w || glowB.height !== h) { glowB.width = w; glowB.height = h; }
+  gb.setTransform(1, 0, 0, 1, 0, 0); gb.globalCompositeOperation = 'source-over'; gb.globalAlpha = 1; gb.clearRect(0, 0, w, h);
+  const r = 4 * dpr / GLOW_DIV;
+  if (canFilter) { gb.filter = `blur(${r.toFixed(1)}px)`; gb.drawImage(glowCv, 0, 0); gb.filter = 'none'; }
   else {                                                      // 舊版 Safari 不支援畫布的 blur：把光暈往四個方向錯開疊 4 次，模擬模糊
-    const o = 4 * dpr; g.globalAlpha = .26;
-    for (const [dx, dy] of [[-o, -o], [o, -o], [-o, o], [o, o]]) g.drawImage(glowCv, dx, dy, cv.width, cv.height);
+    gb.globalAlpha = .27; for (const [dx, dy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) gb.drawImage(glowCv, dx, dy); gb.globalAlpha = 1;
   }
-  g.globalAlpha = canFilter ? .55 : .5; g.drawImage(glowCv, 0, 0, cv.width, cv.height);
+  gb.globalCompositeOperation = 'lighter'; gb.globalAlpha = canFilter ? .58 : .52; gb.drawImage(glowCv, 0, 0);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .95;
+  g.drawImage(glowB, 0, 0, w, h, 0, 0, w * GLOW_DIV, h * GLOW_DIV);
   g.restore();
 }
 
