@@ -176,7 +176,7 @@ function updateFlurry(dt) {
     const hx = p.x + p.w / 2 + p.face * 60, hy = p.y + p.h / 2 - 8;
     parts.push({ pillar: true, x: hx, y: hy, ang: p.face > 0 ? 0 : PI, len: 420, w: 40, life: .35, max: .35, c: MAIN });
     pFlare(hx + p.face * 120, hy, 260, MAIN, .35); pSpark(hx + p.face * 120, hy, 30, LIGHT, 900, PI); pRing(hx + p.face * 120, hy, WHITE);
-    shake = 16; hitstop = Math.max(hitstop, .1); SFX.heavy();
+    shake = 16; SFX.heavy();
   }
   if (F.t >= 1.0) { p.flurry = null; p.atk = null; p.ground = false; }
 }

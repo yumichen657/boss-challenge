@@ -368,7 +368,7 @@ function endCut() {
   parts.push({ ring: true, big: true, x: b.x + b.w / 2, y: b.y + b.h / 2, life: .45, max: .45, c: '170,220,255' });
   damageBoss(SKILL_DMG, { x: b.x, y: b.y + 40, w: b.w, h: 40 }, true);
   if (boss.st !== 'dead' && boss.st !== 'roar') setBoss('stun', .9);
-  shake = 14; hitstop = .1;
+  shake = 14;
   for (const k in pressed) pressed[k] = false;
 }
 

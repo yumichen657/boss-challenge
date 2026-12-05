@@ -103,7 +103,7 @@ function updateWaves(dt) {
 function impact(w) {                                         // 巨劍落地：範圍傷害＋兩邊一路冒石柱
   const box = { x: w.x - 170, y: GROUND - 220, w: 340, h: 220 };
   hitAll({ hit: [], dmg: 5, skill: true }, box);           // 落地爆炸另外算（落下時打中的目標也會再被炸到）
-  shake = 22; hitstop = Math.max(hitstop, .12); SFX.slam(); tone(55, .8, 'sawtooth', .25, .5); noiseBurst(.6, .3, 600);
+  shake = 22; SFX.slam(); tone(55, .8, 'sawtooth', .25, .5); noiseBurst(.6, .3, 600);
   pFlare(w.x, GROUND - 40, 300, MAIN, .35); pSpark(w.x, GROUND, 40, LIGHT, 1100, .9, -PI / 2);
   for (let i = 0; i < 3; i++) pRing(w.x, GROUND - 10, i ? MAIN : WHITE, i * .08);
   makeCrack(w.x, GROUND);

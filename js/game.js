@@ -47,7 +47,7 @@ function damageBoss(dmg, hb, fromSkill) {
   if (!fromSkill && BD.parry && BD.parry(b, dmg, hb)) return;   // Boss 可以擋下這一擊（例如劍鬼的「見切」）
   if (player && player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;   // 紫鳶奧義：傷害 ×1.5
   if (!fromSkill) player.mp = Math.min(100, player.mp + (7 + 4 * (dmg - 1)) * mpRate());   // 打中累積能量（角色可以用 mpRate 調快慢）   // 打中累積能量
-  b.hp -= dmg; b.flash = .1; hitstop = Math.max(hitstop, .05); shake = Math.max(shake, 3); SFX.hit();
+  b.hp -= dmg; b.flash = .1; shake = Math.max(shake, 3); SFX.hit();
   const hx = clamp(hb.x + hb.w / 2, b.x, b.x + b.w), hy = hb.y + hb.h / 2;
   shatter(hx, hy, 7);
   const tl = fromSkill ? 1.4 : .8;
@@ -70,7 +70,7 @@ function hitTarget(t, dmg, hb, fromSkill) {
   if (t === boss) return damageBoss(dmg, hb, fromSkill);
   if (player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;
   if (!fromSkill) player.mp = Math.min(100, player.mp + (7 + 4 * (dmg - 1)) * mpRate());   // 打中累積能量（角色可以用 mpRate 調快慢）
-  t.hp -= dmg; t.flash = .1; hitstop = Math.max(hitstop, .04); shake = Math.max(shake, 3); SFX.hit();
+  t.hp -= dmg; t.flash = .1; shake = Math.max(shake, 3); SFX.hit();
   const hx = clamp(hb.x + hb.w / 2, t.x, t.x + t.w), hy = hb.y + hb.h / 2;
   shatter(hx, hy, 5);
   texts.push({ x: hx + rand(-12, 12), y: hy - 10, t: .7, m: .7, s: String(dmg), big: fromSkill, col: fromSkill ? '255,214,107' : '255,190,200' });
@@ -390,7 +390,7 @@ function frame(now) {
   impactT = Math.max(0, impactT - dt);                 // 衝擊幀用真實時間倒數（打擊停頓時也會走）
   if (cut) { updateCut(dt); draw(); requestAnimationFrame(frame); return; }   // 奧義演出中：2D 遊戲暫停
   if (state === 'play' || state === 'win' || state === 'lose') {
-    if (hitstop > 0) { hitstop -= dt; dt = 0; }          // 打中的瞬間停頓一下，打擊感比較強
+    if (hitstop > 0) { hitstop -= dt; dt = 0; }          // 停頓：現在只剩奧義開場演出、主角被打到時會用（打中敵人不再停頓）
     slowmo += (1 - slowmo) * Math.min(1, (now - last + 16) / 1000 * .8);
     let k = 1; if (dodgeSlow > 0) { dodgeSlow -= dt; k = .3; }   // 完美閃避：世界放慢到 30%
     acc += dt * (state === 'play' ? k : slowmo);

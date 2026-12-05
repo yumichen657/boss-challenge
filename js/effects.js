@@ -10,7 +10,7 @@ function hitFX(hb, heavy, target) {
   const b = target || boss, p = player;
   const x = clamp(hb.x + hb.w / 2, b.x + 10, b.x + b.w - 10), y = clamp(hb.y + hb.h / 2, b.y + 20, b.y + b.h - 10);
   if (styleHit(x, y, heavy)) {                           // 角色有自己的特效風格（js/charfx.js）：雷、風、岩、炎、光
-    hitstop = Math.max(hitstop, heavy ? .14 : .06); shake = Math.max(shake, heavy ? 15 : 5);
+    shake = Math.max(shake, heavy ? 15 : 5);   // 不再打擊停頓（打中時畫面停一下＝卡頓感，玩家不喜歡）；震動照舊
     if (heavy) { impactT = .1; impactX = x; impactY = y; SFX.heavy(); }
     return;
   }
@@ -22,7 +22,7 @@ function hitFX(hb, heavy, target) {
   if (heavy) { parts.push({ ring: true, big: true, x, y, life: .35, max: .35, c: TH().main }); parts.push({ ring: true, big: true, x, y, life: .5, max: .35, c: '255,255,255' }); }
   for (let i = 0; i < fxn(heavy ? 10 : 4); i++) glint(x + rand(-30, 30), y + rand(-30, 30), TH().main, rand(-80, 80), rand(-120, -20), rand(.3, .6));
   parts.push({ cut: true, x, y, ang: (heavy ? 0 : rand(-.7, .7)) + (p.face < 0 ? PI : 0), len: heavy ? 320 : 170, life: heavy ? .22 : .14, max: heavy ? .22 : .14 });
-  hitstop = Math.max(hitstop, heavy ? .14 : .06); shake = Math.max(shake, heavy ? 15 : 5);
+  shake = Math.max(shake, heavy ? 15 : 5);   // 不再打擊停頓（打中時畫面停一下＝卡頓感，玩家不喜歡）；震動照舊
   animHitFX(x, y, heavy);                                // 動畫風特效（墨焰、碎片、長刺、劍雨…）
   if (heavy) { impactT = .1; impactX = x; impactY = y; SFX.heavy(); }
 }

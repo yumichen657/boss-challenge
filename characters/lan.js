@@ -132,7 +132,7 @@ function boom(x, y) {                                        // 爆裂箭爆炸�
   pSpark(x, y, 34, LIGHT, 1000, PI); pSpark(x, y, 14, WHITE, 600, PI);
   for (let i = 0; i < 12; i++) pGlint(x + rand(-R, R) * .7, y + rand(-R, R) * .7, MAIN, rand(-80, 80), rand(-160, -30), rand(.35, .7));
   for (let i = 0; i < 10; i++) { const a = rand(0, TAU), s = rand(200, 700); parts.push({ ink: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 150, life: rand(.3, .6), max: .6, c: i % 3 ? MAIN : '6,95,70', r: rand(3, 8), grav: 1, seed: Math.random() * 9 }); }
-  shake = Math.max(shake, 10); hitstop = Math.max(hitstop, .05);
+  shake = Math.max(shake, 10);
   tone(70, .35, 'sine', .3, .5); noiseBurst(.3, .25, 900);
 }
 function updateArrows(dt) {
