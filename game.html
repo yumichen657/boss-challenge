@@ -51,6 +51,8 @@
         <button data-act="chars">換角色</button>
         <button data-act="levels">選擇關卡</button>
         <button data-act="sound" id="pmSound">音效：開</button>
+        <button data-act="gl" id="pmGl">繪圖：WebGL</button>
+        <button data-act="perf" id="pmPerf">效能顯示：關</button>
         <button data-act="help">操作說明</button>
       </div>
       <div class="pm-help" hidden>
@@ -67,6 +69,7 @@
 
   <!-- 載入順序很重要：核心 → 特效 → 主角 → 操作 → 角色 → Boss → 關卡 → 3D → 遊戲本體 -->
   <script src="js/core.js"></script>
+  <script src="js/glr.js"></script>                        <!-- WebGL 繪圖層：背景、雪、光暈交給顯示卡 -->
   <script src="js/effects.js"></script>
   <script src="js/player.js"></script>
   <script src="js/body.js"></script>
@@ -97,6 +100,7 @@
   <script src="js/charfx.js"></script>                     <!-- 角色特效風格：雷、風、岩、炎、光 -->
   <script src="js/telegraph.js"></script>                  <!-- 前搖：所有 Boss 出招前的預備動作（拉長＋光） -->
   <script src="js/game.js"></script>
+  <script src="js/perf.js"></script>                       <!-- 效能顯示（暫停選單、?perf=1／2） -->
   <script src="js/gallery.js"></script>                     <!-- 角色欣賞（?view）：右上角面板、近看、3D 模型 -->
   <!-- 3D 角色：three.js＋three-vrm（放在 lib/，MIT 授權）；模組會在上面的程式都跑完之後才載入 -->
   <script type="importmap">

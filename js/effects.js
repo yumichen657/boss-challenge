@@ -159,7 +159,7 @@ function drawEmissive() {
   drawParts(true);
 }
 function drawGlowLayer(sx, sy) {
-  if (state === 'title') return;
+  if (state === 'title') { if (GLR.on) GLR.glowOff(); return; }
   const w = Math.ceil(cv.width / GLOW_DIV), h = Math.ceil(cv.height / GLOW_DIV);
   if (glowCv.width !== w || glowCv.height !== h) { glowCv.width = w; glowCv.height = h; }
   gg.setTransform(1, 0, 0, 1, 0, 0); gg.clearRect(0, 0, w, h);
@@ -172,6 +172,7 @@ function drawGlowLayer(sx, sy) {
   gg.restore();
   // 模糊的大光暈＋比較銳利的小光暈：先在「小畫布」上合成好（小畫布只有主畫面的 1/9 像素，模糊很便宜），
   // 再用「相加」貼到主畫面一次。以前是在整個主畫面大小上做模糊、再貼兩次 → 手機的顯示晶片每一幀都要算很多，又卡又耗電
+  if (GLR.on && GLR.glow(glowCv, 4 * dpr / GLOW_DIV, w * GLOW_DIV / dpr, h * GLOW_DIV / dpr)) return;   // WebGL：模糊、疊加交給顯示卡（js/glr.js）
   if (glowB.width !== w || glowB.height !== h) { glowB.width = w; glowB.height = h; }
   gb.setTransform(1, 0, 0, 1, 0, 0); gb.globalCompositeOperation = 'source-over'; gb.globalAlpha = 1; gb.clearRect(0, 0, w, h);
   const r = 4 * dpr / GLOW_DIV;

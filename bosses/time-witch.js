@@ -588,13 +588,13 @@ function drawFront() {                                     // 最上層：時停
   if (b.st === 'ts_wind') gray = .55 * clamp(1 - b.t / b.tMax, 0, 1);
   if (b.stop && b.stop.t > 0) gray = 1;
   if (gray > 0) {
-    g.save(); g.globalCompositeOperation = 'saturation'; g.globalAlpha = gray; g.fillStyle = '#808080'; g.fillRect(W0, H0, W1 - W0, H1 - H0); g.restore();
+    screenGray(gray);                                      // 整個畫面變灰（WebGL 模式下背景層也一起，見 js/glr.js）
     g.fillStyle = `rgba(30,20,60,${.25 * gray})`; g.fillRect(W0, H0, W1 - W0, H1 - H0);
     if (gray >= 1) { drawHazards(true); draw(); }
   }
   for (const h of hazards) if (h.type === 'ripple') {     // 時停／時間恢復／回溯的瞬間：一圈顏色反轉的波
     const k = 1 - h.life / h.max, r = 60 + k * 1400;
-    g.save(); g.globalCompositeOperation = 'difference'; g.fillStyle = `rgba(255,255,255,${.9 * (1 - k)})`; g.beginPath(); g.arc(h.x, h.y, r, 0, TAU); g.arc(h.x, h.y, Math.max(0, r - 90), 0, TAU, true); g.fill(); g.restore();
+    screenInvert(h.x, h.y, r, Math.max(0, r - 90), .9 * (1 - k));
   }
 }
 

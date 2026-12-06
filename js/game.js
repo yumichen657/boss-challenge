@@ -126,6 +126,7 @@ const BG = document.createElement('canvas'); BG.width = VW * 1.5; BG.height = VH
   b.fillStyle = 'rgba(255,255,255,.8)'; b.fillRect(0, GROUND, VW, 2);
   for (let i = 0; i < 40; i++) { b.fillStyle = 'rgba(120,145,200,.25)'; b.beginPath(); b.ellipse(rand(0, VW), rand(GROUND + 12, VH), rand(20, 60), rand(2, 5), 0, 0, 7); b.fill(); }
 })();
+if (GLR.on) GLR.setBG(BG);                              // 背景只畫一次，變成顯示卡裡的貼圖
 
 function drawPlats() {
   if (BD.drawPlat) { PLATS.forEach((pl, i) => BD.drawPlat(pl, i)); return; }   // Boss 檔案自己畫平台
@@ -263,21 +264,24 @@ function draw() {
   updateFade();
   const showSel = state === 'title' || ((state === 'win' || state === 'lose') && canRestart());
   if (charBtn.hidden === showSel || document.body.classList.contains('menu') !== showSel) { charBtn.hidden = !showSel; document.body.classList.toggle('menu', showSel); if (!showSel) openChars(false); }
+  if (GLR.on) GLR.frameBegin();                           // WebGL 模式：背景、雪、光暈在另外兩層（js/glr.js），這張 2D 畫布只畫遊戲物件
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH);
+  if (GLR.on) g.clearRect(0, 0, SW, SH); else { g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH); }
   g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
   const sx = shake > 0 ? rand(-shake, shake) : 0, sy = shake > 0 ? rand(-shake, shake) : 0;
   g.save(); g.translate(sx, sy);
   if (impactT > 0) { const z = 1 + .07 * impactT / .1; g.translate(impactX, impactY); g.scale(z, z); g.translate(-impactX, -impactY); }   // 重擊瞬間鏡頭往打擊點推近
-  g.drawImage(BG, -20 - Math.max(0, offX), -20, VW + 40 + Math.max(0, offX) * 2, VH + 40);   // 角色欣賞拉近鏡頭時 offX 會是負的
+  const WM = g.getTransform(), bgR = { bx: -20 - Math.max(0, offX), by: -20, bw: VW + 40 + Math.max(0, offX) * 2, bh: VH + 40, band: null, snow: !BD.noSnow };   // 角色欣賞拉近鏡頭時 offX 會是負的
+  if (!GLR.on) g.drawImage(BG, bgR.bx, bgR.by, bgR.bw, bgR.bh);
   const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
   if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
     const [c0, c1] = BD.band || ['#9fb2d8', '#5d74a6'];      // Boss 檔案可以改地面延伸的顏色
-    const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, c0); gb.addColorStop(1, c1);
-    const ox = Math.max(0, offX); g.fillStyle = gb; g.fillRect(-ox - 20, VH - 2, VW + ox * 2 + 40, bottomW - VH + 30);
+    const ox = Math.max(0, offX);
+    if (GLR.on) bgR.band = { x: -ox - 20, y: VH - 2, w: VW + ox * 2 + 40, h: bottomW - VH + 30, c0, c1 };
+    else { const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, c0); gb.addColorStop(1, c1); g.fillStyle = gb; g.fillRect(-ox - 20, VH - 2, VW + ox * 2 + 40, bottomW - VH + 30); }
   }
   // 背景的雪（遠的慢、近的快）；Boss 檔案可以關掉（noSnow）、或畫自己會動的背景（drawBack，例如雨、閃電）
-  if (!BD.noSnow) for (const s of snow) {
+  if (!BD.noSnow && !GLR.on) for (const s of snow) {
     g.fillStyle = `rgba(235,242,255,${.3 + s.z * .6})`;
     g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
   }
@@ -293,7 +297,7 @@ function draw() {
     // 衝擊幀：只在打中的地方附近（原本整個畫面反色＋速度線拉到螢幕邊，會擋住 Boss 的前搖）
     const sc = toScreen({ x: impactX, y: impactY, w: 0, h: 0 }), inv = impactT > .05, R = 100 * UIU;
     g.save(); g.beginPath(); g.arc(sc.x, sc.y, R * 2, 0, TAU); g.clip();
-    if (inv) { g.globalCompositeOperation = 'difference'; g.fillStyle = '#fff'; g.beginPath(); g.arc(sc.x, sc.y, R, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over'; }
+    if (inv) screenInvert(sc.x, sc.y, R, 0, 1);
     else { g.fillStyle = `rgba(${TH().main},.25)`; g.beginPath(); g.arc(sc.x, sc.y, R, 0, TAU); g.fill(); }
     g.strokeStyle = inv ? '#000' : '#fff';                 // 同心圓（靶心衝擊）
     for (const [r, w] of [[20, 5], [46, 4], [80, 7]]) { g.lineWidth = w * UIU; g.beginPath(); g.arc(sc.x, sc.y, r * UIU * (1.6 - impactT / .1 * .6), 0, 7); g.stroke(); }
@@ -317,6 +321,7 @@ function draw() {
     if (state === 'lose' && slowmo > .9) drawCenterText([['你倒下了……', 52, '#ff9fb0', 130], [`${BD.name}剩下 ${Math.ceil(boss.hp / boss.maxHp * 100)}% 血量`, 22, '#e8f0ff', 175],
       [BD.hint ? BD.hint(boss) : '', 16, '#9fd0ff', 207], ['點一下再試一次（下面的按鈕可以換角色）', 18, '#c9d6f5', 240]]);
   }
+  if (GLR.on) GLR.drawBack(WM, bgR);                      // 最後才畫背景層：這一幀的灰階、反色圈都登記好了
 }
 
 // ---------------------------------------------------------------------
@@ -350,6 +355,8 @@ function pauseGame() {
   const C = TH(), t = timer;
   document.getElementById('pmInfo').textContent = `第 ${LEVEL.id} 關 ${LEVEL.name}・${C.name}・${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   document.getElementById('pmSound').textContent = muted ? '音效：關' : '音效：開';
+  document.getElementById('pmGl').textContent = '繪圖：' + (GLR.on ? 'WebGL' : '2D') + '（點了會重新開始）';
+  document.getElementById('pmPerf').textContent = '效能顯示：' + ['關', '簡單', '詳細'][PERF.mode];
   document.getElementById('pmKeys').innerHTML = isTouch
     ? '<b>左邊搖桿</b><span>左右移動</span><b>大的按鈕</b><span>普攻（連按接連段）</span><b>上面的按鈕</b><span>跳（空中再按＝二段跳）</span><b>下面的按鈕</b><span>衝刺（有無敵幀）</span>' +
       (C.skill ? `<b>技能鍵</b><span>${C.skill.hold ? '按住（放開就結束）' : '按住拖動瞄準，放開施放'}</span>` : '') + '<b>左下的大圓鈕</b><span>奧義（能量滿才能用）</span>'
@@ -377,6 +384,8 @@ pauseMenu.addEventListener('click', e => {
   }
   else if (act === 'levels') location.href = 'index.html';  // 回主畫面（選擇關卡）
   else if (act === 'sound') { muted = !muted; try { localStorage.setItem('fg-mute', muted ? '1' : '0'); } catch (e) {} b.textContent = muted ? '音效：關' : '音效：開'; }
+  else if (act === 'gl') { try { localStorage.setItem('bc_gl', GLR.on ? '0' : '1'); } catch (e) {} location.reload(); }   // 切換 WebGL／2D：要重新載入才會生效
+  else if (act === 'perf') { const m = (PERF.mode + 1) % 3; PERF.set(m); b.textContent = '效能顯示：' + ['關', '簡單', '詳細'][m]; }
   else if (act === 'help') { pmMain.hidden = true; pmHelp.hidden = false; }
   else if (act === 'back') { pmMain.hidden = false; pmHelp.hidden = true; }
 });
