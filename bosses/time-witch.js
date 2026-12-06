@@ -22,12 +22,12 @@
 const GOLD = '255,210,120', AZURE = '130,200,255', WHITE = '255,255,255', VIOLET = '170,140,255', SHADE = '70,40,120';
 const HP = 130;
 const FLOAT_Y = GROUND - 100;                             // 平常浮在離地 40 的高度（跳起來砍得到）
-const STOP_EVERY = [13, 9], STOP_TIME = [2.4, 2.8], KNIVES = [3, 4];   // 各階段幾秒一次時停、時停多久、變出幾把飛刀
+const STOP_EVERY = [11, 8], STOP_TIME = [2.4, 2.8], KNIVES = [3, 4];   // 各階段幾秒一次時停、時停多久、變出幾把飛刀
 const RIFT_TIME = 14;                                     // 時之狹間持續秒數
 const HEAL = { win: 3, over: 30 };                        // 時之回溯：win 秒內被打超過 over 點就回一半
 const SLOW = .5;                                          // 時緩：主角的時間變成 0.5 倍
 const stage = () => boss.stage || 1;
-const sp = () => (stage() === 2 ? .82 : 1) * (boss.rift ? .7 : 1);   // 第二階段、時之狹間：前搖、後搖更短
+const sp = () => (stage() === 2 ? .75 : 1) * (boss.rift ? .7 : 1);   // 第二階段、時之狹間：前搖、後搖更短
 const immune = b => !!b.rift || b.st === 'intro' || b.st === 'rift_in';
 
 function create() {
@@ -65,7 +65,7 @@ function pickAttack() {
   list = list.filter(a => a !== boss.last);
   const a = list[Math.floor(rand(0, list.length))]; boss.last = a; return a;
 }
-const WIND = { hands: .75, orbs: .6, thrust: .45, zone: .45, mirror: .5 };
+const WIND = { hands: .62, orbs: .5, thrust: .45, zone: .42, mirror: .45 };
 function startMove(a) {
   const b = boss; b.move = a;
   if (a === 'thrust') { startThrust(); return; }
@@ -74,7 +74,7 @@ function startMove(a) {
 function nextMove(rest) {                                   // 出完一招：休息一下，再挑下一招
   const b = boss;
   if (b.stopT <= 0) { b.stopT = STOP_EVERY[stage() - 1]; setBoss('ts_wind', 1.1); return; }   // 時停時間到了
-  setBoss('idle', rest ?? rand(...(stage() === 2 ? [.35, .6] : [.55, .85])));
+  setBoss('idle', rest ?? rand(...(stage() === 2 ? [.1, .22] : [.2, .38])));   // 難度：比劍鬼更緊湊（非常難）
 }
 
 // ---------------------------------------------------------------------
@@ -117,10 +117,10 @@ function update(dt) {
       else if (b.move === 'mirror') { staff = -1.5; halo = -4; glow = k; if (Math.random() < dt * 8) tick(.8); }
       if (b.t <= 0) {
         b.handsUp = false;
-        if (b.move === 'hands') setBoss('channel', 2.6);
-        else if (b.move === 'orbs') { fireOrbs(); setBoss('recover', .9 * sp()); }
+        if (b.move === 'hands') setBoss('channel', 2.2);
+        else if (b.move === 'orbs') { fireOrbs(); setBoss('recover', .6 * sp()); }
         else if (b.move === 'zone') { castZone(); stage() >= 2 ? startMove(pickNonPassive()) : setBoss('recover', .6 * sp()); }
-        else if (b.move === 'mirror') { castMirror(); stage() >= 2 ? startMove(pickNonPassive()) : setBoss('recover', 1.0 * sp()); }
+        else if (b.move === 'mirror') { castMirror(); stage() >= 2 ? startMove(pickNonPassive()) : setBoss('recover', .7 * sp()); }
       }
       break;
     }
@@ -226,7 +226,7 @@ function fireOrbs() {                                       // 時光球：三�
 function startThrust(again) {                               // 秒針突刺：未來的牠先出現在你背後
   const b = boss, behind = -player.face, x = clamp(pcx() + behind * 100, 60, VW - 60), y = clamp(pcy() - 10, 120, FLOAT_Y);
   b.tx = x; b.ty = y; b.tdir = -behind;
-  if (!again) b.thLeft = stage() - 1;                        // 第二階段：連刺兩次
+  if (!again) b.thLeft = stage();                            // 第一階段連刺兩次、第二階段連刺三次
   fx({ type: 'future', x, y, face: -behind, max: .45 * sp() + .05 });
   SFX.blink(); setBoss('th_mark', .45 * sp());
 }

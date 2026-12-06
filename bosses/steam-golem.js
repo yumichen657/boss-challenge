@@ -14,8 +14,8 @@
 const HP = 270;
 const IRON = '#454b58', IRON2 = '#5d6575', DARK = '#2a2e38', BRASS = '#c8973c', BRASS2 = '#f0c46a';
 const STEAM = '230,235,245', FIRE = '255,150,60', EYE1 = '255,170,70', EYE2 = '255,60,60';
-const W1 = { rocket: .8, laser: .9, stomp: .75, missile: .8, charge: .7, vent: .38 };
-const P2 = () => boss.phase === 2, K = () => P2() ? .85 : 1;
+const W1 = { rocket: .64, laser: .7, stomp: .6, missile: .62, charge: .56, vent: .36 };   // 前搖（難度以劍鬼為標準）
+const P2 = () => boss.phase === 2, K = () => P2() ? .8 : 1;
 const cx = () => boss.x + boss.w / 2;
 const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
 
@@ -33,8 +33,8 @@ function pickAttack() {
 function startAttack() { const a = pickAttack(); boss.move = a; faceP(); setBoss('tele_' + a, W1[a] * K()); }
 function endAttack(rec) {                                    // 一招結束：第二階段每三招過熱一次
   const b = boss;
-  if (P2() && ++b.heatN >= 3) { b.heatN = 0; b.chain = 0; setBoss('overheat_in', .35); return; }
-  setBoss('recover', rec * K());
+  if (P2() && ++b.heatN >= 4) { b.heatN = 0; b.chain = 0; setBoss('overheat_in', .35); return; }
+  setBoss('recover', rec * .65 * K());   // 後搖縮短到跟劍鬼差不多
 }
 function shoulder(side, b = boss) { return [cx() + b.face * (side ? -40 : 46), b.y + 62 + b.crouch * 40]; }   // side 0＝前面那隻手，1＝後面那隻
 function eyePos(b = boss) { return [cx() + b.face * 22, b.y + 8 + b.crouch * 40 + b.head * 12]; }
@@ -56,14 +56,14 @@ function update(dt) {
     case 'walk': {
       faceP(); if (Math.abs(pcx() - cx()) > 200) { b.x += b.face * (P2() ? 95 : 75) * dt; b.walkPh += dt * 6; if (Math.sin(b.walkPh) > .97) { shake = Math.max(shake, 2); } }
       b.x = clamp(b.x, 20, VW - 20 - b.w);
-      if (b.t <= 0) { b.chain = P2() ? 2 : 1 + (Math.random() < .3 ? 1 : 0); startAttack(); }
+      if (b.t <= 0) { b.chain = P2() ? 3 : 1 + (Math.random() < .8 ? 1 : 0); startAttack(); }
       break;
     }
     // ---- 火箭拳 ----
     case 'tele_rocket':
       faceP(); ab0 = k; lean = -.3 * k; ab1 = k * (P2() ? 1 : .6);
       if (Math.random() < dt * 25) { const [sx, sy] = shoulder(0); puff(sx - b.face * 40, sy + 20, 1, -40); }
-      if (b.t <= 0) { launchFist(0); b.fist2 = P2() ? .3 : .55; setBoss('rocket_wait', 4); }
+      if (b.t <= 0) { launchFist(0); b.fist2 = P2() ? .25 : .4; setBoss('rocket_wait', 4); }
       break;
     case 'rocket_wait':
       lean = .2; ab1 = P2() && b.fist2 > 0 ? 1 : 0;
@@ -84,7 +84,7 @@ function update(dt) {
       break;
     case 'laser': {
       head = 1; eye = 1.2; crouch = .1;
-      const near = cx() + b.face * 110, far = b.face > 0 ? VW - 20 : 20, spd = P2() ? 800 : 720;
+      const near = cx() + b.face * 110, far = b.face > 0 ? VW - 20 : 20, spd = P2() ? 920 : 830;
       b.gx += b.gdir * spd * dt;
       if (Math.random() < .7) spark(b.gx, GROUND - 2, 1, P2() ? EYE2 : EYE1, 300, .8, -PI / 2);
       const [ex, ey] = eyePos();
@@ -119,12 +119,12 @@ function update(dt) {
     case 'tele_missile':
       faceP(); hatch = k; lean = -.15 * k;
       if (b.t <= 0) {
-        const n = P2() ? 8 : 6;
+        const n = P2() ? 9 : 7;
         for (let i = 0; i < n; i++) {
           const [sx, sy] = shoulder(i % 2); hazards.push({ type: 'missile', x: sx + rand(-10, 10), y: sy - 30, vy: -700 - i * 40, vx: rand(-60, 60) });
-          hazards.push({ type: 'drop', x: 0, y: -80, vy: 0, delay: .9 + i * (P2() ? .18 : .22), off: i === 0 ? 0 : rand(-380, 380) });
+          hazards.push({ type: 'drop', x: 0, y: -80, vy: 0, delay: .8 + i * (P2() ? .16 : .19), off: i === 0 ? 0 : rand(-380, 380) });
         }
-        noiseBurst(.4, .2, 1200); tone(400, .5, 'sawtooth', .07, 2.5); setBoss('missile_hold', .6);
+        noiseBurst(.4, .2, 1200); tone(400, .5, 'sawtooth', .07, 2.5); setBoss('missile_hold', .4);
       }
       break;
     case 'missile_hold': hatch = 1; if (b.t <= 0) endAttack(.7); break;
@@ -139,13 +139,13 @@ function update(dt) {
       lean = .45; thrust = 1; b.x += b.vx * dt; if (Math.random() < .8) puff(cx() - b.face * 70, b.y + 110, 1, -20);
       if (b.x < 20 || b.x + b.w > VW - 20) {
         b.x = clamp(b.x, 20, VW - 20 - b.w); shake = 14; SFX.slam(); spark(b.face > 0 ? b.x + b.w : b.x, b.y + 100, 20, FIRE, 600, PI);
-        b.chain = 0; setBoss('stun', 1.2);
+        b.chain = 0; setBoss('stun', .85);
       }
       break;
     case 'stun': lean = -.2; head = .6; eye = .1 + Math.random() * .3; if (b.t <= 0) { b.heatN++; setBoss('idle', .3); } break;
 
     // ---- 過熱（第二階段每三招）：胸口打開、癱一下 ----
-    case 'overheat_in': chest = k; crouch = .5 * k; if (b.t <= 0) { tone(1500, .8, 'sine', .05, .4); setBoss('overheat', 2.4); } break;
+    case 'overheat_in': chest = k; crouch = .5 * k; if (b.t <= 0) { tone(1500, .8, 'sine', .05, .4); setBoss('overheat', 1.8); } break;
     case 'overheat':
       chest = 1; crouch = .5; head = .8; eye = .15;
       if (Math.random() < dt * 25) puff(cx() + rand(-40, 40), b.y + 90, 1, -110);
@@ -164,7 +164,7 @@ function update(dt) {
       if (b.t <= 0) setBoss('recover', .5);
       break;
     case 'recover':
-      if (b.t <= 0) { if (b.chain > 0) { b.chain--; startAttack(); } else setBoss('idle', P2() ? .2 : .35); }
+      if (b.t <= 0) { if (b.chain > 0) { b.chain--; startAttack(); } else setBoss('idle', P2() ? .12 : .22); }
       break;
     case 'roar':                                           // 過載：蒸氣笛長鳴，把你震開
       eye = 1.3; chest = .3; b.shakeX = Math.sin(b.t * 90) * 4; shake = Math.max(shake, 5);

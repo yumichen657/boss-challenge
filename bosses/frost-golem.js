@@ -5,10 +5,13 @@
 // =====================================================================
 (() => {
 // 前搖（出招前的準備動作）和後搖（出招後的破綻）秒數；第二階段乘上 0.85
-const WINDUP = { charge: 1.0, icicles: 1.0, slam: .9, shards: .9, spikes: 1.0 };
-const RECOVER = { charge: 1.5, icicles: 1.4, slam: 1.3, shards: 1.1, spikes: 1.4 };
+// 難度以劍鬼為標準：前搖、後搖大約是劍鬼的長度，出完招常常直接接下一招
+const WINDUP = { charge: .68, icicles: .66, slam: .6, shards: .56, spikes: .64 };
+const RECOVER = { charge: .95, icicles: .6, slam: .7, shards: .5, spikes: .65 };
+const CHAIN = [.6, .75];                                 // 後搖結束直接接下一招的機率（第一、第二階段）
+const PK = () => boss.phase === 2 ? .8 : 1;              // 第二階段前搖、後搖 ×0.8
 const ATK_NAME = { charge: '衝撞', icicles: '冰柱雨', slam: '震地', shards: '冰晶彈', spikes: '冰刺' };
-const recover = a => setBoss(a === 'charge' ? 'stun' : 'recover', RECOVER[a] * (boss.phase === 2 ? .85 : 1));
+const recover = a => setBoss(a === 'charge' ? 'stun' : 'recover', RECOVER[a] * PK());
 const ATTACKS1 = ['charge', 'icicles', 'slam', 'shards'];
 const ATTACKS2 = ['charge', 'icicles', 'slam', 'shards', 'spikes', 'spikes'];
 function pickAttack() {
@@ -16,6 +19,8 @@ function pickAttack() {
   const a = list[Math.floor(Math.random() * list.length)];
   boss.last = a; return a;
 }
+
+function startAtk() { const a = pickAttack(); setBoss('tele_' + a, WINDUP[a] * PK()); }
 
 function updateBoss(dt) {
   const b = boss, p = player, P2 = b.phase === 2, spd = P2 ? 1.1 : 1;
@@ -29,11 +34,11 @@ function updateBoss(dt) {
     parts.push({ x: b.x + b.w / 2 + rand(-55, 55), y: b.y + 20, vx: rand(-15, 15), vy: rand(-70, -40), life: .9, max: .9, c: '220,235,255', r: rand(5, 10), puff: 1 });
 
   switch (b.st) {
-    case 'intro': if (b.t <= 0) setBoss('idle', .6); break;
-    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.6, 1.1)); break;
+    case 'intro': if (b.t <= 0) setBoss('idle', .4); break;
+    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.2, .45)); break;
     case 'walk':
-      faceP(); b.x += b.face * (P2 ? 90 : 65) * dt; b.x = clamp(b.x, 10, VW - 10 - b.w);
-      if (b.t <= 0 || Math.abs(toP) < 90) { const a = pickAttack(); setBoss('tele_' + a, WINDUP[a] * (P2 ? .85 : 1)); }
+      faceP(); b.x += b.face * (P2 ? 150 : 120) * dt; b.x = clamp(b.x, 10, VW - 10 - b.w);
+      if (b.t <= 0 || Math.abs(toP) < 90) { const a = pickAttack(); startAtk(); }
       break;
 
     // ---- 衝撞：後仰蓄力 → 全速衝到牆邊 → 撞牆暈眩 ----
@@ -47,7 +52,7 @@ function updateBoss(dt) {
         recover('charge');
       }
       break;
-    case 'stun': b.arm *= .95; if (b.t <= 0) setBoss('idle', .4); break;
+    case 'stun': b.arm *= .95; if (b.t <= 0) setBoss('idle', .2); break;
 
     // ---- 冰柱雨：舉手 → 地上出現警告 → 冰柱落下 ----
     case 'tele_icicles': b.arm = 1; b.shakeX = Math.sin(b.t * 60) * 1.5; if (b.t <= 0) {
@@ -100,14 +105,14 @@ function updateBoss(dt) {
       recover('spikes');
     } break;
 
-    case 'recover': b.arm *= .95; if (b.t <= 0) setBoss('idle', P2 ? .4 : .6); break;
+    case 'recover': b.arm *= .95; if (b.t <= 0) { if (Math.random() < CHAIN[P2 ? 1 : 0]) { faceP(); startAtk(); } else setBoss('idle', P2 ? .15 : .25); } break;
 
     // ---- 第二階段：咆哮，把玩家震開，眼睛變紅 ----
     case 'roar':
       b.shakeX = Math.sin(b.t * 90) * 4; shake = Math.max(shake, 5);
       if (b.t < 1.4 && !b.sub) { b.sub = 1; const dx = (p.x + p.w / 2) - (b.x + b.w / 2); p.vx = (dx > 0 ? 1 : -1) * 520; p.vy = -300; p.ground = false;
         for (let i = 0; i < 3; i++) ring(b.x + b.w / 2, b.y + 70, '255,140,160', i * .15); }
-      if (b.t <= 0) setBoss('idle', .3);
+      if (b.t <= 0) setBoss('idle', .2);
       break;
     case 'dead': b.shakeX = Math.sin(b.t * 60) * 3; if (Math.random() < .5) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 2); break;
   }

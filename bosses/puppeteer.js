@@ -76,7 +76,7 @@ function update(dt) {
         tone(1800, .1, 'triangle', .05, .7); setBoss('cast', .5);
       }
       break;
-    case 'cast': hand = 1; if (b.t <= 0) { b.atkT = rand(1.6, 2.3) * K(); setBoss('idle', 0); } break;
+    case 'cast': hand = 1; if (b.t <= 0) { b.atkT = rand(1.3, 1.9) * K(); setBoss('idle', 0); } break;
     // ---- 牽絲（第二階段）----
     case 'tele_yank': pull = k; drift(30); if (b.t <= 0) { fireYank(); setBoss('cast', .4); } break;
 

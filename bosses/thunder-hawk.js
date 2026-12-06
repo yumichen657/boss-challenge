@@ -27,10 +27,10 @@
 // =====================================================================
 (() => {
 const GOLD = '255,214,90', CYAN = '120,220,255', WHITE = '255,255,255', DEEP = '60,80,200';
-const WINDUP = { dive: .72, feather: .62, thunder: .7, gust: .66 };
-const RECOVER = { dive: 1.05, feather: .6, thunder: .7, gust: .55 };
+const WINDUP = { dive: .64, feather: .55, thunder: .6, gust: .58 };
+const RECOVER = { dive: .85, feather: .5, thunder: .6, gust: .48 };   // 難度以劍鬼為標準
 const HOVER_Y = [300, 380];                               // 盤旋高度（身體中心）：站在上層平台跳起來砍得到；手機畫面上方大約只看得到 y≈190 以下（還有血條），所以不能飛太高
-const sp = () => boss.phase === 2 ? .82 : 1;              // 雷暴：前搖、後搖變快
+const sp = () => boss.phase === 2 ? .78 : 1;              // 雷暴：前搖、後搖變快
 // 雷霆領域：持續秒數、角落位置（手機畫面上方有血條，所以不能太高）、連發間隔、雷羽彈速度
 const DOMAIN = { time: 30, corners: { TL: [190, 315], TR: [VW - 190, 315], TC: [VW / 2, 300] }, gap: .17, spd: 780, ramSpd: 2150,
   rageAt: 15, sweepSpd: 1500, waveSpd: 620, ring: 16, ringSpd: 360, chase: 6 };
@@ -145,7 +145,7 @@ function update(dt) {
       break;
     case 'takeoff':                                        // 用力拍兩下翅膀飛起來
       wp = flap(16); flyTo(cx(), cy() - 140, dt, 3);
-      if (b.t <= 0) { dust(cx(), b.y + b.h + 10, 6); setBoss('hover', rand(.25, .5)); }
+      if (b.t <= 0) { dust(cx(), b.y + b.h + 10, 6); setBoss('hover', rand(.15, .3)); }
       break;
 
     // ---- 羽毛彈幕 ----
@@ -164,7 +164,7 @@ function update(dt) {
       if (b.rec === 'thunder') wp = { a1: PI + .3, a2: PI + .1, head: -.3 + .3 * (1 - b.t / b.tMax), legs: 0, glow: 0 };
       else if (b.rec === 'gust') wp = { a1: PI - 1.1, a2: PI - 1.4, head: .2, legs: 0, glow: 0 };
       else wp = flap(5);
-      if (b.t <= 0) { pickSpot(); setBoss('hover', rand(.35, .7) * sp()); }
+      if (b.t <= 0) { pickSpot(); setBoss('hover', rand(.12, .3) * sp()); }
       break;
     }
 

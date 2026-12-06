@@ -13,8 +13,8 @@
 (() => {
 const HP = 240;
 const LAVA = '255,120,40', EMBER = '255,190,90', HOT = '255,230,160';
-const W1 = { stab: .85, sweep: .7, burrow: .7, spit: .85, pillar: .75 };   // 前搖秒數
-const P2 = () => boss.phase === 2, K = () => P2() ? .82 : 1;
+const W1 = { stab: .66, sweep: .58, burrow: .6, spit: .62, pillar: .62 };   // 前搖秒數（難度以劍鬼為標準）
+const P2 = () => boss.phase === 2, K = () => P2() ? .8 : 1;
 const cx = () => boss.x + boss.w / 2;
 const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
 
@@ -57,12 +57,12 @@ function update(dt) {
 
   switch (b.st) {
     case 'intro': if (b.t <= 0) setBoss('idle', .5); break;
-    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.2, .45) * K()); break;
+    case 'idle': faceP(); if (b.t <= 0) setBoss('walk', rand(.15, .35) * K()); break;
     case 'walk': {
       faceP(); const d = Math.abs(pcx() - cx());
       if (d > 170) { b.x += b.face * (P2() ? 105 : 80) * dt; b.walkPh += dt * 9; }
       b.x = clamp(b.x, 20, VW - 20 - b.w);
-      if (b.t <= 0) { b.chain = P2() ? 2 : Math.random() < .4 ? 2 : 1; startAttack(); }
+      if (b.t <= 0) { b.chain = P2() ? (Math.random() < .5 ? 3 : 2) : Math.random() < .6 ? 2 : 1; startAttack(); }
       break;
     }
     // ---- 尾針突刺 ----
@@ -83,7 +83,7 @@ function update(dt) {
       if (b.t <= 0) {
         if (b.sy > GROUND - 30) { shake = 6; dust(b.sx, GROUND, 10); spark(b.sx, GROUND - 4, 10, EMBER, 400, .9, -PI / 2); }
         if (b.combo > 0) { b.combo--; setBoss('tele_stab', .42); }       // 熔核：拔出來馬上再刺一次
-        else setBoss('stuck', b.sy > GROUND - 30 ? .95 : .6);
+        else setBoss('stuck', b.sy > GROUND - 30 ? .7 : .45);
       }
       break;
     }
@@ -103,7 +103,7 @@ function update(dt) {
       if (Math.random() < .6) dust(b.x + (b.face > 0 ? 0 : b.w), GROUND, 1);
       const hb = { x: b.face > 0 ? b.x + b.w - 20 : b.x - 90, y: GROUND - 62, w: 110, h: 62 };
       if (overlap(p, hb)) hurtPlayer(1, cx());
-      if (b.t <= 0) setBoss('recover', 1.0 * K());
+      if (b.t <= 0) setBoss('recover', .6 * K());
       break;
     }
 
@@ -138,7 +138,7 @@ function update(dt) {
       if (b.t <= 0) {
         b.rise = 0; shake = 8; dust(cx(), GROUND, 16);
         if (b.combo > 0) { b.combo--; setBoss('sink', .3); }
-        else setBoss('recover', 1.15 * K());
+        else setBoss('recover', .7 * K());
       }
       break;
     }
@@ -147,7 +147,7 @@ function update(dt) {
     case 'tele_spit':
       faceP(); lean = -.3 * k; glow = k; tipGoal = [cx() - b.face * 10, b.y - 200];
       if (Math.random() < dt * 30 * k) spark(b.tip.x, b.tip.y, 1, EMBER, 160, PI);
-      if (b.t <= 0) { fireSpit(); setBoss('recover', 1.0 * K()); }
+      if (b.t <= 0) { fireSpit(); setBoss('recover', .55 * K()); }
       break;
 
     // ---- 岩柱（第二階段）----
@@ -159,7 +159,7 @@ function update(dt) {
           const x = cx() + dir * (60 + i * 105); if (x < 10 || x > VW - 10) break;
           hazards.push({ type: 'pillar', x, t: 0, delay: i * .085, warn: .45, up: .32 });
         }
-        setBoss('recover', 1.1);
+        setBoss('recover', .65);
       }
       break;
 
@@ -178,7 +178,7 @@ function update(dt) {
     }
     case 'recover':
       lean = .15;
-      if (b.t <= 0) { if (b.chain > 0) { b.chain--; startAttack(); } else setBoss('idle', P2() ? .2 : .35); }
+      if (b.t <= 0) { if (b.chain > 0) { b.chain--; startAttack(); } else setBoss('idle', P2() ? .12 : .22); }
       break;
     case 'roar':                                           // 熔核：外殼裂開發光，把你震開
       rear = .7; claw = 1; b.shakeX = Math.sin(b.t * 90) * 4; shake = Math.max(shake, 5);

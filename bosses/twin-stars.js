@@ -66,7 +66,7 @@ function chimeUp() { tone(660, .5, 'sine', .07, 1.5); tone(990, .5, 'sine', .05,
 function canAct(q) {                                         // 另一隻出招一陣子之後（第一階段 0.7 秒、第二階段 0.3 秒）就可以接著一起出
   const o = other(q); if (!up(o)) return true;
   if (!ATTACK_ST(o.st)) return true;
-  return o.atkAge > (stage() === 2 ? .3 : .7);
+  return o.atkAge > (stage() === 2 ? .25 : .5);
 }
 function startAtk(q, a) { q.last = a; q.move = a; q.atkAge = 0; faceQ(q); setQ(q, 'tele_' + a, WIND[a] * K(q)); }
 const WIND = { dash: .6, rise: .55, disk: .6, cres: .6, drop: .55, star: .7 };

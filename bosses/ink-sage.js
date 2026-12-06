@@ -20,11 +20,11 @@
 // 所有狀態都存在 boss 和 hazards 裡（錄影工具才能存檔／讀檔）
 // =====================================================================
 (() => {
-const HP = 280, INK_MAX = () => boss.phase === 2 ? 4 : 3;
+const HP = 280, INK_MAX = () => boss.phase === 2 ? 5 : 4;
 const BRUSH = 150, ARM = 30;                                    // 筆桿長、手到筆桿
 const INK = '24,22,28', PAPER = '236,229,212', RED = '190,40,40', ROBE = '#e9e4d8', ROBE2 = '#c9c2b2';
-const W1 = { sweep: .72, rain: .72, splash: .76, dot: .62, seal: .74, dragon: 1.2, sweepHi: .5 };   // 前搖秒數（第二階段 ×0.85）
-const P2 = () => boss.phase === 2, K = () => P2() ? .85 : 1;
+const W1 = { sweep: .62, rain: .62, splash: .64, dot: .52, seal: .64, dragon: 1.05, sweepHi: .45 };   // 前搖秒數（第二階段 ×0.85）
+const P2 = () => boss.phase === 2, K = () => P2() ? .8 : 1;
 const cx = () => boss.x + boss.w / 2;
 const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
 const STONE = { w: 84, h: 44, hp: 8, back: () => P2() ? 8 : 10 };   // 硯台：大小、要打幾下、碎了幾秒後重新出現
@@ -97,7 +97,7 @@ function update(dt) {
   if (s.st === 'broken') { s.t -= dt; if (s.t <= 0) { b.stone = newStone(pcx() < VW / 2 ? 'right' : 'left'); b.stone.st = 'form'; b.stone.t = .6; tone(300, .3, 'sine', .05, .6); } }
   else if (s.st === 'form') { s.t -= dt; if (s.t <= 0) s.st = 'ok'; }
   // 豎筆雨：一道一道落在你的位置
-  if (b.colN > 0) { b.colT -= dt; if (b.colT <= 0) { b.colN--; b.colT = P2() ? .42 : .5; hazards.push({ type: 'col', x: clamp(pcx(), 40, VW - 40), t: 0, warn: .6 }); } }
+  if (b.colN > 0) { b.colT -= dt; if (b.colT <= 0) { b.colN--; b.colT = P2() ? .38 : .45; hazards.push({ type: 'col', x: clamp(pcx(), 40, VW - 40), t: 0, warn: .6 }); } }
   let ba = .7, pull = 0, crouch = 0, raise = 0, sealK = 0;
   switch (b.st) {
     case 'intro': if (b.t <= 0) setBoss('idle', .4); break;
@@ -108,15 +108,15 @@ function update(dt) {
       if (b.t <= 0) startAttack();
       break;
     }
-    case 'recover': if (b.t <= 0) setBoss('idle', (P2() ? .35 : .55) + rand(0, .3)); break;
+    case 'recover': if (b.t <= 0) { if (Math.random() < (P2() ? .75 : .5)) setBoss('idle', 0); else setBoss('idle', (P2() ? .12 : .22) + rand(0, .1)); } break;   // 難度以劍鬼為標準：常常直接接下一招
     case 'roar': raise = 1; ba = -1.3; if (b.t <= 0) setBoss('idle', .3); break;
     case 'dry': crouch = 1; ba = 1.5; if (b.t <= 0) { b.ink = 1; setBoss('idle', .4); } break;   // 枯筆：跪下
     // ---- 去沾墨 ----
-    case 'walkStone': b.face = Math.sign(b.stoneX - cx()) || 1; b.walkPh += dt * 8; b.x += b.face * 240 * dt;
+    case 'walkStone': b.face = Math.sign(b.stoneX - cx()) || 1; b.walkPh += dt * 8; b.x += b.face * 300 * dt;
       if (Math.abs(b.stoneX - cx()) < 10 || b.t <= 0) { b.x = b.stoneX - b.w / 2; setBoss('dip_in', .25); } break;
     case 'hop': crouch = 0; ba = -.6; b.vy += 2600 * dt; b.y += b.vy * dt; b.x += (b.leapTo - cx()) * Math.min(1, dt * 3.4);
       if (b.vy > 0 && b.y + b.h >= GROUND) { b.y = GROUND - b.h; b.vy = 0; b.airborne = false; dust(cx(), GROUND, 8); setBoss('dip_in', .25); } break;
-    case 'dip_in': b.face = b.stone.x + b.stone.w / 2 > cx() ? 1 : -1; ba = 1.2; crouch = .5 * k; if (b.t <= 0) setBoss('dip', P2() ? .8 : 1.0); break;
+    case 'dip_in': b.face = b.stone.x + b.stone.w / 2 > cx() ? 1 : -1; ba = 1.2; crouch = .5 * k; if (b.t <= 0) setBoss('dip', P2() ? .55 : .7); break;
     case 'dip': ba = 1.25; crouch = .5;                          // 筆尖泡在硯台裡（這段時間不會出招）
       if (Math.random() < dt * 10) { const [tx, ty] = tipPos(b); parts.push({ x: tx + rand(-6, 6), y: ty, vx: rand(-30, 30), vy: rand(-120, -40), life: .4, max: .4, c: INK, r: rand(2, 4) }); }
       if (b.t <= 0) { b.ink = INK_MAX(); b.toStone = false; tone(520, .2, 'sine', .05, .8); afterAttack(.35); } break;
@@ -126,7 +126,7 @@ function update(dt) {
     case 'tele_sweepHi': ba = -.9; raise = .5; if (b.t <= 0) { strokeH(GROUND - 132); setBoss('sweep2', .24); } break;   // 筆舉到肩膀高＝這次畫高的
     case 'sweep2': b.ba = -.9 + .9 * e; ba = b.ba; if (b.t <= 0) afterAttack(.6); break;
     // ---- 豎筆雨 ----
-    case 'tele_rain': raise = 1; ba = -1.45; if (b.t <= 0) { b.colN = P2() ? 4 : 3; b.colT = 0; setBoss('rain_go', P2() ? 1.4 : 1.2); } break;
+    case 'tele_rain': raise = 1; ba = -1.45; if (b.t <= 0) { b.colN = P2() ? 5 : 4; b.colT = 0; setBoss('rain_go', P2() ? 1.4 : 1.2); } break;
     case 'rain_go': raise = 1; ba = -1.45 + Math.sin(b.t * 14) * .25; if (b.t <= 0) afterAttack(.5); break;
     // ---- 潑墨 ----
     case 'tele_splash': ba = -2.6; raise = .7; pull = .5; if (b.t <= 0) { throwBlob(); setBoss('splash_go', .3); } break;
@@ -143,7 +143,7 @@ function update(dt) {
       if (b.vy > 0 && b.y + b.h >= GROUND) { b.y = GROUND - b.h; b.vy = 0; b.airborne = false; stamp(); setBoss('seal', .35); } break;
     case 'seal': sealK = 1 - k; crouch = .7; if (b.t <= 0) afterAttack(.6); break;
     // ---- 墨龍（第二階段）----
-    case 'tele_dragon': raise = 1; ba = -1.5 + Math.sin(timer * 9) * .4; if (b.t <= 0) { startDragon(); b.dragonCd = 15; setBoss('dragon_go', 2.6); } break;
+    case 'tele_dragon': raise = 1; ba = -1.5 + Math.sin(timer * 9) * .4; if (b.t <= 0) { startDragon(); b.dragonCd = 12; setBoss('dragon_go', 2.6); } break;
     case 'dragon_go': raise = 1; ba = -1.4; if (b.t <= 0) afterAttack(.4); break;
     case 'dead': crouch = 1; ba = 1.5; break;
   }

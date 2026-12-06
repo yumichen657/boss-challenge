@@ -27,8 +27,8 @@
 const HP = 260, MIR_H = 260, MIR_HALF = MIR_H / 2;
 const BLADE = 150, ARM = 34;                                   // 劍長、手到劍柄
 const SILVER = '214,220,240', VIO = '168,140,255', GLASS = '190,225,255', CORE = '245,240,255';
-const W1 = { slash: .62, lunge: .66, cleave: .72, spear: .7, orb: .85, mirror: .9, blink: .55, swap: .6, nova: .72, spire: .7, whirl: .66, rain: 1.05 };   // 前搖秒數（第二階段 ×0.85）
-const P2 = () => boss.phase === 2, K = () => P2() ? .85 : 1;
+const W1 = { slash: .54, lunge: .56, cleave: .62, spear: .6, orb: .75, mirror: .75, blink: .5, swap: .52, nova: .62, spire: .6, whirl: .56, rain: .95 };   // 前搖秒數（第二階段 ×0.85）
+const P2 = () => boss.phase === 2, K = () => P2() ? .8 : 1;
 const cx = () => boss.x + boss.w / 2;
 const pcx = () => player.x + player.w / 2, pcy = () => player.y + player.h / 2;
 const ORB_EVERY = () => P2() ? 3 : 4;                           // 出幾招之後放追光彈
@@ -171,7 +171,7 @@ function update(dt) {
       if (b.t <= 0) startAttack();
       break;
     }
-    case 'recover': if (b.t <= 0) setBoss('idle', (P2() ? .35 : .55) + rand(0, .3)); break;
+    case 'recover': if (b.t <= 0) { if (Math.random() < (P2() ? .75 : .5)) setBoss('idle', 0); else setBoss('idle', (P2() ? .12 : .22) + rand(0, .1)); } break;   // 難度以劍鬼為標準：常常直接接下一招
     case 'roar': raise = 1; sa = -1.4; if (b.t <= 0) { b.mirCd = 0; setBoss('idle', .3); } break;
     case 'stagger': crouch = 1; sa = 1.45; break;
     // ---- 鏡刃橫斬 ----
