@@ -9,7 +9,7 @@
 //
 // 效能測試（暫停選單的「效能測試」，或網址 ?bench=2d）
 //   ① 自動玩 12 秒（正常速度）→ 每秒張數、卡頓、最卡的幾幀當時的狀況
-//   ①' 再玩 12 秒但不用特效圖庫（js/fxatlas.js）＝對照組，看圖庫在這支手機上有沒有比較快
+//   ①' （網址加 &full=1 才跑）再玩 12 秒但不用特效圖庫＝對照組；② 分項計時也只有 full=1 才跑
 //   ② 重新載入，再玩 12 秒「分項計時」（每一項逼顯示卡畫完）→ 用手機自己的顯示卡量出：每一項平均花多少、最慢的幀裡誰最重
 //   （?bench=gl 可以單獨測 WebGL）測試時角色不會死、畫質固定 2 倍（不會自動降）
 // =====================================================================
@@ -92,8 +92,10 @@ const PERF = (() => {
     if (BENCH === '2d' || BENCH === 'gl') all = {};
     all[BENCH] = res; all.level = LEVEL_ID;
     try { localStorage.setItem('bc_bench', JSON.stringify(all)); } catch (e) {}
-    if (BENCH === '2d') { location.replace(`game.html?id=${LEVEL_ID}&bench=nospr`); return; }
-    if (BENCH === 'nospr') { location.replace(`game.html?id=${LEVEL_ID}&bench=prof`); return; }
+    // 只有網址加 &full=1 才接著跑對照組和分項計時（手機上分項計時要一直等顯示卡，太慢、數字也不準；2026-12-07 實測新舊畫法一樣都穩 60）
+    const FULL = Q.get('full') === '1';
+    if (FULL && BENCH === '2d') { location.replace(`game.html?id=${LEVEL_ID}&bench=nospr&full=1`); return; }
+    if (FULL && BENCH === 'nospr') { location.replace(`game.html?id=${LEVEL_ID}&bench=prof&full=1`); return; }
     showBench(all);
   }
   function spikeList(r, name) {                              // 最卡的幾幀：當時畫面上有什麼
@@ -126,8 +128,8 @@ const PERF = (() => {
     const r2 = all['2d'] || {};
     const d = document.createElement('div'); d.id = 'benchBox';
     d.innerHTML = `<div class="bb-t">效能測試結果（第 ${all.level} 關，畫質 ${r2.cap || '?'}x，${r2.px || ''}）</div>
-      <table><tr><th></th><th>每秒張數</th><th>程式</th><th>95% 的幀</th><th>最卡一幀</th><th>每秒卡頓</th></tr>${all.gl ? row('gl', 'WebGL') : ''}${row('2d', '新（特效圖庫）')}${all.nospr ? row('nospr', '舊（不用圖庫）') : ''}</table>
-      ${spikeList(all.gl, 'WebGL')}${spikeList(all['2d'], '新')}${spikeList(all.nospr, '舊')}${profTable(all.prof && all.prof.prof)}
+      <table><tr><th></th><th>每秒張數</th><th>程式</th><th>95% 的幀</th><th>最卡一幀</th><th>每秒卡頓</th></tr>${all.gl ? row('gl', 'WebGL') : ''}${row('2d', all.nospr ? '新（特效圖庫）' : '這支手機')}${all.nospr ? row('nospr', '舊（不用圖庫）') : ''}</table>
+      ${spikeList(all.gl, 'WebGL')}${spikeList(all['2d'], all.nospr ? '新' : '這支手機')}${spikeList(all.nospr, '舊')}${profTable(all.prof && all.prof.prof)}
       <div class="bb-n">每秒張數越高越好（最多 60）。「95% 的幀」＝大部分的幀在幾毫秒內畫完（16.7＝60 張）。「每秒卡頓」＝每秒有幾幀超過 34 毫秒。截圖傳給 Claude 就可以。</div>
       <div class="bb-b"><button data-b="again">再測一次</button><button data-b="back">回到遊戲</button></div>`;
     document.body.appendChild(d);
