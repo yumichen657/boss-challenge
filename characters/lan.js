@@ -229,7 +229,7 @@ CHARACTERS.lan = {
   name: '青嵐',
   fx: 'wind',                                                     // 特效風格（js/charfx.js）
   tag: '綠・弓箭遠程',
-  desc: '普攻：射箭，自動瞄準遠處的敵人；第四段是蓄力貫穿箭<br>技能「嵐羽爆矢」：往後跳開＋爆裂箭，會炸掉劍氣（存 2 層）<br>奧義「萬箭天墜」：箭雨追著敵人打',
+  desc: '可以射箭，很酷',
   main: MAIN, deep: '6,95,70',
   scarf: '#10b981', blade: '#eafff6',
   // 外觀（js/body.js）：綠色短上衣、深綠短髮、背著箭筒
