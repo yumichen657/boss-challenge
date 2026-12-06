@@ -281,9 +281,12 @@ function draw() {
     else { const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, c0); gb.addColorStop(1, c1); g.fillStyle = gb; g.fillRect(-ox - 20, VH - 2, VW + ox * 2 + 40, bottomW - VH + 30); }
   }
   // 背景的雪（遠的慢、近的快）；Boss 檔案可以關掉（noSnow）、或畫自己會動的背景（drawBack，例如雨、閃電）
-  if (!BD.noSnow && !GLR.on) for (const s of snow) {
-    g.fillStyle = `rgba(235,242,255,${.3 + s.z * .6})`;
-    g.beginPath(); g.arc(s.x, s.y, .8 + s.z * 1.8, 0, 7); g.fill();
+  if (!BD.noSnow && !GLR.on) {                          // 雪：依遠近分 4 組，每組一次畫完（以前 220 片雪＝220 次填色，手機每一次都有成本）
+    for (let L = 0; L < 4; L++) {
+      g.fillStyle = `rgba(235,242,255,${.3 + (L + .5) / 4 * .6})`; g.beginPath();
+      for (const s of snow) if (Math.min(3, Math.floor(s.z * 4)) === L) { const r = .8 + s.z * 1.8; g.moveTo(s.x + r, s.y); g.arc(s.x, s.y, r, 0, TAU); }
+      g.fill();
+    }
   }
   if (BD.drawBack) BD.drawBack();
   drawPlats();
@@ -385,7 +388,7 @@ pauseMenu.addEventListener('click', e => {
   else if (act === 'levels') location.href = 'index.html';  // 回主畫面（選擇關卡）
   else if (act === 'sound') { muted = !muted; try { localStorage.setItem('fg-mute', muted ? '1' : '0'); } catch (e) {} b.textContent = muted ? '音效：關' : '音效：開'; }
   else if (act === 'gl') { try { localStorage.setItem('bc_gl', GLR.on ? '0' : '1'); } catch (e) {} location.reload(); }   // 切換 WebGL／2D：要重新載入才會生效
-  else if (act === 'bench') location.href = `game.html?id=${LEVEL_ID}&bench=gl`;   // 自動玩 10 秒 WebGL、10 秒 2D，比較（js/perf.js）
+  else if (act === 'bench') location.href = `game.html?id=${LEVEL_ID}&bench=2d`;   // 自動玩 12 秒＋分項計時 12 秒（js/perf.js）
   else if (act === 'perf') { const m = (PERF.mode + 1) % 3; PERF.set(m); b.textContent = '效能顯示：' + ['關', '簡單', '詳細'][m]; }
   else if (act === 'help') { pmMain.hidden = true; pmHelp.hidden = false; }
   else if (act === 'back') { pmMain.hidden = false; pmHelp.hidden = true; }

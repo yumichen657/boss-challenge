@@ -126,7 +126,7 @@ function update(dt) {
       b.x += b.dvx * spd; b.y += b.dvy * spd; b.x = clamp(b.x, 0, VW - b.w);
       wp = { a1: PI + .2, a2: PI + .05, head: .3, legs: 1, glow: 1 };
       tilt = Math.atan2(b.dvy, Math.abs(b.dvx)) * .8 * b.face;
-      if (Math.random() < .8) fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt, max: .2 });
+      if ((b.afT = (b.afT || 0) - dt) <= 0) { b.afT = .03; fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt, max: .2 }); }   // 殘影每 0.03 秒一個
       if (overlap(p, b)) hurtPlayer(1, cx());
       const fy = floorBelow(cx(), b.y + b.h - 30);
       if (b.y + b.h >= fy) {                                // 落地：震波、裂痕
@@ -181,7 +181,7 @@ function update(dt) {
     case 'dm_move':                                        // 高速飛到角落（留下殘影）
       flyTo(b.hx, b.hy, dt, 11); faceP();
       wp = { a1: PI + .25, a2: PI + .05, head: .1, legs: .2, glow: .6 }; tilt = clamp(b.vx / 3000, -.35, .35) * b.face;
-      if (Math.random() < .7) fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt, max: .18 });
+      if ((b.afT = (b.afT || 0) - dt) <= 0) { b.afT = .035; fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt, max: .18 }); }
       if (b.t <= 0) { if (b.mv === 'ring') setBoss('dm_ring_aim', .5 * rs()); else setBoss('dm_aim', .2 * rs()); }
       break;
     case 'dm_aim':                                         // 翅膀張開，嘴前面聚出雷羽彈

@@ -126,7 +126,7 @@ function update(dt) {
     case 'dash_go': {
       target = BP.dashB;
       const fx0 = cx(), fy0 = b.y + b.h, dx = b.dx - fx0, dy = b.dy - fy0, L = Math.hypot(dx, dy), v = (P2() ? 2500 : 2100) * dt;
-      if (Math.random() < .9) fx({ type: 'ghost', x: b.x, y: b.y, face: b.face, pose: Object.assign({}, BP.dashB), max: .25 });
+      if ((b.ghT = (b.ghT || 0) - dt) <= 0) { b.ghT = .03; fx({ type: 'ghost', x: b.x, y: b.y, face: b.face, pose: Object.assign({}, BP.dashB), max: .25 }); }   // 殘影每 0.03 秒一個（以前每 1/120 秒，同時 20 幾個，手機會掉幀）
       if (L <= v) {
         moveTo(b.dx, b.dy);
         fx({ type: 'trail', x0: b.sx, y0: b.sy - 60, x1: b.dx, y1: b.dy - 60, max: .45 });
@@ -411,7 +411,7 @@ function updateShade(h, dt) {
     }
   } else if (h.ph === 'go') {
     const dx = h.dx - h.x, dy = h.dy - h.y, L = Math.hypot(dx, dy), v = SHADE.spd * dt;
-    if (Math.random() < .8) fx({ type: 'ghost', x: h.x - boss.w / 2, y: h.y - boss.h, face: h.face, pose: Object.assign({}, BP.dashB), max: .2 });
+    if ((h.ghT = (h.ghT || 0) - dt) <= 0) { h.ghT = .035; fx({ type: 'ghost', x: h.x - boss.w / 2, y: h.y - boss.h, face: h.face, pose: Object.assign({}, BP.dashB), max: .2 }); }
     if (L <= v) { h.x = h.dx; h.y = h.dy; fx({ type: 'trail', x0: h.sx, y0: h.sy - 60, x1: h.dx, y1: h.dy - 60, max: .4 }); spark(h.dx, h.dy - 60, 10, RED, 600, PI); h.ph = 'out'; h.t = .3; }
     else { h.x += dx / L * v; h.y += dy / L * v; }
     if (overlap(player, { x: h.x - 22, y: h.y - 135, w: 44, h: 130 })) hurtPlayer(1, h.x);

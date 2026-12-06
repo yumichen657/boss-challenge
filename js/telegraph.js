@@ -130,25 +130,42 @@ function teleTransform() {
 }
 
 // Boss 前搖時的畫法（只有一隻 Boss 的關卡；雙子、傀儡師會連木偶一起畫，用身後的光表示就好）：
-//   先把 Boss 畫在另一張畫布 A → 複製一張 B 塗成紅色 → B 往 8 個方向各偏一點畫在後面（＝外輪廓）
-//   → 畫 A（Boss 本體）→ B 改塗白色、半透明疊上去（身體發白光）。判定不變，只是外觀
-const teleA = offCanvas(), teleB = offCanvas();
+//   紅色外輪廓＋身體發白光。判定不變，只是外觀
+// 省效能（2026-12 改）：以前是「Boss 畫在離屏畫布 A → 染紅 → 往 8 個方向各貼一次到主畫面 → 貼本體 → 再染白貼一次」，
+//   每一張都是 Boss 周圍一大塊（劍鬼約 660×640 遊戲像素，手機上約 200 萬個點），一幀貼 10 張大圖 → 手機顯示卡吃不消、會掉幀
+// 現在：A 照舊（全解析度，Boss 本體）；外輪廓和白光在「一半解析度」的小畫布上做（像素只有 1/4）——
+//   B：A 縮小、往 8 個方向疊成一圈、染紅（都在小畫布上）→ 放大貼到主畫面一次
+//   → 貼 A（本體）→ C：A 縮小染白 → 放大貼一次（光本來就是柔的，半解析度看不出來）
+//   主畫面一幀只貼 3 張（以前 10 張）
+const TELE_RES = .5;
+const teleA = offCanvas(), teleB = offCanvas(), teleC = offCanvas();
 function teleSingle() { const b = boss; return isTele(b) && !b.moon && !b.pups && !b.dead; }
+function smallFit(o, w, h) { if (o.c.width < w || o.c.height < h) { o.c.width = Math.max(o.c.width, w + 32); o.c.height = Math.max(o.c.height, h + 32); } const G = o.g; G.setTransform(1, 0, 0, 1, 0, 0); G.globalAlpha = 1; G.globalCompositeOperation = 'source-over'; G.clearRect(0, 0, w, h); return G; }
 function drawBossTele() {                                     // 回傳 true＝已經畫好 Boss（game.js 就不用再畫）
   if (!teleSingle()) return false;
-  const b = boss, k = teleK(b), M = g.getTransform();
+  const b = boss, k = teleK(b), M = g.getTransform(), S = TELE_RES;
   if (!offBegin(teleA, teleBounds(b), M)) return false;         // Boss 整個在螢幕外：照平常畫
   const g0 = g; g = teleA.g;
   try { const tr = teleTransform(); BD.draw(); if (tr) g.restore(); } finally { g = g0; }
+  const sw = Math.ceil(teleA.w * S), sh = Math.ceil(teleA.h * S);
   // 外輪廓：紅光，越接近出手越亮、越粗
-  offTint(teleA, teleB, `rgb(${TELE_COL})`);
-  const r = (3 + 3 * k) * M.a, beat = .6 + .4 * Math.sin(timer * (10 + 24 * k));
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; offPut(teleB, (.55 + .45 * k) * beat, Math.cos(a) * r, Math.sin(a) * r); }
+  const r = (3 + 3 * k) * M.a * S, pad = Math.ceil(r) + 1, beat = .6 + .4 * Math.sin(timer * (10 + 24 * k));
+  const GB = smallFit(teleB, sw + pad * 2, sh + pad * 2);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; GB.drawImage(teleA.c, 0, 0, teleA.w, teleA.h, pad + Math.cos(a) * r, pad + Math.sin(a) * r, sw, sh); }
+  GB.globalCompositeOperation = 'source-in'; GB.fillStyle = `rgb(${TELE_COL})`; GB.fillRect(0, 0, sw + pad * 2, sh + pad * 2); GB.globalCompositeOperation = 'source-over';
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalAlpha = (.55 + .45 * k) * beat; g.drawImage(teleB.c, 0, 0, sw + pad * 2, sh + pad * 2, teleA.x - pad / S, teleA.y - pad / S, (sw + pad * 2) / S, (sh + pad * 2) / S);
   // Boss 本體
-  offPut(teleA, 1);
+  g.globalAlpha = 1; g.drawImage(teleA.c, 0, 0, teleA.w, teleA.h, teleA.x, teleA.y, teleA.w, teleA.h);
   // 身體發白光
   const fa = (.12 + .5 * k * k) * (.5 + .5 * Math.sin(timer * (10 + 26 * k)));
-  if (fa > .03) { offTint(teleA, teleB, '#fff6ee'); offPut(teleB, fa); }
+  if (fa > .03) {
+    const GC = smallFit(teleC, sw, sh);
+    GC.drawImage(teleA.c, 0, 0, teleA.w, teleA.h, 0, 0, sw, sh);
+    GC.globalCompositeOperation = 'source-in'; GC.fillStyle = '#fff6ee'; GC.fillRect(0, 0, sw, sh); GC.globalCompositeOperation = 'source-over';
+    g.globalAlpha = fa; g.drawImage(teleC.c, 0, 0, sw, sh, teleA.x, teleA.y, sw / S, sh / S);
+  }
+  g.restore();
   return true;
 }
 

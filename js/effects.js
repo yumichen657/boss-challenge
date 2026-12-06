@@ -132,7 +132,7 @@ function drawPart(q, glow) {
 }
 
 // ---- 發光層 ----
-const GLOW_DIV = 3;
+const GLOW_DIV = 4;                                          // 光暈在 1/4 寬高（1/16 像素）的小畫布上做：光本來就是糊的，看不出差別，但手機省很多
 const glowCv = document.createElement('canvas'), gg = glowCv.getContext('2d');
 const canFilter = typeof gg.filter === 'string';
 const glowB = document.createElement('canvas'), gb = glowB.getContext('2d');   // 小張的「模糊後」光暈：在小畫布上先模糊好，主畫面只要貼一次
@@ -192,6 +192,7 @@ function drawGlowLayer(sx, sy) {
 function dust(x, y, n) { for (let i = 0; i < n; i++) parts.push({ x: x + rand(-14, 14), y, vx: rand(-90, 90), vy: rand(-90, -20), life: rand(.3, .6), max: .6, c: '230,238,255', r: rand(2, 5) }); }
 function ring(x, y, c, delay = 0) { parts.push({ ring: true, x, y, life: .45 + delay, max: .45, delay, c, r: 6 }); }
 function updateParts(dt) {
+  if (parts.length > 260) parts.splice(0, parts.length - 260);   // 保險：同時最多 260 個粒子（一次爆一大堆特效時不會卡住），最舊的先消失
   for (const q of parts) {
     q.life -= dt;
     if (q.ring || q.cut || q.star || q.bolt) continue;

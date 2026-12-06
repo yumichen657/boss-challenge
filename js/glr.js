@@ -16,7 +16,8 @@
 // =====================================================================
 const GLR = (() => {
   const Q = new URLSearchParams(location.search);
-  let pref = Q.get('gl'); if (pref === null) try { pref = localStorage.getItem('bc_gl'); } catch (e) {}   // 暫停選單可以切換（存在手機裡）
+  let pref = Q.get('gl'); if (Q.get('bench')) pref = Q.get('bench') === 'gl' ? '1' : '0';   // 效能測試：照測試項目決定
+  if (pref === null) try { pref = localStorage.getItem('bc_gl'); } catch (e) {}   // 暫停選單可以切換（存在手機裡）
   // 預設用 2D：使用者手機實測（第 2、3、8、10 關，各比兩次）WebGL 分層沒有比較順（平均每秒張數一樣、卡頓次數 2D 略少），
   // 多疊兩層畫面反而要多合成。想用的話暫停選單切成 WebGL（或網址 ?gl=1）
   if (pref !== '1') return { on: false };
