@@ -202,7 +202,7 @@ function drawEmissive() {
   drawParts(true);
 }
 function drawGlowLayer(sx, sy) {
-  if (state === 'title') { if (GLR.on) GLR.glowOff(); return; }
+  if (state === 'title') return;
   const w = Math.ceil(cv.width / GLOW_DIV), h = Math.ceil(cv.height / GLOW_DIV);
   if (glowCv.width !== w || glowCv.height !== h) { glowCv.width = w; glowCv.height = h; }
   gg.setTransform(1, 0, 0, 1, 0, 0); gg.clearRect(0, 0, w, h);
@@ -215,7 +215,6 @@ function drawGlowLayer(sx, sy) {
   gg.restore();
   // 模糊的大光暈＋比較銳利的小光暈：先在「小畫布」上合成好（小畫布只有主畫面的 1/9 像素，模糊很便宜），
   // 再用「相加」貼到主畫面一次。以前是在整個主畫面大小上做模糊、再貼兩次 → 手機的顯示晶片每一幀都要算很多，又卡又耗電
-  if (GLR.on && GLR.glow(glowCv, 4 * dpr / GLOW_DIV, w * GLOW_DIV / dpr, h * GLOW_DIV / dpr)) return;   // WebGL：模糊、疊加交給顯示卡（js/glr.js）
   if (glowB.width !== w || glowB.height !== h) { glowB.width = w; glowB.height = h; }
   gb.setTransform(1, 0, 0, 1, 0, 0); gb.globalCompositeOperation = 'source-over'; gb.globalAlpha = 1; gb.clearRect(0, 0, w, h);
   // 模糊：不用畫布的 blur 濾鏡（手機每幀要另外開暫存畫布、算很多次），改成「縮小再放大」——
@@ -454,4 +453,13 @@ function drawAnimPart0(q, glow) {
     g.restore(); return true;
   }
   return false;
+}
+
+// ---- 會「改到已經畫好的畫面」的效果（時之魔女的時停灰階、反色波紋、衝擊幀反色圈）----
+function screenGray(a) {                                     // 整個畫面變灰（a：0～1）
+  g.save(); g.globalCompositeOperation = 'saturation'; g.globalAlpha = a; g.fillStyle = '#808080'; g.setTransform(1, 0, 0, 1, 0, 0); g.fillRect(0, 0, cv.width, cv.height); g.restore();
+}
+function screenInvert(x, y, r, r0, a) {                      // 圓（或圓環）裡面顏色反轉；x,y,r 是目前座標系的值
+  g.save(); g.globalCompositeOperation = 'difference'; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.arc(x, y, r, 0, TAU);
+  if (r0 > 0) g.arc(x, y, r0, 0, TAU, true); g.fill(); g.restore();
 }

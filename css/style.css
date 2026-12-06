@@ -4,10 +4,6 @@
   html, body { margin: 0; width: 100%; height: 100%; height: 100dvh; background: #060b1f; overflow: hidden; touch-action: none; overscroll-behavior: none;
     font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; user-select: none; -webkit-user-select: none; }
   #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #060b1f; }
-  /* WebGL 模式（js/glr.js）：底下一層畫背景，2D 畫布改透明，上面一層小畫布畫光暈（加亮疊上去） */
-  #glBack { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: -1; pointer-events: none; }
-  body.gl, body.gl #game { background: transparent; }   /* body 的底色會蓋住 z-index:-1 的背景層，所以也要透明（html 還是深藍） */
-  #glGlow { position: fixed; left: 0; top: 0; display: block; pointer-events: none; }
 
   /* ===== 原神風格的手機操作介面 ===== */
   .touchui { display: none; }

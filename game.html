@@ -51,7 +51,6 @@
         <button data-act="chars">換角色</button>
         <button data-act="levels">選擇關卡</button>
         <button data-act="sound" id="pmSound">音效：開</button>
-        <button data-act="gl" id="pmGl">繪圖：WebGL</button>
         <button data-act="perf" id="pmPerf">效能顯示：關</button>
         <button data-act="bench">效能測試（約 15 秒）</button>
         <button data-act="help">操作說明</button>
@@ -71,7 +70,6 @@
   <!-- 載入順序很重要：核心 → 特效 → 主角 → 操作 → 角色 → Boss → 關卡 → 3D → 遊戲本體 -->
   <script src="js/core.js"></script>
   <script src="js/fxatlas.js"></script>                    <!-- 特效圖庫：常用小特效畫一次存起來，之後直接貼 -->
-  <script src="js/glr.js"></script>                        <!-- WebGL 繪圖層：背景、雪、光暈交給顯示卡 -->
   <script src="js/effects.js"></script>
   <script src="js/player.js"></script>
   <script src="js/body.js"></script>

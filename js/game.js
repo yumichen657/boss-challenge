@@ -126,7 +126,6 @@ const BG = document.createElement('canvas'); BG.width = VW * 1.5; BG.height = VH
   b.fillStyle = 'rgba(255,255,255,.8)'; b.fillRect(0, GROUND, VW, 2);
   for (let i = 0; i < 40; i++) { b.fillStyle = 'rgba(120,145,200,.25)'; b.beginPath(); b.ellipse(rand(0, VW), rand(GROUND + 12, VH), rand(20, 60), rand(2, 5), 0, 0, 7); b.fill(); }
 })();
-if (GLR.on) GLR.setBG(BG);                              // 背景只畫一次，變成顯示卡裡的貼圖
 
 // 背景：照目前螢幕的解析度先放大／縮小好存一張（BGS），每一幀 1:1 直接貼（不用每幀縮放整張大圖，手機省很多）
 // 衝擊幀拉近鏡頭（約 0.1 秒）時背景不跟著放大（看不出來），一樣直接貼
@@ -275,27 +274,25 @@ function draw() {
   updateFade();
   const showSel = state === 'title' || ((state === 'win' || state === 'lose') && canRestart());
   if (charBtn.hidden === showSel || document.body.classList.contains('menu') !== showSel) { charBtn.hidden = !showSel; document.body.classList.toggle('menu', showSel); if (!showSel) openChars(false); }
-  if (GLR.on) GLR.frameBegin();                           // WebGL 模式：背景、雪、光暈在另外兩層（js/glr.js），這張 2D 畫布只畫遊戲物件
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   // 背景會蓋滿整個螢幕時，就不用先塗一次底色（少畫一整個螢幕）
   const bgCovers = offY <= 20 && offX >= -20 && SW / scale - offX <= VW + 20 + Math.max(0, offX);
-  if (GLR.on) g.clearRect(0, 0, SW, SH); else if (!bgCovers || shake > 18) { g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH); }
+  if (!bgCovers || shake > 18) { g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH); }
   g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
   const sx = shake > 0 ? rand(-shake, shake) : 0, sy = shake > 0 ? rand(-shake, shake) : 0;
   g.save(); g.translate(sx, sy);
   g0M = g.getTransform();
   if (impactT > 0) { const z = 1 + .07 * impactT / .1; g.translate(impactX, impactY); g.scale(z, z); g.translate(-impactX, -impactY); }   // 重擊瞬間鏡頭往打擊點推近
   const WM = g.getTransform(), bgR = { bx: -20 - Math.max(0, offX), by: -20, bw: VW + 40 + Math.max(0, offX) * 2, bh: VH + 40, band: null, snow: !BD.noSnow };   // 角色欣賞拉近鏡頭時 offX 會是負的
-  if (!GLR.on) drawBG(WM, bgR);
+  drawBG(WM, bgR);
   const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
   if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
     const [c0, c1] = BD.band || ['#9fb2d8', '#5d74a6'];      // Boss 檔案可以改地面延伸的顏色
     const ox = Math.max(0, offX);
-    if (GLR.on) bgR.band = { x: -ox - 20, y: VH - 2, w: VW + ox * 2 + 40, h: bottomW - VH + 30, c0, c1 };
-    else { const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, c0); gb.addColorStop(1, c1); g.fillStyle = gb; g.fillRect(-ox - 20, VH - 2, VW + ox * 2 + 40, bottomW - VH + 30); }
+    { const gb = g.createLinearGradient(0, VH - 2, 0, bottomW); gb.addColorStop(0, c0); gb.addColorStop(1, c1); g.fillStyle = gb; g.fillRect(-ox - 20, VH - 2, VW + ox * 2 + 40, bottomW - VH + 30); }
   }
   // 背景的雪（遠的慢、近的快）；Boss 檔案可以關掉（noSnow）、或畫自己會動的背景（drawBack，例如雨、閃電）
-  if (!BD.noSnow && !GLR.on) {                          // 雪：依遠近分 4 組，每組一次畫完（以前 220 片雪＝220 次填色，手機每一次都有成本）
+  if (!BD.noSnow) {                          // 雪：依遠近分 4 組，每組一次畫完（以前 220 片雪＝220 次填色，手機每一次都有成本）
     for (let L = 0; L < 4; L++) {
       g.fillStyle = `rgba(235,242,255,${.3 + (L + .5) / 4 * .6})`; g.beginPath();
       for (const s of snow) if (Math.min(3, Math.floor(s.z * 4)) === L) { const r = .8 + s.z * 1.8; g.moveTo(s.x + r, s.y); g.arc(s.x, s.y, r, 0, TAU); }
@@ -338,7 +335,6 @@ function draw() {
     if (state === 'lose' && slowmo > .9) drawCenterText([['你倒下了……', 52, '#ff9fb0', 130], [`${BD.name}剩下 ${Math.ceil(boss.hp / boss.maxHp * 100)}% 血量`, 22, '#e8f0ff', 175],
       [BD.hint ? BD.hint(boss) : '', 16, '#9fd0ff', 207], ['點一下再試一次（下面的按鈕可以換角色）', 18, '#c9d6f5', 240]]);
   }
-  if (GLR.on) GLR.drawBack(WM, bgR);                      // 最後才畫背景層：這一幀的灰階、反色圈都登記好了
 }
 
 // ---------------------------------------------------------------------
@@ -372,7 +368,6 @@ function pauseGame() {
   const C = TH(), t = timer;
   document.getElementById('pmInfo').textContent = `第 ${LEVEL.id} 關 ${LEVEL.name}・${C.name}・${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
   document.getElementById('pmSound').textContent = muted ? '音效：關' : '音效：開';
-  document.getElementById('pmGl').textContent = '繪圖：' + (GLR.on ? 'WebGL' : '2D') + '（點了會重新開始）';
   document.getElementById('pmPerf').textContent = '效能顯示：' + ['關', '簡單', '詳細'][PERF.mode];
   document.getElementById('pmKeys').innerHTML = isTouch
     ? '<b>左邊搖桿</b><span>左右移動</span><b>大的按鈕</b><span>普攻（連按接連段）</span><b>上面的按鈕</b><span>跳（空中再按＝二段跳）</span><b>下面的按鈕</b><span>衝刺（有無敵幀）</span>' +
@@ -401,7 +396,6 @@ pauseMenu.addEventListener('click', e => {
   }
   else if (act === 'levels') location.href = 'index.html';  // 回主畫面（選擇關卡）
   else if (act === 'sound') { muted = !muted; try { localStorage.setItem('fg-mute', muted ? '1' : '0'); } catch (e) {} b.textContent = muted ? '音效：關' : '音效：開'; }
-  else if (act === 'gl') { try { localStorage.setItem('bc_gl', GLR.on ? '0' : '1'); } catch (e) {} location.reload(); }   // 切換 WebGL／2D：要重新載入才會生效
   else if (act === 'bench') location.href = `game.html?id=${LEVEL_ID}&bench=2d`;   // 自動玩 12 秒＋分項計時 12 秒（js/perf.js）
   else if (act === 'perf') { const m = (PERF.mode + 1) % 3; PERF.set(m); b.textContent = '效能顯示：' + ['關', '簡單', '詳細'][m]; }
   else if (act === 'help') { pmMain.hidden = true; pmHelp.hidden = false; }

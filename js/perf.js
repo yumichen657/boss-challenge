@@ -21,14 +21,13 @@ const PERF = (() => {
   const T = {}; let frames = 0, jsSum = 0, jsMax = 0, t0 = performance.now(), drawSum = 0;
   const c2 = cv.getContext('2d'), px = new Uint8Array(4);
   const wait2D = () => c2.getImageData(0, 0, 1, 1);
-  const waitGL = i => { if (GLR.on && GLR._ctx) { const c = GLR._ctx[i]; c.readPixels(0, 0, 1, 1, c.RGBA, c.UNSIGNED_BYTE, px); } };
   const GROUP = { updatePlayer: '邏輯', 'BD.update': '邏輯', 'BD.updateHazards': '邏輯', updateParts: '邏輯',
     drawBossTele: 'Boss', 'BD.draw': 'Boss', drawTeleBack: 'Boss', drawTeleFront: 'Boss', drawTeleRelease: 'Boss',
     'BD.drawHazards': '招式', 'BD.drawBack': '招式', 'BD.drawFront': '招式', drawPlayerFaded: '角色', drawParts: '粒子',
-    drawGlowLayer: '光暈', drawUI: '介面', drawLock: '介面', drawAim: '介面', drawAir: '介面', drawPlats: '介面', 'GLR.drawBack': '背景' };
+    drawGlowLayer: '光暈', drawUI: '介面', drawLock: '介面', drawAim: '介面', drawAir: '介面', drawPlats: '介面' };
   // 每一項要等哪張畫布：0＝不用等（遊戲邏輯）、'2d'、'back'（背景層）、'glow'（2D＋光暈層）
-  const WAIT = l => GROUP[l] === '邏輯' ? 0 : l === 'GLR.drawBack' ? 'back' : l === 'drawGlowLayer' ? 'glow' : '2d';
-  const doWait = w => { if (w === '2d') wait2D(); else if (w === 'back') waitGL(0); else if (w === 'glow') { wait2D(); waitGL(1); } };
+  const WAIT = l => GROUP[l] === '邏輯' ? 0 : '2d';      // 遊戲邏輯不用等顯示卡
+  const doWait = w => { if (w) wait2D(); };
   let depth = 0, wrapped = false;
   function wrap(obj, name, label) {
     const f = obj[name]; if (typeof f !== 'function') return;
@@ -43,7 +42,6 @@ const PERF = (() => {
     if (wrapped) return; wrapped = true;
     for (const n of ['updatePlayer', 'updateParts', 'drawBossTele', 'drawTeleBack', 'drawTeleFront', 'drawTeleRelease', 'drawPlayerFaded', 'drawParts', 'drawGlowLayer', 'drawUI', 'drawLock', 'drawAim', 'drawAir', 'drawPlats']) wrap(window, n, n);
     for (const n of ['update', 'updateHazards', 'draw', 'drawHazards', 'drawBack', 'drawFront']) wrap(BD, n, 'BD.' + n);
-    if (GLR.on) wrap(GLR, 'drawBack', 'GLR.drawBack');
     const d0 = window.draw;
     window.draw = function () { if (mode < 2) return d0(); wait2D(); const s = performance.now(); try { d0(); } finally { wait2D(); drawSum += performance.now() - s; } };
   }
@@ -70,7 +68,7 @@ const PERF = (() => {
     keys.left = q > bx + 110; keys.right = q < bx - 110;
     const r = Math.random(); if (r < .08) pressed.attack = true; else if (r < .1) pressed.jump = true; else if (r < .115) pressed.dash = true;
     const el = now - B.start;
-    box.innerHTML = `效能測試（${{ prof: '3／3 分項計時', nospr: '2／3 舊畫法對照', '2d': '1／3 新畫法', gl: 'WebGL' }[BENCH] || BENCH}）… 還有 ${Math.max(0, Math.ceil((B.warm + B.len - el) / 1000))} 秒，不用操作`;
+    box.innerHTML = `效能測試（${{ prof: '分項計時', nospr: '舊畫法對照', '2d': '約 15 秒' }[BENCH] || BENCH}）… 還有 ${Math.max(0, Math.ceil((B.warm + B.len - el) / 1000))} 秒，不用操作`;
     if (BENCH === 'prof') {                                   // 分項計時：這一幀每一項花多少（T、drawSum 每幀清掉）
       const f = { draw: drawSum }; for (const k in T) { f[k] = T[k]; delete T[k]; } drawSum = 0;
       if (el >= B.warm) B.prof.push(f);
@@ -89,7 +87,7 @@ const PERF = (() => {
       cap: Math.min(devicePixelRatio || 1, renderCap), px: cv.width + '×' + cv.height,
       spikes: B.spikes.sort((a, b) => b.ms - a.ms).slice(0, 6), prof: BENCH === 'prof' ? profSummary(B.prof) : null };
     let all = {}; try { all = JSON.parse(localStorage.getItem('bc_bench') || '{}'); } catch (e) {}
-    if (BENCH === '2d' || BENCH === 'gl') all = {};
+    if (BENCH === '2d') all = {};
     all[BENCH] = res; all.level = LEVEL_ID;
     try { localStorage.setItem('bc_bench', JSON.stringify(all)); } catch (e) {}
     // 只有網址加 &full=1 才接著跑對照組和分項計時（手機上分項計時要一直等顯示卡，太慢、數字也不準；2026-12-07 實測新舊畫法一樣都穩 60）
@@ -128,8 +126,8 @@ const PERF = (() => {
     const r2 = all['2d'] || {};
     const d = document.createElement('div'); d.id = 'benchBox';
     d.innerHTML = `<div class="bb-t">效能測試結果（第 ${all.level} 關，畫質 ${r2.cap || '?'}x，${r2.px || ''}）</div>
-      <table><tr><th></th><th>每秒張數</th><th>程式</th><th>95% 的幀</th><th>最卡一幀</th><th>每秒卡頓</th></tr>${all.gl ? row('gl', 'WebGL') : ''}${row('2d', all.nospr ? '新（特效圖庫）' : '這支手機')}${all.nospr ? row('nospr', '舊（不用圖庫）') : ''}</table>
-      ${spikeList(all.gl, 'WebGL')}${spikeList(all['2d'], all.nospr ? '新' : '這支手機')}${spikeList(all.nospr, '舊')}${profTable(all.prof && all.prof.prof)}
+      <table><tr><th></th><th>每秒張數</th><th>程式</th><th>95% 的幀</th><th>最卡一幀</th><th>每秒卡頓</th></tr>${row('2d', all.nospr ? '新（特效圖庫）' : '這支手機')}${all.nospr ? row('nospr', '舊（不用圖庫）') : ''}</table>
+      ${spikeList(all['2d'], all.nospr ? '新' : '這支手機')}${spikeList(all.nospr, '舊')}${profTable(all.prof && all.prof.prof)}
       <div class="bb-n">每秒張數越高越好（最多 60）。「95% 的幀」＝大部分的幀在幾毫秒內畫完（16.7＝60 張）。「每秒卡頓」＝每秒有幾幀超過 34 毫秒。截圖傳給 Claude 就可以。</div>
       <div class="bb-b"><button data-b="again">再測一次</button><button data-b="back">回到遊戲</button></div>`;
     document.body.appendChild(d);
@@ -144,11 +142,11 @@ const PERF = (() => {
     frames++; jsSum += js; jsMax = Math.max(jsMax, js);
     if (now - t0 < 1000) return;
     const sec = (now - t0) / 1000, fps = frames / sec;
-    let html = `<b>${Math.round(fps)}</b> fps　程式 ${(jsSum / frames).toFixed(1)} ms（最慢 ${jsMax.toFixed(0)}）　${GLR.on ? 'WebGL' : '2D'}　畫質 ${Math.min(devicePixelRatio || 1, renderCap)}x`;
+    let html = `<b>${Math.round(fps)}</b> fps　程式 ${(jsSum / frames).toFixed(1)} ms（最慢 ${jsMax.toFixed(0)}）　畫質 ${Math.min(devicePixelRatio || 1, renderCap)}x`;
     if (mode >= 2) {
       const all = drawSum / frames; let known = 0; const rows = [];
       for (const k in T) { const v = T[k] / frames; if (k !== '邏輯') known += v; rows.push([k, v]); }
-      rows.push([GLR.on ? '其他' : '背景＋其他', Math.max(0, all - known)]);
+      rows.push(['背景＋其他', Math.max(0, all - known)]);
       rows.sort((a, b) => b[1] - a[1]);
       html += `<br>畫圖 ${all.toFixed(1)} ms：` + rows.map(([k, v]) => `${k} ${v.toFixed(1)}`).join('　');
       for (const k in T) delete T[k]; drawSum = 0;
