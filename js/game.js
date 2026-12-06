@@ -385,6 +385,7 @@ pauseMenu.addEventListener('click', e => {
   else if (act === 'levels') location.href = 'index.html';  // 回主畫面（選擇關卡）
   else if (act === 'sound') { muted = !muted; try { localStorage.setItem('fg-mute', muted ? '1' : '0'); } catch (e) {} b.textContent = muted ? '音效：關' : '音效：開'; }
   else if (act === 'gl') { try { localStorage.setItem('bc_gl', GLR.on ? '0' : '1'); } catch (e) {} location.reload(); }   // 切換 WebGL／2D：要重新載入才會生效
+  else if (act === 'bench') location.href = `game.html?id=${LEVEL_ID}&bench=gl`;   // 自動玩 10 秒 WebGL、10 秒 2D，比較（js/perf.js）
   else if (act === 'perf') { const m = (PERF.mode + 1) % 3; PERF.set(m); b.textContent = '效能顯示：' + ['關', '簡單', '詳細'][m]; }
   else if (act === 'help') { pmMain.hidden = true; pmHelp.hidden = false; }
   else if (act === 'back') { pmMain.hidden = false; pmHelp.hidden = true; }
