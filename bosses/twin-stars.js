@@ -366,8 +366,7 @@ function drawHazards() {
       g.fillStyle = `rgba(${SILVER},.95)`; g.beginPath(); g.arc(0, 0, 18, -1.4, 1.4); g.arc(-7, 0, 15, 1.25, -1.25, true); g.fill();
       g.restore();
     } else if (h.type === 'drop') {
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, 18); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, `rgba(${SILVER},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, 18, 0, TAU); g.fill();
+      glowDot(h.x, h.y, 18, [[0, '255,255,255', 1], [1, SILVER, 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
       g.fillStyle = 'rgba(230,240,255,.95)'; g.beginPath(); g.moveTo(h.x, h.y - 16); g.quadraticCurveTo(h.x + 9, h.y + 4, h.x, h.y + 8); g.quadraticCurveTo(h.x - 9, h.y + 4, h.x, h.y - 16); g.fill();
     } else if (h.type === 'beam') {
       const k = h.t / .45, w = 60 * (h.t > .3 ? 1 : k / .66);
@@ -389,8 +388,7 @@ function drawHazards() {
       g.fillStyle = `rgba(${HOT},${.8 * k})`; g.beginPath(); g.moveTo(h.x - 8, GROUND); g.quadraticCurveTo(h.x, GROUND - 22 - Math.sin(timer * 20 + h.x) * 5, h.x + 8, GROUND); g.fill();
     } else if (h.type === 'star') {
       const k = clamp(h.life / h.max, 0, 1), blink = k < .35 ? (Math.floor(timer * (10 + 30 * (1 - k))) % 2 ? 1 : .35) : 1;
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, 24); gr.addColorStop(0, `rgba(255,255,255,${blink})`); gr.addColorStop(.5, `rgba(${BLUE},${.8 * blink})`); gr.addColorStop(1, `rgba(${BLUE},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, 24, 0, TAU); g.fill();
+      glowDot(h.x, h.y, 24, [[0, '255,255,255', 1], [.5, BLUE, .8], [1, BLUE, 0]], blink);   // 柔光：特效圖庫（js/fxatlas.js）
       g.save(); g.translate(h.x, h.y); g.rotate(timer * 3); g.fillStyle = `rgba(255,255,255,${blink})`; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 5 : 12, a = i / 10 * TAU; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); g.restore();
     } else if (h.type === 'boom') {
       const k = 1 - h.t / .3, r = 30 + 60 * k; g.strokeStyle = `rgba(${BLUE},${1 - k})`; g.lineWidth = 8 * (1 - k) + 2; g.beginPath(); g.arc(h.x, h.y, r, 0, TAU); g.stroke();

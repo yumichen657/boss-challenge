@@ -500,8 +500,7 @@ function drawHazards(onlyKnives) {
       g.restore();
     } else if (h.type === 'orb') {                          // 時光球：大大的藍白色時鐘；停住時會閃，倒飛時變紫色
       const fl = h.ph === 'hold' ? (Math.floor(timer * 16) % 2 ? 1 : .4) : 1, back = h.ph === 'back';
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, ORB_R * 1.4); gr.addColorStop(0, `rgba(255,255,255,${.95 * fl})`); gr.addColorStop(.5, `rgba(${back ? VIOLET : AZURE},${.8 * fl})`); gr.addColorStop(1, `rgba(${AZURE},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, ORB_R * 1.4, 0, TAU); g.fill();
+      glowDot(h.x, h.y, ORB_R * 1.4, [[0, '255,255,255', .95], [.5, back ? VIOLET : AZURE, .8], [1, AZURE, 0]], fl);   // 柔光：特效圖庫（js/fxatlas.js）
       drawClock(h.x, h.y, ORB_R * .7, timer * (back ? -8 : 8), .8 * fl, 0, 12);
     } else if (h.type === 'knife') {
       drawKnife(h.x, h.y, h.ang, h.placed ? .6 + .4 * Math.sin(timer * 20) : 1, true);

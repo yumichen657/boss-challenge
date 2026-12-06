@@ -355,8 +355,7 @@ function draw() {
 function drawHazards() {
   for (const h of hazards) {
     if (h.type === 'glob') {
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, 26); gr.addColorStop(0, `rgba(${HOT},1)`); gr.addColorStop(.5, `rgba(${LAVA},.9)`); gr.addColorStop(1, `rgba(${LAVA},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, 26, 0, TAU); g.fill();
+      glowDot(h.x, h.y, 26, [[0, HOT, 1], [.5, LAVA, .9], [1, LAVA, 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
       g.fillStyle = 'rgba(60,20,10,.6)'; g.beginPath(); g.arc(h.x - 4, h.y + 3, 5, 0, TAU); g.fill();
     } else if (h.type === 'pool') {
       const life = Math.min(1, h.t / .5), grow = Math.min(1, (h.max - h.t) / .2);

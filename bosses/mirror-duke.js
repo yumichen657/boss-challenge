@@ -357,8 +357,7 @@ function drawDuke2(b, ghost) {
   g.fillStyle = col(SILVER); g.beginPath(); g.arc(lhx, lhy, 5, 0, TAU); g.fill();
   if (b.orbK > .02) {                                           // 手心的光球越來越大
     const [ox, oy] = orbHand(b), r = 6 + 16 * b.orbK;
-    const gr = g.createRadialGradient(ox, oy, 0, ox, oy, r * 1.8); gr.addColorStop(0, `rgba(${CORE},1)`); gr.addColorStop(.5, `rgba(${VIO},.8)`); gr.addColorStop(1, `rgba(${VIO},0)`);
-    g.fillStyle = gr; g.beginPath(); g.arc(ox, oy, r * 1.8, 0, TAU); g.fill();
+    glowDot(ox, oy, r * 1.8, [[0, CORE, 1], [.5, VIO, .8], [1, VIO, 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
   }
   if (b.spearK > .02) {                                         // 頭上慢慢長出玻璃長槍
     const L = 130 * b.spearK, sy = b.y - 46, sx = x - f * 6;
@@ -477,9 +476,7 @@ function drawHazards() {
       g.restore();
     } else if (h.type === 'orb') {
       const pulse = 1 + .12 * Math.sin(h.ph * 10), r = 18 * pulse, fade = Math.min(1, h.life / .6);
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, r * 2.4);
-      gr.addColorStop(0, `rgba(${CORE},${fade})`); gr.addColorStop(.35, `rgba(${VIO},${.85 * fade})`); gr.addColorStop(1, `rgba(${VIO},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, r * 2.4, 0, TAU); g.fill();
+      glowDot(h.x, h.y, r * 2.4, [[0, CORE, 1], [.35, VIO, .85], [1, VIO, 0]], fade);   // 柔光：特效圖庫（js/fxatlas.js）
       g.strokeStyle = `rgba(255,255,255,${.7 * fade})`; g.lineWidth = 2;   // 外面一圈轉動的光環（看得出往哪飛）
       g.beginPath(); g.arc(h.x, h.y, r * 1.3, h.ph * 6, h.ph * 6 + 4); g.stroke();
     }

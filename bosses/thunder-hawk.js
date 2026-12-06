@@ -631,8 +631,7 @@ function drawHazards() {
       g.stroke();
       g.fillStyle = `rgba(${CYAN},.35)`; g.beginPath(); g.ellipse(x, GROUND - 24, 22, 30, 0, 0, TAU); g.fill();
     } else if (h.type === 'ball') {                       // 小雷彈
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, 20); gr.addColorStop(0, 'rgba(255,255,255,.95)'); gr.addColorStop(.4, `rgba(${CYAN},.8)`); gr.addColorStop(1, `rgba(${CYAN},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, 20, 0, TAU); g.fill();
+      glowDot(h.x, h.y, 20, [[0, '255,255,255', .95], [.4, CYAN, .8], [1, CYAN, 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
     } else if (h.type === 'orb') {                         // 雷羽彈：一根巨大的雷光羽刃（長 82、寬 38），後面拖著電光
       const grow = clamp(h.age / .08, .4, 1), L = ORB.len * grow, H = ORB.ht * grow;
       g.save(); g.translate(h.x, h.y); g.rotate(h.ang);

@@ -260,8 +260,7 @@ function drawHazards() {
       g.save(); g.translate(h.x, h.y); g.rotate(h.rot);
       g.fillStyle = '#e6f4ff'; g.beginPath(); g.moveTo(12, 0); g.lineTo(0, 6); g.lineTo(-12, 0); g.lineTo(0, -6); g.fill();
       g.restore();
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, 16); gr.addColorStop(0, 'rgba(170,220,255,.4)'); gr.addColorStop(1, 'rgba(170,220,255,0)');
-      g.fillStyle = gr; g.fillRect(h.x - 16, h.y - 16, 32, 32);
+      glowDot(h.x, h.y, 16, [[0, '170,220,255', .4], [1, '170,220,255', 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
     }
   }
 }

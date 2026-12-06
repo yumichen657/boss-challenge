@@ -270,8 +270,7 @@ function drawHazards() {
     } else if (h.type === 'thorn') {
       g.save(); g.translate(h.x, h.y); g.rotate(h.a); g.fillStyle = '#e8e0c8'; g.beginPath(); g.moveTo(12, 0); g.lineTo(-8, -4); g.lineTo(-8, 4); g.closePath(); g.fill(); g.restore();
     } else if (h.type === 'spore') {
-      const gr = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, 26); gr.addColorStop(0, 'rgba(230,200,255,.95)'); gr.addColorStop(.5, `rgba(${ROT},.7)`); gr.addColorStop(1, `rgba(${ROT},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(h.x, h.y, 26, 0, TAU); g.fill();
+      glowDot(h.x, h.y, 26, [[0, '230,200,255', .95], [.5, ROT, .7], [1, ROT, 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
       for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + timer * 2; g.fillStyle = `rgba(${ROT},.9)`; g.beginPath(); g.arc(h.x + Math.cos(a) * 15, h.y + Math.sin(a) * 15, 3, 0, TAU); g.fill(); }
     } else if (h.type === 'wall' && h.delay <= 0) {        // 葉子牆：一整排旋轉的葉刃，中間留一個缺口
       const [g0, g1] = GAP_BANDS[h.gap];

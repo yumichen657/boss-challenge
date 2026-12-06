@@ -351,8 +351,7 @@ function drawHazards() {
   for (const h of hazards) {
     if (h.type === 'fist') {
       drawFist(h.x, h.y, h.dir, 0, false, h.side);
-      const gr = g.createRadialGradient(h.x - h.dir * 30, h.y, 0, h.x - h.dir * 30, h.y, 30); gr.addColorStop(0, 'rgba(255,230,160,.9)'); gr.addColorStop(1, `rgba(${FIRE},0)`);
-      if (h.ph === 'out' || h.ph === 'back') { g.fillStyle = gr; g.beginPath(); g.arc(h.x - h.dir * 30, h.y, 30, 0, TAU); g.fill(); }
+      if (h.ph === 'out' || h.ph === 'back') glowDot(h.x - h.dir * 30, h.y, 30, [[0, '255,230,160', .9], [1, FIRE, 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
     } else if (h.type === 'wave') {
       const gr = g.createLinearGradient(0, GROUND - h.h, 0, GROUND); gr.addColorStop(0, 'rgba(240,240,250,.9)'); gr.addColorStop(1, 'rgba(160,170,190,.6)');
       g.fillStyle = gr; g.beginPath(); g.moveTo(h.x - 24, GROUND); g.quadraticCurveTo(h.x - 10, GROUND - h.h * 1.2, h.x, GROUND - h.h); g.quadraticCurveTo(h.x + 10, GROUND - h.h * 1.2, h.x + 24, GROUND); g.fill();

@@ -172,8 +172,7 @@ function drawWorld() {
       g.fillStyle = `rgba(${MAIN},.55)`; g.beginPath(); g.moveTo(44, 0); g.lineTo(-50, -14); g.lineTo(-50, 14); g.closePath(); g.fill();
       g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.moveTo(40, 0); g.lineTo(-40, -5); g.lineTo(-40, 5); g.closePath(); g.fill(); g.restore();
     } else {
-      const gr = g.createRadialGradient(o.x, o.y, 0, o.x, o.y, o.r * 1.8); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, `rgba(${LIGHT},.95)`); gr.addColorStop(1, `rgba(${MAIN},0)`);
-      g.fillStyle = gr; g.beginPath(); g.arc(o.x, o.y, o.r * 1.8, 0, TAU); g.fill();
+      glowDot(o.x, o.y, o.r * 1.8, [[0, '255,255,255', 1], [.45, LIGHT, .95], [1, MAIN, 0]]);   // 柔光：特效圖庫（js/fxatlas.js）
     }
   }
   for (const B of p.beams) {                                   // 天恩：從天上落下的光柱

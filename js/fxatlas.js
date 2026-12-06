@@ -47,3 +47,11 @@ const SPRA = (() => {
   }
   return { get, put, putR, radial, atlas, get size() { return map.size; } };
 })();
+// 圓形柔光（取代「建一個放射狀漸層、畫一個圓」）：stops＝[[位置, 'r,g,b', 不透明度], ...]，alpha＝整體再乘的透明度
+function glowDot(x, y, R, stops, alpha = 1) {
+  if (!(R > 0)) return;
+  const sp = SPRA.radial(stops);
+  if (sp) { SPRA.put(sp, x, y, R * 2, R * 2, alpha); return; }
+  const gr = g.createRadialGradient(x, y, 0, x, y, R); for (const [p, c, a] of stops) gr.addColorStop(p, `rgba(${c},${a * alpha})`);
+  g.fillStyle = gr; g.beginPath(); g.arc(x, y, R, 0, TAU); g.fill();
+}
