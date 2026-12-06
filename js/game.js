@@ -128,6 +128,17 @@ const BG = document.createElement('canvas'); BG.width = VW * 1.5; BG.height = VH
 })();
 if (GLR.on) GLR.setBG(BG);                              // 背景只畫一次，變成顯示卡裡的貼圖
 
+// 背景：照目前螢幕的解析度先放大／縮小好存一張（BGS），每一幀 1:1 直接貼（不用每幀縮放整張大圖，手機省很多）
+// 衝擊幀拉近鏡頭（約 0.1 秒）時背景不跟著放大（看不出來），一樣直接貼
+const BGS = document.createElement('canvas'); let bgsKey = '', g0M = null;
+function drawBG(M, r) {
+  const W = g0M || M;                                       // 「沒有衝擊拉近」的矩陣（只有震動）
+  if (Math.abs(W.b) > 1e-6) { g.drawImage(BG, r.bx, r.by, r.bw, r.bh); return; }
+  const K = Math.hypot(W.a, W.b), w = Math.ceil(r.bw * K), h = Math.ceil(r.bh * K), key = w + 'x' + h + '@' + K.toFixed(4) + ',' + r.bx;
+  if (key !== bgsKey) { bgsKey = key; BGS.width = w; BGS.height = h; const c = BGS.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(BG, 0, 0, w, h); }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(BGS, Math.round(W.a * r.bx + W.e), Math.round(W.d * r.by + W.f)); g.restore();
+}
+
 function drawPlats() {
   if (BD.drawPlat) { PLATS.forEach((pl, i) => BD.drawPlat(pl, i)); return; }   // Boss 檔案自己畫平台
   for (const pl of PLATS) {
@@ -266,13 +277,16 @@ function draw() {
   if (charBtn.hidden === showSel || document.body.classList.contains('menu') !== showSel) { charBtn.hidden = !showSel; document.body.classList.toggle('menu', showSel); if (!showSel) openChars(false); }
   if (GLR.on) GLR.frameBegin();                           // WebGL 模式：背景、雪、光暈在另外兩層（js/glr.js），這張 2D 畫布只畫遊戲物件
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (GLR.on) g.clearRect(0, 0, SW, SH); else { g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH); }
+  // 背景會蓋滿整個螢幕時，就不用先塗一次底色（少畫一整個螢幕）
+  const bgCovers = offY <= 20 && offX >= -20 && SW / scale - offX <= VW + 20 + Math.max(0, offX);
+  if (GLR.on) g.clearRect(0, 0, SW, SH); else if (!bgCovers || shake > 18) { g.fillStyle = '#060b1f'; g.fillRect(0, 0, SW, SH); }
   g.setTransform(scale * dpr, 0, 0, scale * dpr, offX * scale * dpr, offY * scale * dpr);
   const sx = shake > 0 ? rand(-shake, shake) : 0, sy = shake > 0 ? rand(-shake, shake) : 0;
   g.save(); g.translate(sx, sy);
+  g0M = g.getTransform();
   if (impactT > 0) { const z = 1 + .07 * impactT / .1; g.translate(impactX, impactY); g.scale(z, z); g.translate(-impactX, -impactY); }   // 重擊瞬間鏡頭往打擊點推近
   const WM = g.getTransform(), bgR = { bx: -20 - Math.max(0, offX), by: -20, bw: VW + 40 + Math.max(0, offX) * 2, bh: VH + 40, band: null, snow: !BD.noSnow };   // 角色欣賞拉近鏡頭時 offX 會是負的
-  if (!GLR.on) g.drawImage(BG, bgR.bx, bgR.by, bgR.bw, bgR.bh);
+  if (!GLR.on) drawBG(WM, bgR);
   const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
   if (bottomW > VH - 2) {                               // 操作區：把冰地往下延伸
     const [c0, c1] = BD.band || ['#9fb2d8', '#5d74a6'];      // Boss 檔案可以改地面延伸的顏色

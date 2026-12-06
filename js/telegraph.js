@@ -131,41 +131,50 @@ function teleTransform() {
 
 // Boss 前搖時的畫法（只有一隻 Boss 的關卡；雙子、傀儡師會連木偶一起畫，用身後的光表示就好）：
 //   紅色外輪廓＋身體發白光。判定不變，只是外觀
-// 省效能（2026-12 改）：以前是「Boss 畫在離屏畫布 A → 染紅 → 往 8 個方向各貼一次到主畫面 → 貼本體 → 再染白貼一次」，
-//   每一張都是 Boss 周圍一大塊（劍鬼約 660×640 遊戲像素，手機上約 200 萬個點），一幀貼 10 張大圖 → 手機顯示卡吃不消、會掉幀
-// 現在：A 照舊（全解析度，Boss 本體）；外輪廓和白光在「一半解析度」的小畫布上做（像素只有 1/4）——
-//   B：A 縮小、往 8 個方向疊成一圈、染紅（都在小畫布上）→ 放大貼到主畫面一次
-//   → 貼 A（本體）→ C：A 縮小染白 → 放大貼一次（光本來就是柔的，半解析度看不出來）
-//   主畫面一幀只貼 3 張（以前 10 張）
+// 省效能（2026-12 改兩次）：以前是「Boss 畫在全解析度的離屏畫布 → 染紅 → 往 8 個方向各貼一次 → 貼本體 → 再染白貼一次」，
+//   每一張都是 Boss 周圍一大塊（劍鬼約 660×640 遊戲像素，手機上約 200 萬個點），一幀貼 10 張大圖 → 手機會掉幀
+// 現在：
+//   A：Boss 的剪影，畫在「一半解析度」的小畫布（像素只有 1/4）
+//   B：A 往 8 個方向疊成一圈、染紅（在小畫布上做）→ 放大貼到主畫面一次（外輪廓）
+//   Boss 本體直接畫在主畫面（不再繞離屏畫布）
+//   A 染白 → 放大貼一次（發白光；光本來就是柔的，半解析度看不出來）
 const TELE_RES = .5;
-const teleA = offCanvas(), teleB = offCanvas(), teleC = offCanvas();
+const teleA = offCanvas(), teleB = offCanvas();
 function teleSingle() { const b = boss; return isTele(b) && !b.moon && !b.pups && !b.dead; }
 function smallFit(o, w, h) { if (o.c.width < w || o.c.height < h) { o.c.width = Math.max(o.c.width, w + 32); o.c.height = Math.max(o.c.height, h + 32); } const G = o.g; G.setTransform(1, 0, 0, 1, 0, 0); G.globalAlpha = 1; G.globalCompositeOperation = 'source-over'; G.clearRect(0, 0, w, h); return G; }
 function drawBossTele() {                                     // 回傳 true＝已經畫好 Boss（game.js 就不用再畫）
   if (!teleSingle()) return false;
-  const b = boss, k = teleK(b), M = g.getTransform(), S = TELE_RES;
-  if (!offBegin(teleA, teleBounds(b), M)) return false;         // Boss 整個在螢幕外：照平常畫
-  const g0 = g; g = teleA.g;
+  const b = boss, k = teleK(b), M = g.getTransform(), S = TELE_RES, box = teleBounds(b);
+  // A 的範圍（主畫面像素）→ 小畫布大小
+  let x0 = 0, y0 = 0, x1 = cv.width, y1 = cv.height;            // box＝null（'full'）：整個螢幕
+  if (box) {
+    const P = [[box.x, box.y], [box.x + box.w, box.y], [box.x, box.y + box.h], [box.x + box.w, box.y + box.h]].map(([x, y]) => [M.a * x + M.c * y + M.e, M.b * x + M.d * y + M.f]);
+    x0 = Math.max(0, Math.floor(Math.min(...P.map(q => q[0])))); x1 = Math.min(cv.width, Math.ceil(Math.max(...P.map(q => q[0]))));
+    y0 = Math.max(0, Math.floor(Math.min(...P.map(q => q[1])))); y1 = Math.min(cv.height, Math.ceil(Math.max(...P.map(q => q[1]))));
+  }
+  if (x1 - x0 < 4 || y1 - y0 < 4) return false;                // Boss 整個在螢幕外：照平常畫
+  const sw = Math.ceil((x1 - x0) * S), sh = Math.ceil((y1 - y0) * S);
+  const GA = smallFit(teleA, sw, sh);
+  GA.setTransform(M.a * S, M.b * S, M.c * S, M.d * S, (M.e - x0) * S, (M.f - y0) * S);
+  const g0 = g, pl = parts.length, hz = hazards, hl = hazards.length; g = GA;
   try { const tr = teleTransform(); BD.draw(); if (tr) g.restore(); } finally { g = g0; }
-  const sw = Math.ceil(teleA.w * S), sh = Math.ceil(teleA.h * S);
+  if (parts.length > pl) parts.length = pl; if (hazards === hz && hazards.length > hl) hazards.length = hl;   // 畫剪影時如果有順便丟特效，不要多出一份
   // 外輪廓：紅光，越接近出手越亮、越粗
   const r = (3 + 3 * k) * M.a * S, pad = Math.ceil(r) + 1, beat = .6 + .4 * Math.sin(timer * (10 + 24 * k));
   const GB = smallFit(teleB, sw + pad * 2, sh + pad * 2);
-  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; GB.drawImage(teleA.c, 0, 0, teleA.w, teleA.h, pad + Math.cos(a) * r, pad + Math.sin(a) * r, sw, sh); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; GB.drawImage(teleA.c, 0, 0, sw, sh, pad + Math.cos(a) * r, pad + Math.sin(a) * r, sw, sh); }
   GB.globalCompositeOperation = 'source-in'; GB.fillStyle = `rgb(${TELE_COL})`; GB.fillRect(0, 0, sw + pad * 2, sh + pad * 2); GB.globalCompositeOperation = 'source-over';
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalAlpha = (.55 + .45 * k) * beat; g.drawImage(teleB.c, 0, 0, sw + pad * 2, sh + pad * 2, teleA.x - pad / S, teleA.y - pad / S, (sw + pad * 2) / S, (sh + pad * 2) / S);
-  // Boss 本體
-  g.globalAlpha = 1; g.drawImage(teleA.c, 0, 0, teleA.w, teleA.h, teleA.x, teleA.y, teleA.w, teleA.h);
+  g.globalAlpha = (.55 + .45 * k) * beat; g.drawImage(teleB.c, 0, 0, sw + pad * 2, sh + pad * 2, x0 - pad / S, y0 - pad / S, (sw + pad * 2) / S, (sh + pad * 2) / S);
+  g.restore();
+  // Boss 本體：直接畫在主畫面
+  { const tr = teleTransform(); BD.draw(); if (tr) g.restore(); }
   // 身體發白光
   const fa = (.12 + .5 * k * k) * (.5 + .5 * Math.sin(timer * (10 + 26 * k)));
   if (fa > .03) {
-    const GC = smallFit(teleC, sw, sh);
-    GC.drawImage(teleA.c, 0, 0, teleA.w, teleA.h, 0, 0, sw, sh);
-    GC.globalCompositeOperation = 'source-in'; GC.fillStyle = '#fff6ee'; GC.fillRect(0, 0, sw, sh); GC.globalCompositeOperation = 'source-over';
-    g.globalAlpha = fa; g.drawImage(teleC.c, 0, 0, sw, sh, teleA.x, teleA.y, sw / S, sh / S);
+    GA.setTransform(1, 0, 0, 1, 0, 0); GA.globalCompositeOperation = 'source-in'; GA.fillStyle = '#fff6ee'; GA.fillRect(0, 0, sw, sh); GA.globalCompositeOperation = 'source-over';
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = fa; g.drawImage(teleA.c, 0, 0, sw, sh, x0, y0, sw / S, sh / S); g.restore();
   }
-  g.restore();
   return true;
 }
 
@@ -210,6 +219,7 @@ function drawTeleRelease() {
 let playerFade = 1, fadeLast = 0;
 const fadeO = offCanvas();
 const PLAYER_PAD = [320, 220, 320, 140];                       // 角色加上武器、特效大概會畫到的範圍
+const BODY_PAD = [170, 150, 170, 90];                           // 只有人＋武器（長槍、弓、蓄力光）
 function updatePlayerFade() {
   const now = performance.now(), dt = Math.min(.1, (now - fadeLast) / 1000); fadeLast = now;
   const p = player; let over = false;
@@ -221,8 +231,10 @@ function updatePlayerFade() {
 }
 function drawPlayerFaded() {
   if (playerFade > .98) { drawPlayer(); return; }
-  if (!offBegin(fadeO, padBox(player, PLAYER_PAD), g.getTransform())) { drawPlayer(); return; }
+  // 殘影、劍的殘光本來就是半透明：直接畫（不用進離屏畫布）；離屏畫布只放「人＋武器」，範圍小很多
+  const a0 = g.globalAlpha; g.globalAlpha = a0 * playerFade; drawPlayer('fx'); g.globalAlpha = a0;
+  if (!offBegin(fadeO, padBox(player, BODY_PAD), g.getTransform())) { drawPlayer('body'); return; }
   const g0 = g; g = fadeO.g;
-  try { drawPlayer(); } finally { g = g0; }
+  try { drawPlayer('body'); } finally { g = g0; }
   offPut(fadeO, playerFade);
 }

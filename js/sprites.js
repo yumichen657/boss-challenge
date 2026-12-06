@@ -92,7 +92,7 @@ function release() {}                                          // 染色圖是�
 window.SPR = {
   ready: () => !!(sets[charId] && sets[charId].ready),
   draw, blit, tint, snapshot, release,
-  drawSnap(sn, alpha) { const a = g.globalAlpha; g.globalAlpha = alpha; put(sn.cv, 0, 0, sn.cv.width, sn.cv.height, sn.L); g.globalAlpha = a; },
+  drawSnap(sn, alpha) { const a = g.globalAlpha; g.globalAlpha = a * alpha; put(sn.cv, 0, 0, sn.cv.width, sn.cv.height, sn.L); g.globalAlpha = a; },
   onCharChange: id => applyBones(id)
 };
 if (!live3d) for (const id in CHARACTERS) { const s = CHARACTERS[id].sprite; if (s) load(id, s.url); }

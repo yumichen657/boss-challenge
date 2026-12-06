@@ -40,20 +40,31 @@ function skeleton(p, P0) {
 }
 
 // ---- 畫主角 ----
-function drawPlayer() {
+// part：'fx'＝只畫殘影和劍的殘光、'body'＝只畫人（js/telegraph.js 的半透明用：殘影不用跟著進離屏畫布，範圍可以小很多）
+function drawPlayer(part) {
   const p = player, J = p.J; if (!J) return;
-  drawTrails(false);
   const R3 = window.SPR && SPR.ready() ? SPR : window.M3D && M3D.ready() ? M3D : null;   // 有算好的圖片（js/sprites.js）或即時 3D 模型（js/model3d.js）就用，不然畫 2D 的人
   const use3D = !!R3;
-  if (use3D) R3.draw(J, false);                        // 先算好這一幀要畫哪一張（還沒貼上去）
+  if (part !== 'body') drawPlayerFx(R3);
+  if (part === 'fx') return;
+  if (use3D && part === 'body') R3.draw(J, false);     // 只畫人的時候才要自己算這一幀要畫哪一張（不然 drawPlayerFx 已經算過）
+  drawPlayerBody(J, R3, use3D);
+}
+function drawPlayerFx(R3) {
+  const p = player, J = p.J, use3D = !!R3;
+  drawTrails(false);
+  if (use3D) R3.draw(J, false);
   // 衝刺和突刺時的殘像（角色色的剪影）：3D 模式是拍下那一幀的 3D 畫面染色
   for (const gh of p.ghosts) {
     const a = gh.life / .2 * .5;
     if (use3D && !gh.tried) { gh.tried = true; gh.snap = R3.snapshot(TH().main); }   // 新的殘影：拍下這一幀（最多差 1/120 秒）
     if (gh.snap && gh.snap.L) SPR.drawSnap(gh.snap, a);   // 精靈圖的殘影（面向左要翻轉）
-    else if (gh.snap) { g.globalAlpha = a; g.drawImage(gh.snap.cv, gh.snap.x, gh.snap.y, gh.snap.w, gh.snap.h); g.globalAlpha = 1; }
+    else if (gh.snap) { const a0 = g.globalAlpha; g.globalAlpha = a0 * a; g.drawImage(gh.snap.cv, gh.snap.x, gh.snap.y, gh.snap.w, gh.snap.h); g.globalAlpha = a0; }
     else { if (!gh.sil) gh.sil = silSnap(gh.J, TH().main); if (gh.sil) silDraw(gh.sil, a); }   // 2D 的人：出現時畫一次存起來（js/body.js）
   }
+}
+function drawPlayerBody(J, R3, use3D) {
+  const p = player;
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
   if (!use3D) {                                        // 圍巾（3D 模型有自己的衣服，就不畫）
     g.strokeStyle = TH().scarf; g.lineWidth = 4; g.lineCap = 'round'; g.lineJoin = 'round';

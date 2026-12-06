@@ -135,7 +135,8 @@ function drawPart(q, glow) {
 const GLOW_DIV = 4;                                          // 光暈在 1/4 寬高（1/16 像素）的小畫布上做：光本來就是糊的，看不出差別，但手機省很多
 const glowCv = document.createElement('canvas'), gg = glowCv.getContext('2d');
 const canFilter = typeof gg.filter === 'string';
-const glowB = document.createElement('canvas'), gb = glowB.getContext('2d');   // 小張的「模糊後」光暈：在小畫布上先模糊好，主畫面只要貼一次
+const glowB = document.createElement('canvas'), gb = glowB.getContext('2d');
+const glowM1 = document.createElement('canvas'), gm1 = glowM1.getContext('2d'), glowM2 = document.createElement('canvas'), gm2 = glowM2.getContext('2d');   // 模糊用：1/2、1/4 大小   // 小張的「模糊後」光暈：在小畫布上先模糊好，主畫面只要貼一次
 function drawEmissive() {
   const p = player;
   g.globalAlpha = .45; BD.drawHazards(); g.globalAlpha = 1;       // Boss 丟出來的東西微微發光
@@ -175,12 +176,17 @@ function drawGlowLayer(sx, sy) {
   if (GLR.on && GLR.glow(glowCv, 4 * dpr / GLOW_DIV, w * GLOW_DIV / dpr, h * GLOW_DIV / dpr)) return;   // WebGL：模糊、疊加交給顯示卡（js/glr.js）
   if (glowB.width !== w || glowB.height !== h) { glowB.width = w; glowB.height = h; }
   gb.setTransform(1, 0, 0, 1, 0, 0); gb.globalCompositeOperation = 'source-over'; gb.globalAlpha = 1; gb.clearRect(0, 0, w, h);
-  const r = 4 * dpr / GLOW_DIV;
-  if (canFilter) { gb.filter = `blur(${r.toFixed(1)}px)`; gb.drawImage(glowCv, 0, 0); gb.filter = 'none'; }
-  else {                                                      // 舊版 Safari 不支援畫布的 blur：把光暈往四個方向錯開疊 4 次，模擬模糊
-    gb.globalAlpha = .27; for (const [dx, dy] of [[-r, -r], [r, -r], [-r, r], [r, r]]) gb.drawImage(glowCv, dx, dy); gb.globalAlpha = 1;
-  }
-  gb.globalCompositeOperation = 'lighter'; gb.globalAlpha = canFilter ? .58 : .52; gb.drawImage(glowCv, 0, 0);
+  // 模糊：不用畫布的 blur 濾鏡（手機每幀要另外開暫存畫布、算很多次），改成「縮小再放大」——
+  // 縮成 1/2、1/4 再拉回原本大小，放大時的平滑插值本身就是模糊；只要幾次普通的貼圖，每支手機、每個瀏覽器都很快
+  const w2 = Math.max(1, w >> 1), h2 = Math.max(1, h >> 1), w4 = Math.max(1, w >> 2), h4 = Math.max(1, h >> 2);
+  if (glowM1.width !== w2 || glowM1.height !== h2) { glowM1.width = w2; glowM1.height = h2; }
+  if (glowM2.width !== w4 || glowM2.height !== h4) { glowM2.width = w4; glowM2.height = h4; }
+  gm1.globalCompositeOperation = 'copy'; gm1.drawImage(glowCv, 0, 0, w, h, 0, 0, w2, h2);
+  gm2.globalCompositeOperation = 'copy'; gm2.drawImage(glowM1, 0, 0, w2, h2, 0, 0, w4, h4);
+  gb.globalCompositeOperation = 'lighter';
+  gb.globalAlpha = .5; gb.drawImage(glowM1, 0, 0, w2, h2, 0, 0, w, h);
+  gb.globalAlpha = .62; gb.drawImage(glowM2, 0, 0, w4, h4, 0, 0, w, h);
+  gb.globalAlpha = .58; gb.drawImage(glowCv, 0, 0);
   g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .95;
   g.drawImage(glowB, 0, 0, w, h, 0, 0, w * GLOW_DIV, h * GLOW_DIV);
   g.restore();

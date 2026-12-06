@@ -126,7 +126,7 @@ function update(dt) {
     case 'dash_go': {
       target = BP.dashB;
       const fx0 = cx(), fy0 = b.y + b.h, dx = b.dx - fx0, dy = b.dy - fy0, L = Math.hypot(dx, dy), v = (P2() ? 2500 : 2100) * dt;
-      if ((b.ghT = (b.ghT || 0) - dt) <= 0) { b.ghT = .03; fx({ type: 'ghost', x: b.x, y: b.y, face: b.face, pose: Object.assign({}, BP.dashB), max: .25 }); }   // 殘影每 0.03 秒一個（以前每 1/120 秒，同時 20 幾個，手機會掉幀）
+      if ((b.ghT = (b.ghT || 0) - dt) <= 0) { b.ghT = .02; fx({ type: 'ghost', x: b.x, y: b.y, face: b.face, pose: Object.assign({}, BP.dashB), max: .25 }); }   // 殘影每 0.03 秒一個（以前每 1/120 秒，同時 20 幾個，手機會掉幀）
       if (L <= v) {
         moveTo(b.dx, b.dy);
         fx({ type: 'trail', x0: b.sx, y0: b.sy - 60, x1: b.dx, y1: b.dy - 60, max: .45 });
