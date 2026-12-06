@@ -65,6 +65,7 @@ const TELE_PAD = {
   'steam-golem': { pad: [150, 130, 150, 80] },
   'elder-tree': { pad: [320, 210, 320, 90] },
   'mirror-duke': { pad: [220, 180, 240, 160] },
+  'ink-sage': { pad: [240, 220, 240, 120] },
 };
 function padBox(e, pad) { return { x: e.x - pad[0], y: e.y - pad[1], w: e.w + pad[0] + pad[2], h: e.h + pad[1] + pad[3] }; }
 function teleBounds(b) {

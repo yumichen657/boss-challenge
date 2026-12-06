@@ -73,5 +73,9 @@ const LEVELS = [
   {
     id: 10, name: '鏡之迴廊', boss: 'mirror-duke',
     plats: []                                                      // 沒有平台：重點是鏡子（鏡像、追光彈）
+  },
+  {
+    id: 11, name: '水墨畫卷', boss: 'ink-sage',
+    plats: []                                                      // 沒有平台：重點是墨量和硯台
   }
 ];
