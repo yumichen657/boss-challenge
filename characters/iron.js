@@ -228,7 +228,7 @@ CHARACTERS.iron = {
   name: '岩鐵',
   fx: 'stone',                                                     // 特效風格（js/charfx.js）
   tag: '橘・重劍格擋',
-  desc: '血量 12、移動比較慢；普攻三段重擊，第三段霸體＋震地波<br>技能「格擋」：按住擋正面，格擋結束時反擊（擋越多下越痛）；剛按下就被打中＝完美格擋（大反擊＋不用冷卻）<br>奧義「山崩」：巨劍從天而降＋石柱',
+  desc: '可以格擋，很酷',
   main: MAIN, deep: '124,45,18',
   scarf: '#c2410c', blade: '#e7e5e4',
   look: { hair: '#2b211b', hairStyle: 'short', coat: '#7c2d12', coat2: '#fb923c', trim: '#fde68a', pants: '#292524', boots: '#1c1917', belt: '#57534e', eye: '#9a3412', tails: 6 },
