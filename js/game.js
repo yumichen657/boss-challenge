@@ -14,6 +14,7 @@ try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.get
 const eIcon = document.querySelector('#eBtn .i1'), eIconDefault = eIcon.innerHTML;
 var enemySlowT = 0, enemySlowK = 1;                     // 敵人（Boss 和牠的攻擊）變慢：剩幾秒、速度倍率（var：角色檔案用 window.enemySlowT 設定）
 function startGame() {
+  qualityReset();
   enemySlowT = 0; cut = null; aim = null; for (const k in pressed) pressed[k] = false;
   state = 'play'; dodgeSlow = 0; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
   player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0, jumpHold: 0, airLift: true, dodgeT: 0, dodged: false,
@@ -385,16 +386,21 @@ if (isTouch && fsBtn.classList.contains('can')) document.body.classList.add('fs-
 // ---- 省電、不卡 ----
 // ① 最多每秒 60 張：120Hz 的手機 requestAnimationFrame 一秒會叫 120 次，畫兩倍的畫面＝兩倍耗電，但遊戲本來就是照時間算的，看不出差別
 // ② 標題畫面每秒 30 張、暫停中每秒 5 張（畫面幾乎不動）
-// ③ autoQuality：遊戲中如果每秒不到 45 張，就把畫面解析度往下調一級（2 → 1.5 → 1.25 → 1 倍像素），記在手機裡下次直接用
-let lastDraw = 0, qT = 0, qN = 0, qSum = 0;
+// ③ autoQuality：連續 5 秒每秒不到 45 張，才把解析度往下調一級（2 → 1.75 → 1.5），最低 1.5 倍
+//    以前最低會降到 1 倍、還記在手機裡 → 手機螢幕是 3 倍像素，1 倍看起來非常糊，而且之後每一關都糊
+//    現在：不記在手機裡、每開一場重新從 2 倍開始；開場前 3 秒（剛載入、比較容易卡一下）不算
+let lastDraw = 0, qT = 0, qN = 0, qSum = 0, qBad = 0, qSkip = 0;
+const Q_MIN = 1.5;
+function qualityReset() { renderCap = 2; qT = qN = qSum = qBad = 0; qSkip = 3000; fit(); }
 function autoQuality(gap) {
   if (state !== 'play' || paused || cut || document.hidden) { qT = qN = qSum = 0; return; }
+  if (qSkip > 0) { qSkip -= gap; return; }
   qSum += Math.min(gap, 100); qN++; qT += gap;
   if (qT < 2500) return;
   const avg = qSum / qN; qT = qN = qSum = 0;
-  if (avg > 22 && renderCap > 1 && Math.min(devicePixelRatio || 1, renderCap) > 1) {
-    renderCap = renderCap > 1.5 ? 1.5 : renderCap > 1.25 ? 1.25 : 1;
-    try { localStorage.setItem('bc_renderCap', renderCap); } catch (e) {}
+  qBad = avg > 22 ? qBad + 1 : 0;
+  if (qBad >= 2 && renderCap > Q_MIN && Math.min(devicePixelRatio || 1, renderCap) > Q_MIN) {
+    renderCap = Math.max(Q_MIN, renderCap - .25); qBad = 0;
     fit();
   }
 }
