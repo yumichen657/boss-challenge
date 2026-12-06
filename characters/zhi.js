@@ -194,7 +194,7 @@ CHARACTERS.zhi = {
   name: '白芷',
   fx: 'holy',                                                     // 特效風格（js/charfx.js）
   tag: '金・治癒聖域',
-  desc: '法杖：揮杖射出光球（中距離），第四段蓄力光槍會穿透<br>技能「聖域」：放治療陣，站在裡面每 2 秒回 1 滴血（最多 3 滴，冷卻 15 秒）<br>奧義「天恩」：回 3 滴血＋擋一次攻擊的護盾＋光柱',
+  desc: '選這個都是gay',
   main: MAIN, deep: '133,77,14',
   scarf: '#eab308', blade: '#fef9c3',
   // 外觀（js/body.js）：白色長袍、金色邊、淺金色頭髮
