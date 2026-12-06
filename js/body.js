@@ -126,6 +126,25 @@ function drawSword(J, mono) {
   limb([base[0] + n[0] * 5, base[1] + n[1] * 5], [base[0] - n[0] * 5, base[1] - n[1] * 5], 2.6, 2.6, mono || '#e8c46a');   // 護手（金色）
 }
 
+// ---- 殘影用的剪影：每個殘影只在出現時畫一次（存成小圖），之後每幀直接貼 ----
+// 以前每一幀把每個殘影重畫一遍（畫到另一張畫布再貼回來）；玄燕燕返三斬時同時有十幾個殘影 → 一幀切換十幾次畫布，手機會頓
+const silPool = [];
+function silSnap(J, rgb) {
+  const T = g.getTransform(), k = Math.hypot(T.a, T.b) || 1, pad = 30;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const q in J) { x0 = Math.min(x0, J[q][0]); y0 = Math.min(y0, J[q][1]); x1 = Math.max(x1, J[q][0]); y1 = Math.max(y1, J[q][1]); }
+  x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const cw = Math.ceil((x1 - x0) * k), ch = Math.ceil((y1 - y0) * k);
+  if (cw <= 0 || ch <= 0 || cw > 2000 || ch > 2000) return null;
+  const c = silPool.pop() || document.createElement('canvas');
+  if (c.width < cw || c.height < ch) { c.width = Math.max(c.width, cw); c.height = Math.max(c.height, ch); }   // 只會變大
+  const G = c.getContext('2d'); G.setTransform(1, 0, 0, 1, 0, 0); G.clearRect(0, 0, cw, ch); G.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+  const main = g; g = G; try { drawBody(J, `rgb(${rgb})`); } finally { g = main; }
+  return { cv: c, cw, ch, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+function silDraw(s, alpha) { const a = g.globalAlpha; g.globalAlpha = a * alpha; g.drawImage(s.cv, 0, 0, s.cw, s.ch, s.x, s.y, s.w, s.h); g.globalAlpha = a; }
+function silRelease(s) { if (s && silPool.length < 40) silPool.push(s.cv); }
+
 // ---- 單色剪影（殘影、衝擊幀錯位、閃避無敵幀用）----
 // 直接用半透明顏色畫，手腳重疊的地方會變深；所以先畫在另一張畫布上（不透明），再整張半透明貼回來
 const silCv = document.createElement('canvas'), silG = silCv.getContext('2d');

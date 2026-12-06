@@ -73,14 +73,21 @@ function tint(rgb, alpha, dx = 0) {
   if (!last) return;
   const c = colored(rgb), a = g.globalAlpha; g.globalAlpha = alpha; put(c, 0, 0, c.width, c.height, last, dx); g.globalAlpha = a;
 }
-const pool = [];
-function snapshot(rgb) {                                       // 殘影：存一張染色的小圖＋當下的位置
+// 殘影：同一格、同一個顏色的染色圖只做一次，之後重複用（以前每個殘影都重新開畫布染色：
+// 玄燕的燕返三斬一秒會產生上百個殘影 → 每幀好幾次「畫到小畫布再貼回來」，手機顯示卡要一直切換畫布，會頓）
+function snapshot(rgb) {
   if (!last) return null;
-  const c = pool.pop() || document.createElement('canvas'); colored(rgb, c, c.getContext('2d'));
+  const S = last.S, key = last.k + '|' + rgb;
+  S.tinted = S.tinted || new Map();
+  let c = S.tinted.get(key);
+  if (!c) {
+    if (S.tinted.size > 300) S.tinted.clear();                 // 保險：太多就清掉重來
+    c = document.createElement('canvas'); colored(rgb, c, c.getContext('2d')); S.tinted.set(key, c);
+  }
   const L = Object.assign({}, last);
   return { cv: c, x: last.x, y: last.y, w: last.w, h: last.h, L };
 }
-function release(snap) { if (snap && pool.length < 24) pool.push(snap.cv); }
+function release() {}                                          // 染色圖是共用的，不用還
 
 window.SPR = {
   ready: () => !!(sets[charId] && sets[charId].ready),

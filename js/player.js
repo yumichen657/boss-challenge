@@ -52,7 +52,7 @@ function drawPlayer() {
     if (use3D && !gh.tried) { gh.tried = true; gh.snap = R3.snapshot(TH().main); }   // 新的殘影：拍下這一幀（最多差 1/120 秒）
     if (gh.snap && gh.snap.L) SPR.drawSnap(gh.snap, a);   // 精靈圖的殘影（面向左要翻轉）
     else if (gh.snap) { g.globalAlpha = a; g.drawImage(gh.snap.cv, gh.snap.x, gh.snap.y, gh.snap.w, gh.snap.h); g.globalAlpha = 1; }
-    else silhouette(gh.J, TH().main, a);
+    else { if (!gh.sil) gh.sil = silSnap(gh.J, TH().main); if (gh.sil) silDraw(gh.sil, a); }   // 2D 的人：出現時畫一次存起來（js/body.js）
   }
   if (p.inv > 0 && p.dashT <= 0 && Math.floor(p.inv * 20) % 2 === 0) return;   // 受傷無敵時閃爍
   if (!use3D) {                                        // 圍巾（3D 模型有自己的衣服，就不畫）
@@ -247,7 +247,7 @@ function playerVisuals(dt) {
   p.scarf.unshift({ x: p.J.neck[0], y: p.J.neck[1] + 2 }); if (p.scarf.length > 11) p.scarf.pop();
   // 殘像、劍的殘影隨時間消失
   if (p.dashT > 0 || p.sdash || (p.atk && p.atk.id === 'n4' && p.atk.t > .26 && p.atk.t < .38)) { p.ghostT -= dt; if (p.ghostT <= 0) { p.ghostT = .022; p.ghosts.push({ J: p.J, life: .2 }); } }
-  for (const gh of p.ghosts) { gh.life -= dt; if (gh.life <= 0 && gh.snap) (gh.snap.L ? SPR : window.M3D)?.release(gh.snap); }
+  for (const gh of p.ghosts) { gh.life -= dt; if (gh.life <= 0) { if (gh.snap) (gh.snap.L ? SPR : window.M3D)?.release(gh.snap); if (gh.sil) silRelease(gh.sil); } }
   p.ghosts = p.ghosts.filter(gh => gh.life > 0);
   for (const tr of p.trails) tr.age += dt; p.trails = p.trails.filter(tr => tr.age < .17);
 }

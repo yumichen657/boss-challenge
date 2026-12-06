@@ -100,7 +100,7 @@ function updatePath(dt) {
   P.t += dt; if (p.atk) p.atk.t = Math.min(P.t / s.dur * .2, .2);
   const u = EASE.out(clamp(P.t / s.dur, 0, 1)), pos = bez(P.from, s.ctrl, s.to, u);
   p.x = clamp(pos[0] - p.w / 2, 8, VW - 8 - p.w); p.y = clamp(pos[1] - p.h / 2, 0, GROUND - p.h);
-  if (p.J && Math.random() < .9) p.ghosts.push({ J: p.J, life: .18 });
+  P.gh = (P.gh || 0) - dt; if (p.J && P.gh <= 0) { P.gh = .03; p.ghosts.push({ J: p.J, life: .18 }); }   // 殘影每 0.03 秒一個（以前每 1/120 秒就一個，同時有 20 幾個要畫，太重）
   // 判定：身體掃過去的地方碰到敵人（每段每個敵人一次）
   const box = { x: p.x - 18, y: p.y - 12, w: p.w + 36, h: p.h + 24 };
   if (s.dmg > 0) for (const t of allTargets()) {                  // dmg 0＝只是移動到下一刀的起點（不打、不留斬痕）
