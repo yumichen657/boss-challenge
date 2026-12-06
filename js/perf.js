@@ -47,7 +47,18 @@ const PERF = (() => {
   }
 
   // ---- 效能測試 ----
-  const B = BENCH ? { warm: 2000, len: 10000, t: 0, n: 0, js: 0, gaps: [], last: 0 } : null;
+  const B = BENCH ? { warm: 2000, len: 12000, t: 0, n: 0, js: 0, gaps: [], last: 0, spikes: [], seen: new Set(), prev: null } : null;
+  // 卡頓記錄：每一幀記下「畫面上有什麼」，如果下一幀間隔超過 34 毫秒，就把上一幀的狀況記起來
+  //   js：那一幀程式花多久（很大＝程式算太久；很小＝是顯示卡畫不完、或瀏覽器在清記憶體）
+  //   新：那一幀第一次出現的招式／特效（第一次畫某種東西，瀏覽器要先準備，常常會頓一下）
+  function snapCtx(js) {
+    const hz = {}; for (const h of hazards || []) if (!h.dead) { const k = h.type || (h.fx ? 'fx' : '?'); hz[k] = (hz[k] || 0) + 1; }
+    const fresh = []; for (const k in hz) if (!B.seen.has(k)) { B.seen.add(k); fresh.push(k); }
+    const ps = player || {};
+    const fl = []; if (impactT > 0) fl.push('衝擊幀'); if (shake > 6) fl.push('震動'); if (typeof cut !== 'undefined' && cut) fl.push('奧義');
+    if (ps.atk) fl.push('攻擊:' + ps.atk.id); if (ps.dashT > 0) fl.push('閃避'); if (ps.hurtT > 0) fl.push('受傷');
+    return { js, st: boss ? boss.st : '', ph: boss ? boss.phase : 0, hz, parts: (parts || []).length, fresh, fl };
+  }
   function benchFrame(now, js) {
     if (state === 'title' && !B.start) { startGame(); B.start = now; B.last = now; return; }
     if (state !== 'play' || paused) { if (state === 'win' || state === 'lose') startGame(); B.last = now; return; }
@@ -58,21 +69,30 @@ const PERF = (() => {
     const r = Math.random(); if (r < .08) pressed.attack = true; else if (r < .1) pressed.jump = true; else if (r < .115) pressed.dash = true;
     const el = now - B.start;
     box.innerHTML = `效能測試（${GLR.on ? 'WebGL' : '2D'}）… 還有 ${Math.max(0, Math.ceil((B.warm + B.len - el) / 1000))} 秒，不用操作`;
-    if (el < B.warm) { B.last = now; return; }
-    B.n++; B.js += js; B.gaps.push(now - B.last); B.last = now;
+    if (el < B.warm) { B.last = now; B.prev = snapCtx(js); return; }
+    const gap = now - B.last;
+    B.n++; B.js += js; B.gaps.push(gap); B.last = now;
+    if (gap > 34 && B.prev) B.spikes.push(Object.assign({ ms: gap, jsNow: js }, B.prev));
+    B.prev = snapCtx(js);
     if (el >= B.warm + B.len) benchDone();
   }
   function benchDone() {
     B.done = true;
     const g = B.gaps.slice().sort((a, b) => a - b), sec = B.gaps.reduce((a, b) => a + b, 0) / 1000;
     const res = { fps: B.n / sec, js: B.js / B.n, p95: g[Math.floor(g.length * .95)] || 0, worst: g[g.length - 1] || 0, jank: g.filter(x => x > 34).length / sec,
-      cap: Math.min(devicePixelRatio || 1, renderCap), px: cv.width + '×' + cv.height };
+      cap: Math.min(devicePixelRatio || 1, renderCap), px: cv.width + '×' + cv.height,
+      spikes: B.spikes.sort((a, b) => b.ms - a.ms).slice(0, 6) };
     let all = {}; try { all = JSON.parse(localStorage.getItem('bc_bench') || '{}'); } catch (e) {}
     if (BENCH === 'gl') all = {};
     all[BENCH] = res; all.level = LEVEL_ID;
     try { localStorage.setItem('bc_bench', JSON.stringify(all)); } catch (e) {}
     if (BENCH === 'gl') { location.replace(`game.html?id=${LEVEL_ID}&bench=2d`); return; }
     showBench(all);
+  }
+  function spikeList(r, name) {                              // 最卡的幾幀：當時畫面上有什麼
+    if (!r || !r.spikes || !r.spikes.length) return r ? `<div class="bb-s"><b>${name}</b>：沒有超過 34 毫秒的幀</div>` : '';
+    const hzs = o => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => k + '×' + v).join(' ') || '無';
+    return `<div class="bb-s"><b>${name} 最卡的幀</b>` + r.spikes.map(x => `<div>${x.ms.toFixed(0)} ms｜程式 ${x.js.toFixed(1)}→${x.jsNow.toFixed(1)}｜${x.ph}階 ${x.st}｜招式 ${hzs(x.hz)}｜粒子 ${x.parts}${x.fresh.length ? '｜<i>第一次:' + x.fresh.join(',') + '</i>' : ''}${x.fl.length ? '｜' + x.fl.join(' ') : ''}</div>`).join('') + '</div>';
   }
   function showBench(all) {
     paused = true; box.hidden = true;
@@ -82,6 +102,7 @@ const PERF = (() => {
     const d = document.createElement('div'); d.id = 'benchBox';
     d.innerHTML = `<div class="bb-t">效能測試結果（第 ${all.level} 關，畫質 ${r2.cap || '?'}x，${r2.px || ''}）</div>
       <table><tr><th></th><th>每秒張數</th><th>程式</th><th>95% 的幀</th><th>最卡一幀</th><th>每秒卡頓</th></tr>${row('gl', 'WebGL')}${row('2d', '2D')}</table>
+      ${spikeList(all.gl, 'WebGL')}${spikeList(all['2d'], '2D')}
       <div class="bb-n">每秒張數越高越好（最多 60）。「95% 的幀」＝大部分的幀在幾毫秒內畫完（16.7＝60 張）。「每秒卡頓」＝每秒有幾幀超過 34 毫秒。截圖傳給 Claude 就可以。</div>
       <div class="bb-b"><button data-b="again">再測一次</button><button data-b="back">回到遊戲</button></div>`;
     document.body.appendChild(d);
