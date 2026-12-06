@@ -79,6 +79,40 @@ function shatter(x, y, n, c = '200,235,255') {
   for (let i = 0; i < n; i++) { const a = rand(0, 6.28), s = rand(80, 340); parts.push({ shard: true, x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 140, life: rand(.4, .8), max: .8, c, r: rand(2.5, 6), grav: 1, rot: rand(0, 6), vr: rand(-14, 14) }); }
 }
 
+// ---- 特效圖庫裡的圖（js/fxatlas.js）：照原本的畫法畫一次 ----
+function sprCapsule(col) {                                      // 圓頭的線：64×16，中間一條粗 8 的線（兩端各留 4）
+  return SPRA.get('cap|' + col, 64, 16, c => { c.strokeStyle = `rgb(${col})`; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath(); c.moveTo(8, 8); c.lineTo(56, 8); c.stroke(); });
+}
+function sprStar(col, glow) {                                   // 十字光芒（size＝48，畫在 112×112 中間）
+  return SPRA.get('star|' + col + (glow ? '|g' : ''), 112, 112, c => {
+    const s = 48; c.translate(56, 56);
+    for (const [len, wid, cl] of [[s, s * .07, glow ? `rgb(${col})` : '#fff'], [s * .55, s * .045, '#fff']]) {
+      c.fillStyle = cl;
+      for (let r = 0; r < 2; r++) { c.rotate(PI / 2); c.beginPath(); c.moveTo(-len, 0); c.lineTo(0, -wid); c.lineTo(len, 0); c.lineTo(0, wid); c.fill(); }
+      c.rotate(PI / 4);
+      for (let r = 0; r < 2; r++) { c.rotate(PI / 2); c.beginPath(); c.moveTo(-len * .45, 0); c.lineTo(0, -wid * .6); c.lineTo(len * .45, 0); c.lineTo(0, wid * .6); c.fill(); }
+      if (glow) break;
+    }
+    const cg = c.createRadialGradient(0, 0, 0, 0, 0, s * .35); cg.addColorStop(0, 'rgba(255,255,255,1)'); cg.addColorStop(.4, `rgba(${col},.7)`); cg.addColorStop(1, `rgba(${col},0)`);
+    c.fillStyle = cg; c.beginPath(); c.arc(0, 0, s * .35, 0, 7); c.fill();
+  });
+}
+function sprGlint(col) {                                        // 亮晶晶的小十字（s＝16，畫在 36×36 中間）
+  return SPRA.get('glint|' + col, 36, 36, c => {
+    const s = 16, x = 18, y = 18; c.fillStyle = `rgb(${col})`;
+    c.beginPath(); c.moveTo(x - s, y); c.lineTo(x, y - s * .22); c.lineTo(x + s, y); c.lineTo(x, y + s * .22); c.fill();
+    c.beginPath(); c.moveTo(x, y - s); c.lineTo(x + s * .22, y); c.lineTo(x, y + s); c.lineTo(x - s * .22, y); c.fill();
+  });
+}
+function sprShard(col, glow) {                                  // 冰碎片菱形（r＝12）
+  const R = 12, w = Math.ceil(R * 1.4 + 4), h = Math.ceil(R * 3.2 + 4);
+  return SPRA.get('shard|' + col + (glow ? '|g' : ''), w, h, c => {
+    c.translate(w / 2, h / 2); c.fillStyle = `rgb(${col})`;
+    c.beginPath(); c.moveTo(0, -R * 1.6); c.lineTo(R * .7, 0); c.lineTo(0, R * 1.6); c.lineTo(-R * .7, 0); c.fill();
+    if (!glow) { c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(-R * .2, -R, R * .35, R); }
+  });
+}
+
 // ---- 每一種粒子怎麼畫（glow＝畫在發光層上的版本） ----
 function drawPart(q, glow) {
   if (q.cfx) return drawCharFX(q, glow);                // 角色風格的特效（js/charfx.js）
@@ -87,6 +121,8 @@ function drawPart(q, glow) {
   if (q.spark) {
     const L = Math.hypot(q.vx, q.vy) * .035 + 2;
     const a = Math.atan2(q.vy, q.vx);
+    const sp = sprCapsule(glow ? q.c : '255,255,255');            // 特效圖庫（js/fxatlas.js）：一條圓頭的線，拉長貼上去
+    if (sp) { const W = q.w * (glow ? 2.6 : 1); SPRA.putR(sp, q.x - Math.cos(a) * L / 2, q.y - Math.sin(a) * L / 2, a, (L + W) * 64 / 56, W * 2, glow ? k : Math.min(1, k * 1.6)); return true; }
     g.strokeStyle = glow ? `rgba(${q.c},${k})` : `rgba(255,255,255,${Math.min(1, k * 1.6)})`;
     g.lineWidth = q.w * (glow ? 2.6 : 1); g.lineCap = 'round';
     g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x - Math.cos(a) * L, q.y - Math.sin(a) * L); g.stroke();
@@ -94,6 +130,8 @@ function drawPart(q, glow) {
   }
   if (q.star) {
     const t = 1 - k, s = q.size * (.5 + .8 * EASE.out(Math.min(1, t * 3))), al = k * k;
+    const sp = sprStar(q.c, glow);
+    if (sp) { SPRA.putR(sp, q.x, q.y, q.rot, s * 2 * 56 / 48, s * 2 * 56 / 48, al); return true; }
     g.save(); g.translate(q.x, q.y); g.rotate(q.rot);
     for (const [len, wid, col] of [[s, s * .07, glow ? `rgba(${q.c},${al})` : `rgba(255,255,255,${al})`], [s * .55, s * .045, `rgba(255,255,255,${al})`]]) {
       g.fillStyle = col;
@@ -116,12 +154,16 @@ function drawPart(q, glow) {
   }
   if (q.glint) {
     const tw = .5 + .5 * Math.sin(q.ph + (q.max - q.life) * 30), s = q.s * (glow ? 2 : 1) * (.6 + .4 * tw), al = Math.min(1, k * 2) * tw;
+    const sp = sprGlint(glow ? q.c : '255,255,255');
+    if (sp) { SPRA.put(sp, q.x, q.y, s * 2 * 18 / 16, s * 2 * 18 / 16, al); return true; }
     g.fillStyle = glow ? `rgba(${q.c},${al})` : `rgba(255,255,255,${al})`;
     g.beginPath(); g.moveTo(q.x - s, q.y); g.lineTo(q.x, q.y - s * .22); g.lineTo(q.x + s, q.y); g.lineTo(q.x, q.y + s * .22); g.fill();
     g.beginPath(); g.moveTo(q.x, q.y - s); g.lineTo(q.x + s * .22, q.y); g.lineTo(q.x, q.y + s); g.lineTo(q.x - s * .22, q.y); g.fill();
     return true;
   }
   if (q.shard) {
+    const sp = sprShard(q.c, glow);
+    if (sp) { const f = q.r / 12; SPRA.putR(sp, q.x, q.y, q.rot, sp.w * f, sp.h * f, Math.min(1, k * 1.5)); return true; }
     g.save(); g.translate(q.x, q.y); g.rotate(q.rot);
     g.fillStyle = `rgba(${q.c},${Math.min(1, k * 1.5)})`;
     g.beginPath(); g.moveTo(0, -q.r * 1.6); g.lineTo(q.r * .7, 0); g.lineTo(0, q.r * 1.6); g.lineTo(-q.r * .7, 0); g.fill();

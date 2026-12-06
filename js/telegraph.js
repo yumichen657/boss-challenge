@@ -89,6 +89,8 @@ function drawTeleBack() {
     const k = teleK(e), { cx, cy, r } = teleBox(e);
     const beat = .55 + .45 * Math.sin(timer * (8 + 22 * k));    // 越接近出手閃越快
     const R = r * (1.2 + .6 * k), a = (.3 + .5 * k) * beat;
+    const sp = SPRA.radial([[0, '255,235,220', .8], [.15, '255,235,220', .8], [.4475, TELE_COL, .7], [1, TELE_COL, 0]]);   // 特效圖庫：柔光只畫一次（js/fxatlas.js）
+    if (sp) { SPRA.put(sp, cx, cy, R * 2, R * 2, a); continue; }
     const gr = g.createRadialGradient(cx, cy, R * .15, cx, cy, R);
     gr.addColorStop(0, `rgba(255,235,220,${a * .8})`); gr.addColorStop(.35, `rgba(${TELE_COL},${a * .7})`); gr.addColorStop(1, `rgba(${TELE_COL},0)`);
     g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();

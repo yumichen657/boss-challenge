@@ -192,16 +192,21 @@ function styleSwing(q, glow) {
 }
 
 // ---------- 新特效的畫法（drawPart 會先問這裡）----------
+function sprDot(col) { return SPRA.get('dot|' + col, 36, 36, c => { c.fillStyle = `rgb(${col})`; c.beginPath(); c.arc(18, 18, 16, 0, TAU); c.fill(); }); }   // 實心小圓（半徑 16）
 function drawCharFX(q, glow) {
   const k = clamp(q.life / q.max, 0, 1), t = 1 - k;
   switch (q.cfx) {
     case 'ember': {                                             // 火星：會閃的小亮點
       const fl = .6 + .4 * Math.sin(q.ph + (q.max - q.life) * 25), r = q.r * (glow ? 2.4 : 1);
+      const sp = sprDot(glow ? q.c : '255,240,200');                // 特效圖庫（js/fxatlas.js）
+      if (sp) { SPRA.put(sp, q.x, q.y, r * 2 * 36 / 32, r * 2 * 36 / 32, (glow ? k : Math.min(1, k * 1.5)) * fl); return true; }
       g.fillStyle = glow ? `rgba(${q.c},${k * fl})` : `rgba(255,240,200,${Math.min(1, k * 1.5) * fl})`;
       g.beginPath(); g.arc(q.x, q.y, r, 0, TAU); g.fill(); return true;
     }
     case 'mote': {                                              // 光點：外面一圈柔光
       const fl = .7 + .3 * Math.sin(q.ph + (q.max - q.life) * 12), r = q.r * (glow ? 3 : 1.6);
+      const sp = SPRA.radial([[0, '255,255,245', 1], [1, q.c, 0]]);
+      if (sp) { SPRA.put(sp, q.x, q.y, r * 2, r * 2, k * fl); return true; }
       const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); gr.addColorStop(0, `rgba(255,255,245,${k * fl})`); gr.addColorStop(1, `rgba(${q.c},0)`);
       g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r, 0, TAU); g.fill(); return true;
     }
@@ -287,6 +292,8 @@ function drawCharFX(q, glow) {
     case 'smoke': {                                             // 黑紫色的煙（發光層不畫）
       if (glow) return true;
       const r = q.r * (1 + t * 1.4);
+      const sp = SPRA.radial([[0, '24,16,40', .55], [.6, q.c, .22], [1, q.c, 0]]);
+      if (sp) { SPRA.put(sp, q.x, q.y, r * 2, r * 2, k); return true; }
       const gr = g.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); gr.addColorStop(0, `rgba(24,16,40,${.55 * k})`); gr.addColorStop(.6, `rgba(${q.c},${.22 * k})`); gr.addColorStop(1, `rgba(${q.c},0)`);
       g.fillStyle = gr; g.beginPath(); g.arc(q.x, q.y, r, 0, TAU); g.fill(); return true;
     }

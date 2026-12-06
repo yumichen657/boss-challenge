@@ -9,6 +9,7 @@
 //
 // 效能測試（暫停選單的「效能測試」，或網址 ?bench=2d）
 //   ① 自動玩 12 秒（正常速度）→ 每秒張數、卡頓、最卡的幾幀當時的狀況
+//   ①' 再玩 12 秒但不用特效圖庫（js/fxatlas.js）＝對照組，看圖庫在這支手機上有沒有比較快
 //   ② 重新載入，再玩 12 秒「分項計時」（每一項逼顯示卡畫完）→ 用手機自己的顯示卡量出：每一項平均花多少、最慢的幀裡誰最重
 //   （?bench=gl 可以單獨測 WebGL）測試時角色不會死、畫質固定 2 倍（不會自動降）
 // =====================================================================
@@ -69,7 +70,7 @@ const PERF = (() => {
     keys.left = q > bx + 110; keys.right = q < bx - 110;
     const r = Math.random(); if (r < .08) pressed.attack = true; else if (r < .1) pressed.jump = true; else if (r < .115) pressed.dash = true;
     const el = now - B.start;
-    box.innerHTML = `效能測試（${BENCH === 'prof' ? '分項計時' : GLR.on ? 'WebGL' : '2D'}）… 還有 ${Math.max(0, Math.ceil((B.warm + B.len - el) / 1000))} 秒，不用操作`;
+    box.innerHTML = `效能測試（${{ prof: '3／3 分項計時', nospr: '2／3 舊畫法對照', '2d': '1／3 新畫法', gl: 'WebGL' }[BENCH] || BENCH}）… 還有 ${Math.max(0, Math.ceil((B.warm + B.len - el) / 1000))} 秒，不用操作`;
     if (BENCH === 'prof') {                                   // 分項計時：這一幀每一項花多少（T、drawSum 每幀清掉）
       const f = { draw: drawSum }; for (const k in T) { f[k] = T[k]; delete T[k]; } drawSum = 0;
       if (el >= B.warm) B.prof.push(f);
@@ -88,10 +89,11 @@ const PERF = (() => {
       cap: Math.min(devicePixelRatio || 1, renderCap), px: cv.width + '×' + cv.height,
       spikes: B.spikes.sort((a, b) => b.ms - a.ms).slice(0, 6), prof: BENCH === 'prof' ? profSummary(B.prof) : null };
     let all = {}; try { all = JSON.parse(localStorage.getItem('bc_bench') || '{}'); } catch (e) {}
-    if (BENCH !== 'prof') all = {};
+    if (BENCH === '2d' || BENCH === 'gl') all = {};
     all[BENCH] = res; all.level = LEVEL_ID;
     try { localStorage.setItem('bc_bench', JSON.stringify(all)); } catch (e) {}
-    if (BENCH === '2d') { location.replace(`game.html?id=${LEVEL_ID}&bench=prof`); return; }
+    if (BENCH === '2d') { location.replace(`game.html?id=${LEVEL_ID}&bench=nospr`); return; }
+    if (BENCH === 'nospr') { location.replace(`game.html?id=${LEVEL_ID}&bench=prof`); return; }
     showBench(all);
   }
   function spikeList(r, name) {                              // 最卡的幾幀：當時畫面上有什麼
@@ -124,8 +126,8 @@ const PERF = (() => {
     const r2 = all['2d'] || {};
     const d = document.createElement('div'); d.id = 'benchBox';
     d.innerHTML = `<div class="bb-t">效能測試結果（第 ${all.level} 關，畫質 ${r2.cap || '?'}x，${r2.px || ''}）</div>
-      <table><tr><th></th><th>每秒張數</th><th>程式</th><th>95% 的幀</th><th>最卡一幀</th><th>每秒卡頓</th></tr>${all.gl ? row('gl', 'WebGL') : ''}${row('2d', GLR.on ? '2D' : '正常')}</table>
-      ${spikeList(all.gl, 'WebGL')}${spikeList(all['2d'], '2D')}${profTable(all.prof && all.prof.prof)}
+      <table><tr><th></th><th>每秒張數</th><th>程式</th><th>95% 的幀</th><th>最卡一幀</th><th>每秒卡頓</th></tr>${all.gl ? row('gl', 'WebGL') : ''}${row('2d', '新（特效圖庫）')}${all.nospr ? row('nospr', '舊（不用圖庫）') : ''}</table>
+      ${spikeList(all.gl, 'WebGL')}${spikeList(all['2d'], '新')}${spikeList(all.nospr, '舊')}${profTable(all.prof && all.prof.prof)}
       <div class="bb-n">每秒張數越高越好（最多 60）。「95% 的幀」＝大部分的幀在幾毫秒內畫完（16.7＝60 張）。「每秒卡頓」＝每秒有幾幀超過 34 毫秒。截圖傳給 Claude 就可以。</div>
       <div class="bb-b"><button data-b="again">再測一次</button><button data-b="back">回到遊戲</button></div>`;
     document.body.appendChild(d);
