@@ -420,14 +420,7 @@ function drawBline(h) {
     g.beginPath(); g.moveTo(h.x0, h.y0); g.lineTo(hx, hy); g.stroke();
     g.strokeStyle = `rgba(255,225,230,${fade})`; g.lineWidth = 2.4;
     g.beginPath(); g.moveTo(h.x0, h.y0); g.lineTo(hx, hy); g.stroke();
-    if (h.c <= h.tS + h.sd + .06) {                       // 刀鋒：一段跟傷害一樣寬（±BL.hw）的刀光，前粗後細（以前是一疊「＞」箭頭，使用者要拿掉）
-      const back = Math.min(head, BL.act), tx = hx - dx * back, ty = hy - dy * back;
-      g.lineCap = 'round';
-      g.strokeStyle = 'rgba(120,0,16,.55)'; g.lineWidth = BL.hw * 2; g.beginPath(); g.moveTo(tx + dx * back * .5, ty + dy * back * .5); g.lineTo(hx, hy); g.stroke();
-      g.strokeStyle = `rgba(${RED},.75)`; g.lineWidth = BL.hw * 1.1; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
-      g.strokeStyle = 'rgba(255,240,245,.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
-      glowDot(hx, hy, 40, [[0, '255,255,255', 1], [.35, RED, .8], [1, RED, 0]]);
-    }
+    if (h.c <= h.tS + h.sd + .06) drawStreak(hx, hy, dx, dy, Math.min(head, BL.act));
   }
 }
 // 千刃的線很多（狂暴最後同時 70 條）：同一種樣子的線合成一條路徑一次畫完（以前每條線各畫 2～4 次）
@@ -447,7 +440,7 @@ function drawLiteBatch() {
     if (h.c >= h.tS && h.c < h.tS + h.sd + .25) {
       const head = clamp((h.c - h.tS) / h.sd, 0, 1) * h.len;
       cut.moveTo(h.x0, h.y0); cut.lineTo(h.x0 + dx * head, h.y0 + dy * head);
-      if (h.c <= h.tS + h.sd + .06) waves.push([h.x0 + dx * head, h.y0 + dy * head, Math.atan2(dy, dx), Math.min(head, BL.act)]);
+      if (h.c <= h.tS + h.sd + .06) waves.push([h.x0 + dx * head, h.y0 + dy * head, dx, dy, Math.min(head, BL.act)]);
     }
   }
   g.lineCap = 'butt';
@@ -455,9 +448,18 @@ function drawLiteBatch() {
   g.strokeStyle = `rgba(255,${235 + 20 * pulse | 0},${240 + 15 * pulse | 0},${.75 + .25 * pulse})`; g.lineWidth = 3; g.stroke(near);
   g.strokeStyle = 'rgba(255,225,230,.85)'; g.lineWidth = 3; g.stroke(cut);
   g.lineCap = 'round';
-  for (const w of waves) drawWave(...w);
+  for (const w of waves) drawStreak(...w);
 }
-// 斬浪：在 (x,y) 往 a 方向衝的一疊「＞」，len＝後面拖多長（剛出發時比較短）
+// 刀鋒：一段跟傷害一樣寬（±BL.hw）的刀光，前粗後細（以前是一疊「＞」箭頭，使用者要拿掉）
+function drawStreak(hx, hy, dx, dy, back) {
+  const tx = hx - dx * back, ty = hy - dy * back;
+  g.lineCap = 'round';
+  g.strokeStyle = 'rgba(120,0,16,.55)'; g.lineWidth = BL.hw * 2; g.beginPath(); g.moveTo(tx + dx * back * .5, ty + dy * back * .5); g.lineTo(hx, hy); g.stroke();
+  g.strokeStyle = `rgba(${RED},.75)`; g.lineWidth = BL.hw * 1.1; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+  g.strokeStyle = 'rgba(255,240,245,.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+  glowDot(hx, hy, 40, [[0, '255,255,255', 1], [.35, RED, .8], [1, RED, 0]]);
+}
+// 斬浪：在 (x,y) 往 a 方向衝的一疊「＞」（已經不用了），len＝後面拖多長（剛出發時比較短）
 function drawWave(x, y, a, len) {
   // 斬浪（使用者說「＞＞＞」像箭頭 → 拿掉）：改成一道沿線衝過去的刀光，寬 ±BL.hw（跟判定一樣寬），前面亮、後面淡
   const W = BL.hw, L = Math.max(40, len);
@@ -472,13 +474,13 @@ function drawWave(x, y, a, len) {
 //   牢籠的線全部「避開」一個口袋：一般戰鬥是你開始時站的位置（站著別動）、狂暴是畫面正中間
 //   最後地平線那一刀貼地 → 跳
 function srng(seed) { let s = seed | 0; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const POCKET = { hw: 62, h: 175, m: 44 };                 // 口袋：寬 ±62、高 175（跳起來最高約 175）；線要離口袋再遠 44（斬浪寬 ±30＋一點餘裕）
+const POCKET = { hw: 28, h: 60, m: 40 };                 // 口袋（使用者：中央的空隙要填滿 → 縮小到剛好站得下一個人）：寬 ±28、高 60；線要離口袋再遠 40（刀光寬 ±30＋一點餘裕）→ 站在中心左右 27 以內、不要跳
 function cageLines(px, seed, n) {
   const R = srng(seed), out = [];
   const x0 = px - POCKET.hw - POCKET.m, x1 = px + POCKET.hw + POCKET.m, y0 = GROUND - POCKET.h - POCKET.m;
   for (let tries = 0; out.length < n && tries < 600; tries++) {
-    const near = R() < .55, a = R() * PI;                   // 一半的線靠近口袋（看起來像把你關在裡面）
-    const qx = near ? px + (R() - .5) * 560 : R() * VW, qy = near ? GROUND - R() * 420 : 40 + R() * (GROUND - 60);
+    const near = R() < .65, a = R() * PI;                   // 大部分的線貼著口袋旁邊過（把中央填滿，像把你關在裡面）
+    const qx = near ? px + (R() - .5) * 400 : R() * VW, qy = near ? GROUND - R() * 320 : 40 + R() * (GROUND - 60);
     const L = lineThrough(qx, qy, a), dx = L[2] - L[0], dy = L[3] - L[1], len = Math.hypot(dx, dy);
     if (len < 300) continue;
     let ok = true;
@@ -765,13 +767,13 @@ function rageScript() {
   // 16.6～18.9：網格・居合（站兩條直線中間、別跳 → 居合時跳）
   latticeEv(ev, 16.6, true, .8);
   at(18.2, BX.to(110, GROUND, 'iaiA')); at(18.55, BX.eye()); at(18.78, BX.iai(GROUND - 26));
-  // 19.2～25：千刃・三連（參考影片，越來越壓迫）：黑幕 X 字 → 紅幕，牢籠一波接一波，口袋 720 → 880 → 740
+  // 19.2～25：千刃・三連（參考影片，越來越壓迫）：黑幕 X 字 → 紅幕，牢籠一波接一波，口袋 720 → 880 → 760
   //   下一波的線會在這一波斬的時候就畫出來（看得到下一個口袋在哪），這一波斬完有 0.6 秒走過去
   at(19.2, BX.to(VW / 2, 255, 'rain')); at(19.2, CX.bg('black', .55)); at(19.2, CX.xflash(VW / 2, 330)); at(19.25, CX.hide());
   at(19.75, CX.bg('red', 4.35));
   at(19.75, CX.cage(720, 2501, 24, 1.0, .032));
   at(20.95, CX.cage(880, 2502, 24, 1.3, .032));
-  at(22.35, CX.cage(740, 2503, 24, 1.35, .032));
+  at(22.35, CX.cage(760, 2503, 24, 1.25, .032));
   at(24.05, CX.bg('black', .9)); at(24.05, CX.slit()); at(24.67, CX.impact());
   return ev;
 }
