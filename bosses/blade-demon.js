@@ -387,7 +387,7 @@ function updateBline(h, dt) {
     if (h.lite) for (let i = 0; i < 3; i++) { const u = Math.random(); shatter(h.x0 + (h.x1 - h.x0) * u, h.y0 + (h.y1 - h.y0) * u, 2, '255,60,80'); }   // 千刃：斬過去會噴出紅色碎片
   }
   if (h.c > h.tS + h.sd + .4) { h.dead = true; return; }
-  if (h.c < h.tS || h.c > h.tS + h.sd + .06) return;
+  if (h.c < h.tS || h.c > h.tS + h.sd + .02) return;
   // 刀鋒的位置 head（沿線的距離），head 後面 BL.act 這一段會痛
   const u = clamp((h.c - h.tS) / h.sd, 0, 1), head = u * h.len, from = Math.max(0, head - BL.act);
   const dx = (h.x1 - h.x0) / h.len, dy = (h.y1 - h.y0) / h.len, r = BL.hw, P = player;
@@ -425,29 +425,37 @@ function drawBline(h) {
 }
 // 千刃的線很多（狂暴最後同時 70 條）：同一種樣子的線合成一條路徑一次畫完（以前每條線各畫 2～4 次）
 function drawLiteBatch() {
+  // 所有的血線一起畫：同一種樣子的線合成一條路徑一次畫完（順序版一招就有 20～40 條線，以前每條各畫 2～4 次）
+  //   一般的線：暗紅寬底＋紅色細線，快斬的那幾條變亮、一閃一閃；千刃的線：淡粉白
   let any = false;
-  for (const h of hazards) if (h.type === 'bline' && h.lite) { any = true; break; }
+  for (const h of hazards) if (h.type === 'bline') { any = true; break; }
   if (!any) return;
   const pulse = .55 + .45 * Math.sin(timer * 30);
-  const far = new Path2D(), near = new Path2D(), cut = new Path2D(), waves = [];
+  const P = { far: new Path2D(), near: new Path2D(), lfar: new Path2D(), lnear: new Path2D(), cut: new Path2D(), lcut: new Path2D() }, waves = [], tips = [];
   for (const h of hazards) {
-    if (h.type !== 'bline' || !h.lite || h.c < h.tA) continue;
+    if (h.type !== 'bline' || h.c < h.tA) continue;
     const dx = (h.x1 - h.x0) / h.len, dy = (h.y1 - h.y0) / h.len;
     if (h.c < h.tS + h.sd) {
-      const drawn = clamp((h.c - h.tA) / h.dd, 0, 1) * h.len, P = h.tS - h.c < .45 ? near : far;
-      P.moveTo(h.x0, h.y0); P.lineTo(h.x0 + dx * drawn, h.y0 + dy * drawn);
+      const k = clamp((h.c - h.tA) / h.dd, 0, 1), drawn = k * h.len, nr = h.tS - h.c < .45, Q = h.lite ? (nr ? P.lnear : P.lfar) : (nr ? P.near : P.far);
+      Q.moveTo(h.x0, h.y0); Q.lineTo(h.x0 + dx * drawn, h.y0 + dy * drawn);
+      if (k < 1) tips.push([h.x0 + dx * drawn, h.y0 + dy * drawn]);
     }
     if (h.c >= h.tS && h.c < h.tS + h.sd + .25) {
-      const head = clamp((h.c - h.tS) / h.sd, 0, 1) * h.len;
-      cut.moveTo(h.x0, h.y0); cut.lineTo(h.x0 + dx * head, h.y0 + dy * head);
+      const head = clamp((h.c - h.tS) / h.sd, 0, 1) * h.len, Q = h.lite ? P.lcut : P.cut;
+      Q.moveTo(h.x0, h.y0); Q.lineTo(h.x0 + dx * head, h.y0 + dy * head);
       if (h.c <= h.tS + h.sd + .06) waves.push([h.x0 + dx * head, h.y0 + dy * head, dx, dy, Math.min(head, BL.act)]);
     }
   }
   g.lineCap = 'butt';
-  g.strokeStyle = 'rgba(255,190,200,.6)'; g.lineWidth = 1.5; g.stroke(far);
-  g.strokeStyle = `rgba(255,${235 + 20 * pulse | 0},${240 + 15 * pulse | 0},${.75 + .25 * pulse})`; g.lineWidth = 3; g.stroke(near);
-  g.strokeStyle = 'rgba(255,225,230,.85)'; g.lineWidth = 3; g.stroke(cut);
+  g.strokeStyle = `rgba(${RED},.25)`; g.lineWidth = 8; g.stroke(P.near);   // 寬的暗紅底只畫快要斬的那幾條（寬線很耗）
+  g.strokeStyle = 'rgba(255,70,85,.8)'; g.lineWidth = 2.2; g.stroke(P.far);
+  g.strokeStyle = `rgba(255,${120 + 100 * pulse | 0},${130 + 90 * pulse | 0},${.8 + .2 * pulse})`; g.lineWidth = 3.4; g.stroke(P.near);
+  g.strokeStyle = 'rgba(255,190,200,.6)'; g.lineWidth = 1.5; g.stroke(P.lfar);
+  g.strokeStyle = `rgba(255,${235 + 20 * pulse | 0},${240 + 15 * pulse | 0},${.75 + .25 * pulse})`; g.lineWidth = 3; g.stroke(P.lnear);
+  g.strokeStyle = 'rgba(255,225,230,.85)'; g.lineWidth = 3; g.stroke(P.lcut);
+  g.strokeStyle = `rgba(${RED},.75)`; g.lineWidth = 6; g.stroke(P.cut); g.strokeStyle = 'rgba(255,225,230,.95)'; g.lineWidth = 2.4; g.stroke(P.cut);
   g.lineCap = 'round';
+  for (const [x, y] of tips) glowDot(x, y, 14, [[0, '255,255,255', 1], [.4, RED, .8], [1, RED, 0]]);
   for (const w of waves) drawStreak(...w);
 }
 // 刀鋒：一段跟傷害一樣寬（±BL.hw）的刀光，前粗後細（以前是一疊「＞」箭頭，使用者要拿掉）
@@ -547,128 +555,149 @@ const BX = {
 
 // ---- 血線的五種劇本（線怎麼畫 ＋ 固定搭配哪一招）----
 // LINE_ARGS：開始時記下需要的參數（例如你當時的位置）；LINE_EV：依參數排出事件；LINE_END：劇本多長
-const LINE_ARGS = {
-  cross: () => ({ px: pcx(), py: pcy() }), xq: () => ({ px: pcx(), py: pcy() }),
-  sky: () => ({ fromL: pcx() > VW / 2 }), rays: () => ({ ox: pcx() > VW / 2 ? 60 : VW - 60, both: P2() }),
-  fence: () => ({ ltr: pcx() > VW / 2 }), lattice: () => ({ ltr: pcx() > VW / 2 }),
-  star: () => ({ x: clamp(pcx(), 60, VW - 60), two: P2() }),
-  moon: () => ({ x: clamp(pcx(), 330, VW - 330), three: P2() }),
-  chase: () => ({ bx: pcx() < VW / 2 ? 160 : VW - 160 }),
-  cage: () => ({ px: clamp(pcx(), 40, VW - 40), seed: Math.floor(Math.random() * 1e9) })
-};
-const LINE_END = { cross: 3.6, xq: 1.25, sky: 4.3, rays: 3.4, fence: 4.2, lattice: 3.3, star: 3.0, moon: 3.0, chase: 3.6, cage: 4.0 };
-const LINE_END_P2 = { star: 4.9, moon: 3.6, rays: 4.2 };
-// 共用：X 字兩條線穿過 (px,py)
-function xLines(px, py, slash) {
-  bline(...lineThrough(px, py, -PI / 2 + .55), 0, .2, slash, .14);
-  bline(...lineThrough(px, py, -PI / 2 - .55), .2, .2, slash + .15, .14);
+// =====================================================================
+// 血線・順序版（使用者：「全頻無死角，要躲只能先躲先出來的，然後再下去，剛剛那個位子剛好是要打的」）
+//   每一招的線都把地面蓋滿：沒有一個「一直站著都安全」的位置
+//   線是照順序一條一條斬的，斬過的地方就安全了 → 等旁邊那條斬完，馬上走進去（你原本站的地方等一下就要斬）
+//   一條線在地面附近碰得到人的範圍＝線在腳邊那一段的左右各約 41（刀光寬 ±30＋人的半寬）
+// =====================================================================
+const range = (a, b, s) => { const r = []; if (a <= b) for (let x = a; x <= b + .01; x += s) r.push(x); else for (let x = a; x >= b - .01; x -= s) r.push(x); return r; };
+// 直掃：xs＝每條線落地的位置（照斬的順序），lead＝第一條多久後斬，dt＝每條間隔；tilt＝線的上端往旁邊偏多少
+//   地面上每 76 一條 → 一條碰得到的範圍（約 ±44）跟下一條重疊 → 沒有空隙；斬完一條，下一條斬之前往剛斬過的那邊走一小步
+function sweep(xs, lead, dt, o = {}) {
+  xs.forEach((x, i) => { const tl = typeof o.tilt === 'function' ? o.tilt(i) : (o.tilt ?? 40); bline(x - tl, o.top ?? 20, x, GROUND, i * (o.draw ?? .025), .12, lead + i * dt, o.sd ?? .14, o.lite); });
 }
-const FENCE = { n: 8, x0: 60, gap: 180 };                  // 柵欄：8 條、間隔 180（斬浪很寬，間隔要大一點；第二道錯開半格＝90）
-function fenceEv(ev, t0, ltr, off, n, slash, step = .07) {
-  for (let i = 0; i < n; i++) { const k = ltr ? i : n - 1 - i, x = FENCE.x0 + off + k * FENCE.gap; ev.push([t0 + i * step, () => bline(x - 40, 40, x + 40, GROUND, 0, .15, slash, .16)]); }
+// 斜掃：35 度的斜線從地面往上，地面上每 140 一條（斜線在腳邊比較寬，所以間隔大一點）
+function diagSweep(xs, dir, lead, dt) {
+  const a = -PI / 2 + dir * .61;
+  xs.forEach((x, i) => { const [x1, y1] = rayEnd(x, GROUND, a); bline(x, GROUND, x1, y1, i * .025, .12, lead + i * dt, .16); });
 }
-const RAYS = [.22, .34, .46, .6, .74, .88, 1.02, 1.18, 1.34, 1.48];   // 放射：10 條（最低那條 0.22 弧度 → 離起點 420 以外站著就在線下面）
-function raysEv(ev, t0, ox, step = .06, slash = .9) {
-  const dir = ox < VW / 2 ? 1 : -1;
-  RAYS.forEach((a, i) => { const an = dir > 0 ? -a : PI + a, [x1, y1] = rayEnd(ox, GROUND - 4, an); ev.push([t0 + i * step, () => bline(ox, GROUND - 4, x1, y1, 0, .14, slash, .2)]); });
+// 扇掃：從空中一點 (ox,oy) 射到地面上離中心 ds 的位置（左右各一條）；outward＝近的先斬、往外掃；不然遠的先斬、往內掃
+function fan(ox, oy, ds, lead, dt, outward, o = {}) {
+  const order = outward ? ds : [...ds].reverse();
+  order.forEach((d, i) => { for (const s of d ? [-1, 1] : [1]) { const gx = ox + s * d; if (gx < -80 || gx > VW + 80) continue; bline(ox, oy, gx, GROUND, i * .03, .12, lead + i * dt, o.sd ?? .16, o.lite); } });
 }
-// 星爆（參考影片：一點射出很多條線，斬浪從中心往兩邊衝出去）：6 條線（12 道）、每 30 度一條、最接近水平的線斜 15 度
-//   躲法：離中心 260 以上、站在兩條線中間（地面上一直往外跑就對了）
-function starEv(ev, t0, x, y, slash, step = .04) {
-  for (let i = 0; i < 6; i++) {
-    const a = PI / 12 + i * PI / 6;
-    ev.push([t0 + i * step, () => { const [x1, y1] = rayEnd(x, y, a), [x2, y2] = rayEnd(x, y, a + PI); bline(x, y, x1, y1, 0, .12, slash + i * .03, .3); bline(x, y, x2, y2, 0, .12, slash + i * .03, .3); }]);
+// 扇掃（加長版）：中間用從空中射下來的線（離中心 395 以內，斜得不厲害），再往外改成直線（太斜的線在腳邊太寬，來不及穿過去）
+//   outward＝從正下方往兩邊掃出去；不然從兩邊掃回來
+const FAN_D = [0, 95, 190, 290, 395, 470, 546, 622, 698, 774];
+function fanSweep(ox, oy, lead, dt, outward, o = {}) {
+  const order = outward ? FAN_D : [...FAN_D].reverse();
+  order.forEach((d, i) => { for (const s of d ? [-1, 1] : [1]) { const gx = ox + s * d; if (gx < -40 || gx > VW + 40) continue;
+    if (d <= 395) bline(ox, oy, gx, GROUND, i * .03, .12, lead + i * dt, o.sd ?? .16, o.lite); else bline(gx, 20, gx, GROUND, i * .03, .12, lead + i * dt, .14, o.lite); } });
+}
+// 星爆：地面上 (x) 一點射出 5 條線（30、60、90、120、150 度，兩頭都有），同時斬、從中心往外衝 → 碰得到的地面約 ±180
+function starAt(x, slash) {
+  const y = GROUND - 28;
+  for (const deg of [30, 60, 90, 120, 150]) { const a = -deg * PI / 180, [x1, y1] = rayEnd(x, y, a), [x2, y2] = rayEnd(x, y, a + PI); bline(x, y, x1, y1, 0, .12, slash, .26); bline(x, y, x2, y2, 0, .12, slash, .26); }
+  flare(x, y, 90, RED, .2);
+}
+// 高處的亂線（千刃）：兩端都在頭頂 170 以上 → 站在地上碰不到，一跳就會碰到（只是讓畫面整片都是線）
+function highChaos(seed, n, t0, t1) {
+  const R = srng(seed);
+  for (let i = 0; i < n; i++) {
+    const y0 = 30 + R() * (GROUND - 210), y1 = 30 + R() * (GROUND - 210), fromL = R() < .5;
+    bline(fromL ? -20 : VW + 20, y0, fromL ? VW + 20 : -20, y1, R() * .5, .12, t0 + R() * (t1 - t0), .14, true);
   }
-  ev.push([t0, () => { flare(x, y, 120, RED, .25); tone(600, .2, 'triangle', .06, 2); }]);
 }
-// 網格（參考影片：直線＋橫線織成格子，斬浪沿著每一條線衝過去）：直線每 240 一條、橫線在頭頂上方 170 和 420
-//   躲法：站在兩條直線中間、不要跳（頭頂有橫線）；橫線斬完之後劍鬼落地居合 → 這時候才跳
-function latticeEv(ev, t0, ltr, slash) {
-  for (let k = 0; k < 6; k++) { const kk = ltr ? k : 5 - k, x = 120 + kk * 240; ev.push([t0 + k * .06, () => bline(x, 20, x, GROUND, 0, .15, slash + k * .08, .22)]); }
-  const xa = ltr ? -20 : VW + 20, xb = ltr ? VW + 20 : -20;
-  ev.push([t0 + .4, () => bline(xa, GROUND - 170, xb, GROUND - 170, 0, .25, slash + .5, .3)], [t0 + .5, () => bline(xb, GROUND - 420, xa, GROUND - 420, 0, .25, slash + .55, .3)]);
-}
+// 千刃的地面：兩排直線從左右兩邊往中間夾（同時到中間）；再從中間往兩邊掃出去（cageOut）；或從兩邊往中間（cageIn）
+const HALF_L = range(38, 722, 76), HALF_R = range(VW - 38, 718, 76);
+function cagePincer(lead, dt, tl) { sweep(HALF_L, lead, dt, { lite: true, tilt: i => tl[i] }); sweep(HALF_R, lead, dt, { lite: true, tilt: i => -tl[i + 9] }); }
+function cageOut(lead, dt, tl) { sweep([...HALF_L].reverse(), lead, dt, { lite: true, tilt: i => -tl[i + 3] }); sweep([...HALF_R].reverse(), lead, dt, { lite: true, tilt: i => tl[i + 5] }); }
+const LINE_ARGS = {
+  cross: () => ({ p2: P2() }), xq: () => ({ px: clamp(pcx(), 60, VW - 60), dir: pcx() >= cx() ? 1 : -1 }),
+  sky: () => ({ fromL: pcx() > VW / 2, p2: P2() }), rays: () => ({ p2: P2() }),
+  fence: () => ({ ltr: pcx() > VW / 2, p2: P2() }), lattice: () => ({ ltr: pcx() > VW / 2, p2: P2() }),
+  star: () => ({ ltr: pcx() > VW / 2, p2: P2() }),
+  moon: () => ({ p2: P2() }),
+  chase: () => ({ bx: pcx() < VW / 2 ? 160 : VW - 160 }),
+  cage: () => ({ ltr: pcx() > VW / 2, seed: Math.floor(Math.random() * 1e9) })
+};
+const LINE_END = { cross: 4.6, xq: 3.4, sky: 5.4, rays: 3.9, fence: 6.4, lattice: 4.9, star: 4.4, moon: 4.0, chase: 3.6, cage: 5.8 };
+const LINE_END_P2 = { sky: 6.9, rays: 6.2, star: 6.3, moon: 6.2, fence: 6.0, lattice: 4.4 };
 const LINE_EV = {
-  // 三十字・居合：X 穿過你 → 斬；再兩次 X 穿過你「當時」的位置 → 斬；劍鬼落到你遠的那一邊居合（跳）＋影子從頭上俯衝
-  cross({ px, py }) {
-    return [
-      [0, BX.to(VW / 2, 300, 'rain')], [0, () => xLines(px, py, .62)],
-      [.85, () => xLines(pcx(), pcy(), .62)], [1.7, () => xLines(pcx(), pcy(), .62)],
-      [2.55, BX.toSide(GROUND, 'iaiA')], [2.9, BX.eye()], [3.12, BX.iai(GROUND - 26)], [3.15, () => spawnShades('dive', .1)]
-    ];
-  },
-  // 見切・返（見切沒被打到時接這個）：X 字穿過你，很快就斬
-  xq({ px, py }) { return [[0, BX.pose('slash')], [0, () => xLines(px, py, .6)]]; },
-  // 天地三斬：貼地（跳）→ 頭頂高度（站著別跳）→ 再貼地（跳），三條都從同一邊斬過去 → 兩波交錯的五連刀氣
-  sky({ fromL }) {
-    const lowY = GROUND - 26, hiY = GROUND - 118, xa = fromL ? -20 : VW + 20, xb = fromL ? VW + 20 : -20;
-    return [
-      [0, BX.to(fromL ? 140 : VW - 140, 230, 'rain')],
-      [0, () => bline(xa, lowY, xb, lowY, 0, .3, 1.0, .28)],
-      [0, () => bline(xa, hiY, xb, hiY, .3, .3, 2.2, .28)],
-      [1.4, () => bline(xa, lowY, xb, lowY, 0, .3, 1.5, .28)],
-      [3.55, BX.pose('teleA')], [3.95, BX.qiFan()], [4.15, BX.qiFan(0, .19)]
-    ];
-  },
-  // 放射・地裂：從場邊地上射出 10 條（第二階段兩邊角落同時 → 站中間）→ 地上六連刀氣（跳）
-  rays({ ox, both }) {
-    const ev = [[0, BX.to(ox, GROUND, 'rain')]];
-    raysEv(ev, 0, ox); if (both) raysEv(ev, .5, VW - ox, .06, 1.5);   // 第二階段：另一邊（你這一邊）的角落晚一點再放 → 跑到中間
-    ev.push([both ? 2.9 : 2.1, BX.pose('slash')], [both ? 2.9 : 2.1, BX.train(true, ox)]);
+  // 交錯斜斬：「／」從左邊掃過來、「＼」從右邊掃過來（兩邊夾過來）→ 要穿過其中一邊（等靠近你的那條斬完馬上走進去）→ 劍鬼落地居合（跳）
+  cross({ p2 }) {
+    const dt = p2 ? .19 : .22, ev = [[0, BX.to(VW / 2, 260, 'rain')], [0, () => { diagSweep(range(-60, VW + 60, 140), 1, .9, dt); diagSweep(range(VW + 60, -60, 140), -1, .9, dt); }]];
+    const t = .9 + 11 * dt + .25;
+    ev.push([t, BX.toSide(GROUND, 'iaiA')], [t + .35, BX.eye()], [t + .57, BX.iai(GROUND - 26)]);
     return ev;
   },
-  // 雙柵欄・地裂：8 條斜直線（站兩條中間）→ 第二道錯開半格（往旁邊移半格）＋地上六連刀氣（原地跳）
-  fence({ ltr }) {
-    const ev = [[0, BX.to(VW / 2, 200, 'rain')]];
-    fenceEv(ev, 0, ltr, 0, FENCE.n, .85);
-    fenceEv(ev, 1.55, !ltr, FENCE.gap / 2, FENCE.n - 1, .85);
-    ev.push([2.3, BX.train(false, ltr ? 20 : VW - 20)]);
+  // 見切・返（見切沒被打到時）：直線從劍鬼腳下往兩邊掃出去，蓋滿整個地面 → 等身邊那條斬完往劍鬼那邊走一步
+  xq({ px }) { const bx = clamp(cx(), 38, VW - 38), Lx = range(bx, 30, 76), Rx = range(bx + 76, VW - 30, 76); if (Lx[Lx.length - 1] > 60) Lx.push(30); if (!Rx.length || Rx[Rx.length - 1] < VW - 60) Rx.push(VW - 30); return [[0, BX.pose('slash')], [0, () => { sweep(Lx, .55, .17, { tilt: 0 }); sweep(Rx, .72, .17, { tilt: 0 }); }]]; },   // 從劍鬼腳下往兩邊掃出去（整個地面）
+  // 天地亂斬：貼地、頭頂、貼地、頭頂……輪流（第一階段 5 條、第二階段 7 條，每 0.75 秒一條，都從同一邊斬過來）
+  //   貼地的要跳、頭頂的不能跳 → 站著不動或一直跳都會被斬，只能照順序「跳、站、跳、站」→ 兩波五連刀氣
+  sky({ fromL, p2 }) {
+    const lowY = GROUND - 26, hiY = GROUND - 118, xa = fromL ? -20 : VW + 20, xb = fromL ? VW + 20 : -20, n = p2 ? 7 : 5;
+    const ev = [[0, BX.to(fromL ? 140 : VW - 140, 230, 'rain')]];
+    for (let k = 0; k < n; k++) { const y = k % 2 ? hiY : lowY; ev.push([Math.max(0, k * .75 - .6), () => bline(xa, y, xb, y, 0, .3, 1.0 + k * .75 - Math.max(0, k * .75 - .6), .28)]); }
+    const tq = 1.0 + (n - 1) * .75 + .9;
+    ev.push([tq - .4, BX.pose('teleA')], [tq, BX.qiFan()], [tq + .2, BX.qiFan(0, .19)]);
     return ev;
   },
-  // 網格・居合
-  lattice({ ltr }) {
-    const ev = [[0, BX.to(VW / 2, 120, 'rain')]];
-    latticeEv(ev, 0, ltr, .8);
-    ev.push([2.15, BX.toSide(GROUND, 'iaiA')], [2.5, BX.eye()], [2.72, BX.iai(GROUND - 26)]);
+  // 扇掃：劍鬼在正中間上空，往地面射出一整排線（蓋滿整個地面），從正下方往兩邊掃出去（第二階段再從兩邊掃回來）→ 地上六連刀氣
+  rays({ p2 }) {
+    const ox = VW / 2, oy = 170, dt = p2 ? .2 : .22;
+    const ev = [[0, BX.to(ox, oy + 75, 'rain')], [0, () => fanSweep(ox, oy, .9, dt, true)]];
+    if (p2) ev.push([2.2, () => fanSweep(ox, oy, 1.0, dt, false)]);
+    const tt = p2 ? 5.5 : 3.3;
+    ev.push([tt, BX.pose('slash')], [tt, BX.trainFar()]);
     return ev;
   },
-  // 星爆・地裂：中心在你身上（1.25 秒內跑開 260 以上）→ 第二階段在你跑到的地方再爆一次 → 地上六連刀氣（跳）
-  star({ x, two }) {
-    const ev = [[0, BX.to(VW / 2, 200, 'rain')]];
-    starEv(ev, 0, x, GROUND - 28, 1.25);
-    if (two) ev.push([1.75, () => { const S0 = boss.scr, nx = clamp(pcx(), 60, VW - 60); S0.x2 = nx; }]);
-    if (two) for (let i = 0; i < 6; i++) ev.push([1.8 + i * .04, () => { const S0 = boss.scr, x2 = S0.x2, a = PI / 12 + i * PI / 6, y = GROUND - 28, [x1, y1] = rayEnd(x2, y, a), [xb, yb] = rayEnd(x2, y, a + PI); bline(x2, y, x1, y1, 0, .12, 1.25 + i * .03, .3); bline(x2, y, xb, yb, 0, .12, 1.25 + i * .03, .3); if (!i) flare(x2, y, 120, RED, .25); }]);
-    ev.push([two ? 3.8 : 2.1, BX.pose('slash')], [two ? 3.8 : 2.1, BX.trainFar()]);
+  // 雙向掃斬：一排直線從遠的那邊掃過來，晚 1 秒另一排從另一邊掃過來（兩邊夾）→ 地上六連刀氣
+  fence({ ltr, p2 }) {
+    const dt = p2 ? .18 : .2, xs = range(38, VW - 30, 76), A = ltr ? xs : [...xs].reverse(), B = [...A].reverse();
+    const ev = [[0, BX.to(VW / 2, 200, 'rain')], [0, () => sweep(A, .9, dt)], [1.0, () => sweep(B, .9, dt, { tilt: -40 })]];
+    const tt = 1.9 + 19 * dt + .2;
+    ev.push([tt, BX.train(false, ltr ? 20 : VW - 20)]);
     return ev;
   },
-  // 血月（取代以前的劍雨）：劍鬼在你頭上，畫出一個大弧（半徑 260）→ 血月沿著弧掃過；再一個更大的弧（半徑 470）反方向掃回來（第二階段再一次 260）
-  //   躲法：站在劍鬼正下方往旁邊 150～250 的地方（兩個弧中間）→ 最後兩波五連刀氣
-  moon({ x, three }) {
-    const cy = GROUND - 330, ev = [[0, BX.to(x, cy + 75, 'teleA')]];
-    ev.push([0, () => moonArc(x, cy, 260, PI + .15, -.15, 0, .3, .75, .42)]);
-    ev.push([.35, () => moonArc(x, cy, 470, -.15, PI + .15, 0, .3, 1.1, .5)]);
-    if (three) ev.push([1.0, () => moonArc(x, cy, 260, PI + .15, -.15, 0, .3, 1.1, .38)]);
-    const tq = three ? 2.9 : 2.3;
+  // 網格・居合：直線掃過整個地面＋頭頂兩條橫線（不要跳）→ 劍鬼落地居合（這時候才跳）
+  lattice({ ltr, p2 }) {
+    const dt = p2 ? .15 : .17, xs = range(38, VW - 30, 76), A = ltr ? xs : [...xs].reverse();
+    const xa = ltr ? -20 : VW + 20, xb = ltr ? VW + 20 : -20;
+    const ev = [[0, BX.to(VW / 2, 120, 'rain')], [0, () => sweep(A, .85, dt, { tilt: 0 })],
+      [.4, () => bline(xa, GROUND - 170, xb, GROUND - 170, 0, .25, 1.2, .3)], [.5, () => bline(xb, GROUND - 420, xa, GROUND - 420, 0, .25, 1.3, .3)]];
+    const t = .85 + 19 * dt + .25;
+    ev.push([t, BX.toSide(GROUND, 'iaiA')], [t + .35, BX.eye()], [t + .57, BX.iai(GROUND - 26)]);
+    return ev;
+  },
+  // 連星爆：地面上一排 6 顆星（每 260 一顆、碰得到的範圍互相重疊），一顆一顆照順序爆（第二階段再倒著爆一輪）→ 地上六連刀氣
+  star({ ltr, p2 }) {
+    const dt = p2 ? .42 : .5, cs = range(90, 1390, 260), A = ltr ? cs : [...cs].reverse();
+    const ev = [[0, BX.to(VW / 2, 180, 'rain')], [0, () => A.forEach((c, i) => starAt(c, 1.0 + i * dt))]];
+    if (p2) ev.push([2.4, () => [...A].reverse().forEach((c, i) => starAt(c, 1.1 + i * dt))]);
+    const tt = p2 ? 5.6 : 3.8;
+    ev.push([tt, BX.pose('slash')], [tt, BX.trainFar()]);
+    return ev;
+  },
+  // 血月・環斬：劍鬼在正中間上空，7 道同心的弧（半徑每 85 一道，蓋滿地面），從裡往外一道一道掃（第二階段再從外往裡）→ 兩波五連刀氣
+  moon({ p2 }) {
+    const x = VW / 2, cy = GROUND - 330, Rs = [250, 335, 420, 505, 590, 675, 760], dt = p2 ? .28 : .32;
+    const ev = [[0, BX.to(x, cy + 75, 'teleA')], [0, () => Rs.forEach((R, i) => moonArc(x, cy, R, i % 2 ? -.15 : PI + .15, i % 2 ? PI + .15 : -.15, i * .05, .25, .9 + i * dt, .3))]];
+    if (p2) ev.push([1.9, () => [...Rs].reverse().forEach((R, i) => moonArc(x, cy, R, i % 2 ? PI + .15 : -.15, i % 2 ? -.15 : PI + .15, i * .05, .25, 1.4 + i * dt, .3))]);
+    const tq = p2 ? 5.6 : 3.5;
     ev.push([tq - .3, BX.pose('teleA')], [tq, BX.qiFan()], [tq + .2, BX.qiFan(0, .19)]);
     return ev;
   },
-  // 追跡：線一段一段追著你畫（11 段），斬浪在後面追——停下來就會被斬到，一直往另一邊跑就沒事
+  // 追跡：線一段一段追著你畫（11 段），刀光在後面追——停下來就會被斬到，一直往另一邊跑就沒事
   chase({ bx }) {
-    const ev = [[0, BX.to(bx, 260, 'rain')]];              // 劍鬼在你這一邊 → 往另一邊跑有足夠的空間
+    const ev = [[0, BX.to(bx, 260, 'rain')]];
     for (let k = 0; k < 11; k++) ev.push([k * .25, () => {
       const S0 = boss.scr, [lx, ly] = lead(.15), from = S0.last || [cx(), cy()], to = [clamp(lx, 20, VW - 20), clamp(ly, 80, GROUND - 6)];
-      const ex = from[0] + (to[0] - from[0]) * 1.25, ey = from[1] + (to[1] - from[1]) * 1.25;   // 多畫過頭一點
+      const ex = from[0] + (to[0] - from[0]) * 1.25, ey = from[1] + (to[1] - from[1]) * 1.25;
       bline(from[0], from[1], clamp(ex, -20, VW + 20), clamp(ey, 20, GROUND), 0, .2, .55, .12); S0.last = [clamp(ex, -20, VW + 20), clamp(ey, 20, GROUND)];
     }]);
     return ev;
   },
-  // 千刃（第二階段）：口袋＝你開始時站的位置 → 站著別動；最後貼地一刀 → 跳
-  cage({ px, seed }) {
+  // 千刃（第二階段）：黑幕 X 字 → 紅幕：頭頂上滿滿的亂線（不要跳）＋地面上兩排直線從兩邊夾著掃過來（等身邊那條斬完馬上走進去）→ 地平線一刀（跳）
+  cage({ ltr, seed }) {
+    const xs = range(38, VW - 30, 76), A = ltr ? xs : [...xs].reverse(), B = [...A].reverse(), R = srng(seed), tilts = xs.map(() => (R() - .5) * 140);
     return [
       [0, BX.to(VW / 2, 260, 'rain')], [0, CX.bg('black', .55)], [0, CX.xflash(VW / 2, 330)], [.08, CX.hide()],
-      [.5, CX.bg('red', 2.3)], [.5, CX.cage(px, seed, 32, 1.1, .036)],
-      [2.8, CX.bg('black', .8)], [2.8, CX.slit()], [3.42, CX.impact()],
-      [3.6, BX.to(VW / 2, 260, 'rain')]
+      [.5, CX.bg('red', 4.1)], [.5, () => { highChaos(seed, 26, .9, 4.2); cagePincer(1.0, .18, tilts); }],
+      [2.0, () => cageOut(1.0, .18, tilts)],
+      [4.6, CX.bg('black', .8)], [4.6, CX.slit()], [5.22, CX.impact()],
+      [5.4, BX.to(VW / 2, 260, 'rain')]
     ];
   }
 };
@@ -744,37 +773,34 @@ function rageEnd() {
 }
 // 25 秒的劇本（全部是固定位置、固定時間）
 function rageScript() {
+  // 全部都是「順序版」：地面上沒有一直安全的位置，要照出刀的先後順序走（都用場地的固定位置，跟你在哪裡無關）
   const ev = [], at = (t, f) => ev.push([t, f]);
-  const L = (t, x0, y0, x1, y1, dd, slashAt, sd) => at(t, () => bline(x0, y0, x1, y1, 0, dd, slashAt, sd));
+  const xs = range(38, VW - 30, 76), L2R = xs, R2L = [...xs].reverse();
+  const H = (t, y, fromL, slash) => at(t, () => bline(fromL ? -20 : VW + 20, y, fromL ? VW + 20 : -20, y, 0, .3, slash, .28));
   // 0～2 秒：咆哮，飛到正上方
   at(0, BX.to(VW / 2, 180, 'guard'));
-  // 2～3.5：柵欄 A（左→右，8 條）→ 站兩條線中間
-  fenceEv(ev, 2, true, 0, FENCE.n, .8);
-  // 3.5～5：柵欄 B（右→左，錯開半格）→ 往旁邊移半格；3.9 地裂從左邊來 → 原地跳
-  fenceEv(ev, 3.5, false, FENCE.gap / 2, FENCE.n - 1, .8); at(3.9, BX.train(false, 20));
-  // 5.6～8.4：天地三斬（貼地→跳、頭頂→別跳、貼地→跳）
-  L(5.6, -20, GROUND - 26, VW + 20, GROUND - 26, .3, .8, .28);
-  L(5.9, -20, GROUND - 118, VW + 20, GROUND - 118, .3, 1.7, .28);
-  L(6.9, -20, GROUND - 26, VW + 20, GROUND - 26, .3, 1.2, .28);
-  // 8.6～10.6：兩邊角落同時放射（各 10 條）→ 站中間；10.6 地上六連刀氣從左邊來 → 跳
-  at(8.6, BX.to(60, GROUND, 'rain')); raysEv(ev, 8.6, 60, .06, 1.3); raysEv(ev, 8.63, VW - 60, .06, 1.3);
-  at(10.8, BX.train(false, 20));
-  // 11.3～15：星爆三連：左右兩顆（360、1080）→ 站中間；正中間一顆 → 跑到 360 或 1080；兩顆（200、1240）→ 回到中間（460～980）
-  at(11.3, BX.to(VW / 2, 120, 'rain'));
-  starEv(ev, 11.4, 360, GROUND - 28, 1.0); starEv(ev, 11.42, 1080, GROUND - 28, 1.0);
-  starEv(ev, 12.9, 720, GROUND - 28, 1.35);
-  starEv(ev, 14.7, 200, GROUND - 28, 1.05); starEv(ev, 14.72, 1240, GROUND - 28, 1.05);
-  // 16.6～18.9：網格・居合（站兩條直線中間、別跳 → 居合時跳）
-  latticeEv(ev, 16.6, true, .8);
-  at(18.2, BX.to(110, GROUND, 'iaiA')); at(18.55, BX.eye()); at(18.78, BX.iai(GROUND - 26));
-  // 19.2～25：千刃・三連（參考影片，越來越壓迫）：黑幕 X 字 → 紅幕，牢籠一波接一波，口袋 720 → 880 → 760
-  //   下一波的線會在這一波斬的時候就畫出來（看得到下一個口袋在哪），這一波斬完有 0.6 秒走過去
-  at(19.2, BX.to(VW / 2, 255, 'rain')); at(19.2, CX.bg('black', .55)); at(19.2, CX.xflash(VW / 2, 330)); at(19.25, CX.hide());
-  at(19.75, CX.bg('red', 4.35));
-  at(19.75, CX.cage(720, 2501, 24, 1.0, .032));
-  at(20.95, CX.cage(880, 2502, 24, 1.3, .032));
-  at(22.35, CX.cage(760, 2503, 24, 1.25, .032));
-  at(24.05, CX.bg('black', .9)); at(24.05, CX.slit()); at(24.67, CX.impact());
+  // 2～7.5：兩排直線從左右夾著掃過來（左邊 2.8 開始、右邊 3.8 開始，每 0.2 秒一條）
+  at(2.0, () => sweep(L2R, .8, .2)); at(3.0, () => sweep(R2L, .8, .2, { tilt: -40 }));
+  // 7.4～10.4：扇掃：從正中間上空往兩邊掃出去（8.3 起，每 0.22 秒）
+  at(7.4, BX.to(VW / 2, 245, 'rain'));
+  at(7.4, () => fanSweep(VW / 2, 170, .9, .22, true));
+  // 10.2～13.4：連星爆：左到右 6 顆，一顆一顆爆（11.2 起，每 0.42 秒）
+  at(10.1, BX.to(VW / 2, 180, 'rain'));
+  at(10.2, () => range(90, 1390, 260).forEach((c, i) => starAt(c, 1.0 + i * .42)));
+  // 13.3～17.4：網格：直線從右往左掃（14.0 起，每 0.17 秒）＋頭頂兩條橫線（別跳）→ 居合（跳）
+  at(13.3, BX.to(VW / 2, 120, 'rain'));
+  at(13.3, () => sweep(R2L, .7, .17, { tilt: 0 }));
+  H(13.5, GROUND - 170, false, 1.2); H(13.6, GROUND - 420, true, 1.3);
+  at(17.05, BX.to(110, GROUND, 'iaiA')); at(17.4, BX.eye()); at(17.62, BX.iai(GROUND - 26));
+  // 17.9～25：終幕・千刃：黑幕 X 字 → 紅幕：頭頂滿滿的亂線（別跳）
+  //   地面：① 左右兩排往中間夾（19.2 起）② 從中間往兩邊掃（20.9 起）③ 再從兩邊往中間夾（22.6 起），每 0.18 秒一條 → 地平線一刀（跳）→ 衝擊
+  at(17.9, BX.to(VW / 2, 255, 'rain')); at(17.9, CX.bg('black', .5)); at(17.9, CX.xflash(VW / 2, 330)); at(17.95, CX.hide());
+  at(18.4, CX.bg('red', 5.75));
+  const R = srng(2501), tl = xs.map(() => (R() - .5) * 140);
+  at(18.4, () => { highChaos(2502, 34, .9, 5.4); cagePincer(.8, .18, tl); });
+  at(19.9, () => cageOut(1.0, .18, tl));
+  at(21.6, () => cagePincer(1.0, .17, tl.map(v => -v)));
+  at(24.0, CX.bg('black', .9)); at(24.0, CX.slit()); at(24.62, CX.impact());
   return ev;
 }
 
@@ -815,10 +841,9 @@ function skyAttack(a) {
     flare(x0, GROUND - 20, 120, RED, .2); spark(x0, GROUND - 6, 16, RED, 420, PI); shake = Math.max(shake, 7); SFX.slash(); tone(110, .25, 'sawtooth', .15, .5);
     skyRecover();
   }
-  else if (a === 'aumb') {                                // 血傘：從空中往下射出 7 條線（左到右畫、照順序斬）→ 站在兩條線中間
-    const ox = cx(), oy = cy();
-    for (let i = 0; i < 5; i++) { const an = .5 + i * (PI - 1) / 4, [x1, y1] = rayEnd(ox, oy, an); bline(ox, oy, x1, y1, i * .05, .14, .75 + i * .05, .16); }
-    b.lpose = null; setBoss('sky_rec', 1.15); SFX.slash();
+  else if (a === 'aumb') {
+    fanSweep(clamp(cx(), 300, VW - 300), cy(), .7, .2, true);   // 血傘：從空中往地面射一整排線（外圍改直線），從正下方往兩邊掃
+    b.lpose = null; setBoss('sky_rec', 3.0); SFX.slash();
   }
   else if (a === 'iai') iaiStrike(GROUND - 26);
 }
@@ -1048,7 +1073,7 @@ function drawHazards() {
   drawLiteBatch();
   for (const h of hazards) {
     const k = h.life !== undefined && h.max ? clamp(h.life / h.max, 0, 1) : 1;
-    if (h.type === 'bline') { if (!h.lite) drawBline(h); continue; }   // 千刃的細線另外一次畫完（drawLiteBatch）
+    if (h.type === 'bline') continue;   // 血線另外一次畫完（drawLiteBatch）
     if (h.type === 'moon') { drawMoon(h); continue; }
     if (h.type === 'xflash') {                          // X 字閃光：兩道細長的刀光交叉、很快變長，中間一團白光
       const u = 1 - k, grow = EASE.out(Math.min(1, u / .25)), L = 760 * grow, w = 26 * (1 - u) + 4;
