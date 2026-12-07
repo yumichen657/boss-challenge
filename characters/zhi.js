@@ -12,7 +12,7 @@
 // =====================================================================
 (() => {
 const MAIN = '250,204,21', LIGHT = '254,240,138', WHITE = '255,255,255', HEAL = '134,239,172';
-const ZSK = { cd: 15, cap: 1, range: 380, ahead: 220, r: 95, life: 6, every: 2, heals: 2 };
+const ZSK = { cd: 18, cap: 1, range: 380, ahead: 220, r: 95, life: 6, every: 2, heals: 2 };
 const ORB = { spd: 950, life: .34 };
 
 // 揮杖的動作借用劍的姿勢；傷害全部來自光球（hits 留空），shots 決定什麼時候射
