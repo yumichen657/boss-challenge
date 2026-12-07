@@ -12,7 +12,7 @@
 // =====================================================================
 (() => {
 const MAIN = '250,204,21', LIGHT = '254,240,138', WHITE = '255,255,255', HEAL = '134,239,172';
-const ZSK = { cd: 15, cap: 1, range: 380, ahead: 220, r: 95, life: 6, every: 2, heals: 3 };
+const ZSK = { cd: 15, cap: 1, range: 380, ahead: 220, r: 95, life: 6, every: 2, heals: 2 };
 const ORB = { spd: 950, life: .34 };
 
 // 揮杖的動作借用劍的姿勢；傷害全部來自光球（hits 留空），shots 決定什麼時候射
@@ -200,7 +200,7 @@ CHARACTERS.zhi = {
   look: { hair: '#e8d5a8', hairStyle: 'pony', tie: '#facc15', coat: '#f3efe2', coat2: '#eab308', trim: '#fde68a', pants: '#4a3f2e', boots: '#2e271c', belt: '#a16207', eye: '#a16207', tails: 10 },
   atks: ZATKS, atkSfx, shoot, drawWeapon: drawStaff, weaponGlow, chargePt, onHurt,
   burstColor: LIGHT, burstIn: [MAIN, '133,77,14'],
-  mpRate: .8,                                                   // 奧義充能 ×0.8（回血很強，所以充得慢一點）
+  mpRate: .7,                                                   // 奧義充能 ×0.8（回血很強，所以充得慢一點）
   skill: {
     cap: ZSK.cap, cd: ZSK.cd, range: ZSK.range, ahead: ZSK.ahead,
     icon: '<path d="M12 4v16"/><path d="M4 12h16"/><circle cx="12" cy="12" r="9"/>',
