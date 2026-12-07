@@ -17,6 +17,8 @@
 //
 // 血量剩一半：進入「天斬」18 秒 —— 無敵、跳到空中，
 //   瞬移到空中某處出招 → 後搖一結束立刻瞬移到別處再出招 → 第三次瞬移後發動居合・一閃 → 一直循環到 18 秒結束
+//   空中的招式：兩道交錯劍氣、俯衝、地裂斬（刀舉過頭 → 往下劈，地上跑出一道高約 80 的大月牙衝向你 → 跳過去）
+//   （天斬裡原本有劍雨，7 把劍隨機插在你附近，有時候完全沒地方躲 → 2026-12 換成地裂斬）
 //   結束後它會力竭跪地好幾秒，這是最大的輸出機會；之後回到一般的第二階段打法
 //
 // 影分身（天斬開始之後）：不是能打的實體，而是本體出招時「一起出現」的紅色殘影，出完那一招就消失
@@ -31,7 +33,7 @@ const RED = '255,70,90', WHITE = '255,255,255';
 const SKY_TIME = 18;                             // 天斬持續秒數
 const SHADE = { sky: 1, after: 2, wind: .55, gap: .28, spd: 2300 };   // 影分身：天斬中每招幾隻、天斬後每招幾隻、前搖秒數、第二隻晚多久、衝刺速度
 // 前搖、後搖秒數（第二階段 ×0.85）
-const WINDUP = { tele: .56, dash: .6, iai: .78, guard: .25, rain: .56, aqi: .34, adive: .34, arain: .4 };   // 加強：前搖縮短 20%
+const WINDUP = { tele: .56, dash: .6, iai: .78, guard: .25, rain: .56, aqi: .34, adive: .34, awave: .45 };   // 加強：前搖縮短 20%
 const RECOVER = { tele: .65, dash: .72, iai: .8, guard: .32, rain: .65, counter: .55 };   // 加強：後搖縮短 20%
 
 // ---- 劍鬼的姿勢（角度規則和主角一樣：0 朝下、π/2 朝前、π 朝上） ----
@@ -213,9 +215,8 @@ function update(dt) {
       break;
     case 'sky_wind': {                                      // 天斬中的前搖（比較短）
       const k = clamp(1 - b.t / b.tMax, 0, 1);
-      faceP(); target = { aqi: BP.teleA, adive: BP.dashA, arain: BP.rain, iai: BP.iaiA }[b.next];
-      windupFX(b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'arain' ? 'rain' : 'iai', k);
-      if (b.next === 'arain' && !b.rainSet) { b.rainSet = true; swordRain(7, .5); }
+      faceP(); target = { aqi: BP.teleA, adive: BP.dashA, awave: BP.rain, iai: BP.iaiA }[b.next];
+      windupFX(b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'awave' ? 'rain' : 'iai', k);
       if (b.t <= 0) skyAttack(b.next);
       break;
     }
@@ -336,10 +337,10 @@ function skyAppear() {
     moveTo(pcx() > VW / 2 ? 110 : VW - 110, GROUND); b.next = 'iai';
   } else {
     pickSpot(true); moveTo(b.tx, b.ty);
-    const opts = ['aqi', 'adive', 'arain'].filter(a => a !== b.sky.last);
+    const opts = ['aqi', 'adive', 'awave'].filter(a => a !== b.sky.last);
     b.next = opts[Math.floor(Math.random() * opts.length)]; b.sky.last = b.next;
   }
-  faceP(); b.alpha = 1; b.glint = false; b.rainSet = false; burst(cx(), cy(), 14); SFX.blink();
+  faceP(); b.alpha = 1; b.glint = false; burst(cx(), cy(), 14); SFX.blink();
   setBoss('sky_wind', WINDUP[b.next === 'iai' ? 'iai' : b.next] * (b.next === 'iai' ? .85 : 1));
 }
 function skyAttack(a) {
@@ -349,7 +350,15 @@ function skyAttack(a) {
     b.left = 1; b.dx = lead(.2)[0]; b.dy = Math.min(GROUND, player.y + player.h + 20); b.face = b.dx > cx() ? 1 : -1;
     b.sx = cx(); b.sy = b.y + b.h; setBoss('dash_go', 1); SFX.dash(); b.shadeAfter = -.2;   // 影子在俯衝結束後才出現（前搖一樣是原本的 0.35 秒）
   }
-  else if (a === 'arain') skyRecover();
+  else if (a === 'awave') {                               // 地裂斬：刀從頭上往下一劈，地上跑出一道大月牙衝向主角（跳過去）
+    // 以前這裡是「劍雨」：7 把劍隨機插在你附近，有時候剛好把能站的地方都蓋滿、閃避又在冷卻 → 完全躲不掉，所以換掉
+    // 地裂斬只有一道、高度約 80（跳得過），而且至少從你 240 遠的地方出發 → 一定來得及反應
+    const dir = pcx() >= cx() ? 1 : -1; let x0 = cx();
+    if (Math.abs(pcx() - x0) < 240) x0 = clamp(pcx() - dir * 240, 20, VW - 20);
+    hazards.push({ type: 'qi', x: x0, y: GROUND - 38, vx: dir * 650, vy: 0, ang: dir > 0 ? 0 : PI, life: 3, age: .3, ground: true });
+    flare(x0, GROUND - 20, 120, RED, .2); spark(x0, GROUND - 6, 16, RED, 420, PI); shake = Math.max(shake, 7); SFX.slash(); tone(110, .25, 'sawtooth', .15, .5);
+    skyRecover();
+  }
   else if (a === 'iai') iaiStrike(GROUND - 26);
 }
 function skyRecover() { setBoss('sky_rec', .34); }
@@ -527,7 +536,7 @@ function drawFigure(x, y, face, P0, col, back, lw, alpha, glowEye) {
 function draw() {
   const b = boss; let fade = b.st === 'dead' ? Math.max(0, b.t / 3) : 1;
   const x = b.x + b.w / 2 + b.shakeX, y = b.y + b.h;
-  const wind = b.st === 'windup' || b.st === 'sky_wind' || b.st === 'iai2_wind' || b.st === 'dash_qi', kind = b.st === 'iai2_wind' ? 'iai' : b.st === 'dash_qi' ? 'tele' : wind ? (b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'arain' ? 'rain' : b.next) : null;
+  const wind = b.st === 'windup' || b.st === 'sky_wind' || b.st === 'iai2_wind' || b.st === 'dash_qi', kind = b.st === 'iai2_wind' ? 'iai' : b.st === 'dash_qi' ? 'tele' : wind ? (b.next === 'aqi' ? 'tele' : b.next === 'adive' ? 'dash' : b.next === 'awave' ? 'rain' : b.next) : null;
   // 氣場：每一招前搖的顏色、形狀都不一樣（沒有文字）
   const aura = (c, a, r) => { const ag = g.createRadialGradient(x, y - 75, 8, x, y - 75, r); ag.addColorStop(0, `rgba(${c},${a})`); ag.addColorStop(1, `rgba(${c},0)`); g.fillStyle = ag; g.fillRect(x - r, y - 75 - r, r * 2, r * 2); };
   if (wind) {
