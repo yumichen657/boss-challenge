@@ -125,7 +125,7 @@ function stick(J, col, back, lw) {
 const GRAV = 1900, RUN = 270, JUMP = 816, JUMP2 = 714, DASH = 720;   // 跳躍高度 ∝ 速度²：再高 ×1.25 → 速度 ×√1.25（約 1.118）
 const DODGE_INV = .3, SKILL_INV = .35, BURST_INV = 1, BURST_END_INV = .4;   // BURST_END_INV：奧義動畫結束後再給 0.4 秒無敵（動畫中動不了，結束那一刻不能剛好被打）   // 無敵幀：閃避 0.3 秒（衝刺 0.2 秒＋0.1 緩衝）、技能 0.35 秒、奧義 1 秒（所有角色共用）
 // 技能／奧義的無敵幀：跟閃避用同一個計時器（身體一樣會變半透明淡藍），但不會觸發完美閃避
-function skillInv(t) { const p = player; if (p.dodgeT <= 0) p.dodged = true; p.dodgeT = Math.max(p.dodgeT, t); }
+function skillInv(t) { const p = player; if (p.dodgeT <= 0) p.dodged = true; p.dodgeT = Math.max(p.dodgeT, t); p.dodgeSrc = 'skill'; }   // dodgeSrc：無敵幀是閃避給的還是技能／奧義給的（劍鬼的血線只有閃避擋不掉）
 const JUMP_CUT = 331, JUMP_MIN = .12;   // 放開跳鍵後速度上限；起跳後至少維持 0.12 秒才看放開（手機輕點也有正常高度）
 function updatePlayer(dt) {
   const p = player;
@@ -155,7 +155,7 @@ function updatePlayer(dt) {
     if (!keys.jump && p.jumpHold <= 0 && p.vy < -JUMP_CUT) p.vy = -JUMP_CUT;   // 放開跳鍵就跳比較低（但起跳那 0.12 秒內不算）
     if (airHang(p)) p.vy = 0; else p.vy += GRAV * dt;   // 空戰關卡：空中揮劍的一瞬間停在空中
     updateAir(p, dt);                                    // 空戰關卡：上升氣流
-    if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.dodgeT = DODGE_INV; p.dodged = false; SFX.dash(); }
+    if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.dodgeT = DODGE_INV; p.dodgeSrc = 'dash'; p.dodged = false; SFX.dash(); }
     if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { skillInv(BURST_INV); p.burstLock = true; if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
     if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
   }

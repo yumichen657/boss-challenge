@@ -94,7 +94,7 @@ function segStart() {
 function bez(a, c, b, u) { const v = 1 - u; return c ? [v * v * a[0] + 2 * v * u * c[0] + u * u * b[0], v * v * a[1] + 2 * v * u * c[1] + u * u * b[1]] : [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; }
 function updatePath(dt) {
   const p = player, P = p.path, s = P.segs[P.i];
-  p.dodgeT = Math.max(p.dodgeT, .08); p.dodged = true;           // 斬的途中無敵（不算完美閃避）
+  p.dodgeT = Math.max(p.dodgeT, .08); p.dodgeSrc = 'skill'; p.dodged = true;           // 斬的途中無敵（不算完美閃避）
   p.dashT = .05; p.vx = p.vy = 0;                                 // dashT > 0：Boss 不會把你推開
   if (P.wait > 0) { P.wait -= dt; return; }                       // 段跟段之間停一下（一刀一刀看得清楚）
   P.t += dt; if (p.atk) p.atk.t = Math.min(P.t / s.dur * .2, .2);
