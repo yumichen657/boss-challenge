@@ -357,6 +357,15 @@ function swordWall(from, warn) {
   for (let x = 40; x < VW; x += 62) if (Math.abs(x - gx) > 100) { const w = warn + (i++) * .02; hazards.push({ type: 'rain', x, y: rand(110, 150), vy: 0, warn: w, wt: w, landY: surfaceY(x), stuck: 0 }); }
   return gx;
 }
+// 地裂斬本體：劍鬼（不在那裡的話先瞬移過去）站在 x 的地上往 dir 斬一刀，六道小刀氣從它腳邊排成一列衝出去（高約 64，一起跳過）
+function groundWave(x, dir) {
+  const b = boss;
+  if (Math.abs(cx() - x) > 30 || b.y + b.h < GROUND - 4) { burst(cx(), cy(), 10); moveTo(x, GROUND); burst(cx(), cy(), 14); SFX.blink(); }
+  b.face = dir; b.alpha = 1;
+  const x0 = cx() + dir * 30;
+  for (let i = 0; i < 6; i++) hazards.push({ type: 'qi', mini: true, x: x0 - dir * i * 30, y: GROUND - 33, vx: dir * 650, vy: 0, ang: dir > 0 ? 0 : PI, life: 3.5, age: .3, ground: true });
+  flare(x0, GROUND - 20, 120, RED, .2); spark(x0, GROUND - 6, 16, RED, 420, PI); shake = Math.max(shake, 7); SFX.slash(); tone(110, .25, 'sawtooth', .15, .5);
+}
 function burst(x, y, n) { spark(x, y, n, RED, 500, PI); for (let i = 0; i < n / 2; i++) glint(x + rand(-25, 25), y + rand(-40, 40), RED, rand(-60, 60), rand(-80, 0), .4); }
 
 // ---------------------------------------------------------------------
@@ -546,10 +555,9 @@ const BX = {
   iai(y) { return () => { iaiHit(y); boss.lpose = 'iaiB'; }; },
   qiFan(spd, off = 0) { return () => { const [lx, ly] = lead(.3); fireQi(Math.atan2(ly - cy(), lx - cx()) + off, spd); boss.lpose = 'slash'; }; },
   trainFar() { return () => BX.train(true, pcx() > VW / 2 ? 20 : VW - 20)(); },   // 從離你遠的那一邊場地邊緣衝過來
-  train(dirToPlayer, x0) { return () => {                 // 地裂：六道小刀氣排成一列沿地面衝過去
+  train(dirToPlayer, x0) { return () => {                 // 地裂：劍鬼落到那裡、一刀斬在地上 → 六道小刀氣從它腳邊排成一列沿地面衝過去
     const x = x0 ?? cx(), dir = dirToPlayer ? (pcx() >= x ? 1 : -1) : (x < VW / 2 ? 1 : -1);
-    for (let i = 0; i < 6; i++) hazards.push({ type: 'qi', mini: true, x: x - dir * i * 30, y: GROUND - 33, vx: dir * 650, vy: 0, ang: dir > 0 ? 0 : PI, life: 3.5, age: .3, ground: true });
-    flare(x, GROUND - 20, 110, RED, .2); shake = Math.max(shake, 6); SFX.slash();
+    groundWave(x, dir); boss.lpose = 'slash'; boss.lface = dir;
   }; }
 };
 
@@ -835,10 +843,10 @@ function skyAttack(a) {
   else if (a === 'awave') {                               // 地裂斬：刀從頭上往下一劈，地上跑出一道大月牙衝向主角（跳過去）
     // 以前這裡是「劍雨」：7 把劍隨機插在你附近，有時候剛好把能站的地方都蓋滿、閃避又在冷卻 → 完全躲不掉，所以換掉
     // 地裂斬：六道小刀氣排成一列（高約 64、全長約 180，一次跳過），而且至少從你 240 遠的地方出發 → 一定來得及反應
+    //   刀氣一定從劍鬼的腳邊出發（以前離你太近時會在半空中的別的地方「憑空」冒出來 → 改成劍鬼先瞬移到那裡再斬）
     const dir = pcx() >= cx() ? 1 : -1; let x0 = cx();
     if (Math.abs(pcx() - x0) < 240) x0 = clamp(pcx() - dir * 240, 20, VW - 20);
-    for (let i = 0; i < 6; i++) hazards.push({ type: 'qi', mini: true, x: x0 - dir * i * 30, y: GROUND - 33, vx: dir * 650, vy: 0, ang: dir > 0 ? 0 : PI, life: 3.5, age: .3, ground: true });   // 六道小刀氣緊緊排成一列（高約 64，一起跳過）
-    flare(x0, GROUND - 20, 120, RED, .2); spark(x0, GROUND - 6, 16, RED, 420, PI); shake = Math.max(shake, 7); SFX.slash(); tone(110, .25, 'sawtooth', .15, .5);
+    groundWave(x0, pcx() >= x0 ? 1 : -1);
     skyRecover();
   }
   else if (a === 'aumb') {
