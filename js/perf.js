@@ -64,6 +64,7 @@ const PERF = (() => {
     if (state !== 'play' || paused) { if (state === 'win' || state === 'lose') startGame(); B.last = now; return; }
     // 機器人：靠近 Boss、亂按攻擊／跳／閃避；角色不會死、Boss 也不會死
     player.hp = player.maxHp; if (boss.hp < boss.maxHp * .15) boss.hp = boss.maxHp * .6;
+    if (BD.benchHook) BD.benchHook(now - B.start, B.warm);   // Boss 檔案可以在測試中途切到比較重的場面（例如劍鬼的半血紅色背景、狂暴）
     const bx = boss.x + boss.w / 2, q = player.x + player.w / 2;
     keys.left = q > bx + 110; keys.right = q < bx - 110;
     const r = Math.random(); if (r < .08) pressed.attack = true; else if (r < .1) pressed.jump = true; else if (r < .115) pressed.dash = true;
