@@ -413,14 +413,21 @@ function drawBline(h) {
     g.beginPath(); g.moveTo(h.x0, h.y0); g.lineTo(h.x0 + dx * drawn, h.y0 + dy * drawn); g.stroke();
     if (drawn < h.len) glowDot(h.x0 + dx * drawn, h.y0 + dy * drawn, 14, [[0, '255,255,255', 1], [.4, RED, .8], [1, RED, 0]]);   // 正在畫的筆尖
   }
-  // 斬過去：線變亮（刀痕），刀鋒是一疊往前衝的「＞＞＞＞」斬浪（參考影片），寬 ±BL.hw
+  // 斬過去：線變亮（刀痕），刀鋒是一道往前衝的刀光（斬浪），寬 ±BL.hw
   if (h.c >= h.tS) {
     const head = clamp((h.c - h.tS) / h.sd, 0, 1) * h.len, hx = h.x0 + dx * head, hy = h.y0 + dy * head;
     g.strokeStyle = `rgba(${RED},${.7 * fade})`; g.lineWidth = 7;
     g.beginPath(); g.moveTo(h.x0, h.y0); g.lineTo(hx, hy); g.stroke();
     g.strokeStyle = `rgba(255,225,230,${fade})`; g.lineWidth = 2.4;
     g.beginPath(); g.moveTo(h.x0, h.y0); g.lineTo(hx, hy); g.stroke();
-    if (h.c <= h.tS + h.sd + .06) drawWave(hx, hy, Math.atan2(dy, dx), Math.min(head, BL.act));
+    if (h.c <= h.tS + h.sd + .06) {                       // 刀鋒：一段跟傷害一樣寬（±BL.hw）的刀光，前粗後細（以前是一疊「＞」箭頭，使用者要拿掉）
+      const back = Math.min(head, BL.act), tx = hx - dx * back, ty = hy - dy * back;
+      g.lineCap = 'round';
+      g.strokeStyle = 'rgba(120,0,16,.55)'; g.lineWidth = BL.hw * 2; g.beginPath(); g.moveTo(tx + dx * back * .5, ty + dy * back * .5); g.lineTo(hx, hy); g.stroke();
+      g.strokeStyle = `rgba(${RED},.75)`; g.lineWidth = BL.hw * 1.1; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+      g.strokeStyle = 'rgba(255,240,245,.95)'; g.lineWidth = 5; g.beginPath(); g.moveTo(tx, ty); g.lineTo(hx, hy); g.stroke();
+      glowDot(hx, hy, 40, [[0, '255,255,255', 1], [.35, RED, .8], [1, RED, 0]]);
+    }
   }
 }
 // 千刃的線很多（狂暴最後同時 70 條）：同一種樣子的線合成一條路徑一次畫完（以前每條線各畫 2～4 次）
@@ -452,14 +459,12 @@ function drawLiteBatch() {
 }
 // 斬浪：在 (x,y) 往 a 方向衝的一疊「＞」，len＝後面拖多長（剛出發時比較短）
 function drawWave(x, y, a, len) {
-  const W = BL.hw, n = Math.max(1, Math.min(4, Math.round(len / 34)));
+  // 斬浪（使用者說「＞＞＞」像箭頭 → 拿掉）：改成一道沿線衝過去的刀光，寬 ±BL.hw（跟判定一樣寬），前面亮、後面淡
+  const W = BL.hw, L = Math.max(40, len);
   g.translate(x, y); g.rotate(a);
-  for (let i = n - 1; i >= 0; i--) {
-    const sx = -i * 36, k = 1 - i / (n + 1);
-    g.fillStyle = `rgba(${70 + 60 * k | 0},0,${10 + 8 * k | 0},.95)`;
-    g.beginPath(); g.moveTo(sx, 0); g.lineTo(sx - 30, -W * 1.1); g.lineTo(sx - 44, -W * 1.1); g.lineTo(sx - 16, 0); g.lineTo(sx - 44, W * 1.1); g.lineTo(sx - 30, W * 1.1); g.closePath(); g.fill();
-    g.strokeStyle = `rgba(255,${60 + 120 * k | 0},${80 + 100 * k | 0},${.6 + .4 * k})`; g.lineWidth = 2; g.stroke();
-  }
+  g.fillStyle = 'rgba(150,0,20,.55)'; g.beginPath(); g.ellipse(-L / 2, 0, L / 2 + 6, W, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,70,95,.85)'; g.beginPath(); g.ellipse(-L * .4, 0, L * .4 + 4, W * .55, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,235,240,.95)'; g.beginPath(); g.ellipse(-L * .3, 0, L * .3 + 2, W * .2, 0, 0, TAU); g.fill();
   glowDot(0, 0, 30, [[0, '255,255,255', 1], [.35, RED, .8], [1, RED, 0]]);
   g.rotate(-a); g.translate(-x, -y);
 }
