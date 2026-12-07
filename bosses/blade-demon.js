@@ -383,6 +383,7 @@ function updateBline(h, dt) {
   if (!h.ticked && h.c >= h.tA) { h.ticked = true; tone(900 + Math.random() * 300, .04, 'triangle', .03); }
   if (!h.cut && h.c >= h.tS) {
     h.cut = true; SFX.slash();
+    if (h.lite) { boss.kick = timer; boss.kickDir = -(boss.kickDir || 1); shake = Math.max(shake, 4); }
     if (h.lite) for (let i = 0; i < 3; i++) { const u = Math.random(); shatter(h.x0 + (h.x1 - h.x0) * u, h.y0 + (h.y1 - h.y0) * u, 2, '255,60,80'); }   // 千刃：斬過去會噴出紅色碎片
   }
   if (h.c > h.tS + h.sd + .4) { h.dead = true; return; }
@@ -422,11 +423,37 @@ function drawBline(h) {
     if (h.c <= h.tS + h.sd + .06) drawWave(hx, hy, Math.atan2(dy, dx), Math.min(head, BL.act));
   }
 }
+// 千刃的線很多（狂暴最後同時 70 條）：同一種樣子的線合成一條路徑一次畫完（以前每條線各畫 2～4 次）
+function drawLiteBatch() {
+  let any = false;
+  for (const h of hazards) if (h.type === 'bline' && h.lite) { any = true; break; }
+  if (!any) return;
+  const pulse = .55 + .45 * Math.sin(timer * 30);
+  const far = new Path2D(), near = new Path2D(), cut = new Path2D(), waves = [];
+  for (const h of hazards) {
+    if (h.type !== 'bline' || !h.lite || h.c < h.tA) continue;
+    const dx = (h.x1 - h.x0) / h.len, dy = (h.y1 - h.y0) / h.len;
+    if (h.c < h.tS + h.sd) {
+      const drawn = clamp((h.c - h.tA) / h.dd, 0, 1) * h.len, P = h.tS - h.c < .45 ? near : far;
+      P.moveTo(h.x0, h.y0); P.lineTo(h.x0 + dx * drawn, h.y0 + dy * drawn);
+    }
+    if (h.c >= h.tS && h.c < h.tS + h.sd + .25) {
+      const head = clamp((h.c - h.tS) / h.sd, 0, 1) * h.len;
+      cut.moveTo(h.x0, h.y0); cut.lineTo(h.x0 + dx * head, h.y0 + dy * head);
+      if (h.c <= h.tS + h.sd + .06) waves.push([h.x0 + dx * head, h.y0 + dy * head, Math.atan2(dy, dx), Math.min(head, BL.act)]);
+    }
+  }
+  g.lineCap = 'butt';
+  g.strokeStyle = 'rgba(255,190,200,.6)'; g.lineWidth = 1.5; g.stroke(far);
+  g.strokeStyle = `rgba(255,${235 + 20 * pulse | 0},${240 + 15 * pulse | 0},${.75 + .25 * pulse})`; g.lineWidth = 3; g.stroke(near);
+  g.strokeStyle = 'rgba(255,225,230,.85)'; g.lineWidth = 3; g.stroke(cut);
+  g.lineCap = 'round';
+  for (const w of waves) drawWave(...w);
+}
 // 斬浪：在 (x,y) 往 a 方向衝的一疊「＞」，len＝後面拖多長（剛出發時比較短）
 function drawWave(x, y, a, len) {
   const W = BL.hw, n = Math.max(1, Math.min(4, Math.round(len / 34)));
   g.translate(x, y); g.rotate(a);
-  glowDot(-len * .4, 0, W * 2.6, [[0, RED, .5], [1, RED, 0]]);
   for (let i = n - 1; i >= 0; i--) {
     const sx = -i * 36, k = 1 - i / (n + 1);
     g.fillStyle = `rgba(${70 + 60 * k | 0},0,${10 + 8 * k | 0},.95)`;
@@ -460,7 +487,7 @@ const CX = {
   bg(k, dur) { return () => { boss.cine = { k, until: timer + dur }; }; },
   xflash(x, y) { return () => {
     hazards.push({ type: 'xflash', fx: true, x, y, life: .75, max: .75 });
-    spark(x, y, 26, RED, 900, PI); shatter(x, y, 10, '255,60,80'); shake = Math.max(shake, 10);
+    spark(x, y, 26, RED, 900, PI); shatter(x, y, 10, '255,60,80'); shake = Math.max(shake, 10); burst3(x, y, 40, 600); boss.fin0 = timer;
     SFX.slash(); tone(160, .5, 'sawtooth', .16, .3); noiseBurst(.35, .3, 3000);
   }; },
   hide() { return () => { boss.alpha = 0; }; },
@@ -470,7 +497,7 @@ const CX = {
   }; },
   slit() { return () => bline(-20, GROUND - 26, VW + 20, GROUND - 26, 0, .2, .6, .08, true); },
   impact() { return () => {
-    boss.impact = timer + .12; boss.wflash = timer + .5;
+    boss.impact = timer + .2; boss.wflash = timer + .6; burst3(VW / 2, GROUND - 26, 70, 900);
     flare(VW / 2, GROUND - 26, 420, WHITE, .4); spark(VW / 2, GROUND - 26, 40, RED, 1300, PI);
     for (let i = 0; i < 6; i++) shatter(rand(200, VW - 200), GROUND - rand(10, 200), 3, '255,60,80');
     shake = 18; tone(70, .7, 'sawtooth', .22, .3); noiseBurst(.5, .4, 2000);
@@ -733,14 +760,14 @@ function rageScript() {
   // 16.6～18.9：網格・居合（站兩條直線中間、別跳 → 居合時跳）
   latticeEv(ev, 16.6, true, .8);
   at(18.2, BX.to(110, GROUND, 'iaiA')); at(18.55, BX.eye()); at(18.78, BX.iai(GROUND - 26));
-  // 19.2～20.6：血月（正中間上方）：站在中間往旁邊 150～250（930 附近）
-  at(19.2, BX.to(VW / 2, GROUND - 255, 'teleA'));
-  at(19.2, () => moonArc(VW / 2, GROUND - 330, 260, PI + .15, -.15, 0, .25, .55, .35));
-  at(19.45, () => moonArc(VW / 2, GROUND - 330, 470, -.15, PI + .15, 0, .25, .75, .4));
-  // 20.8～25：千刃（34 條線，口袋在正中間）→ 地平線一刀（跳）→ 衝擊 → 結束
-  at(20.8, CX.bg('black', .5)); at(20.8, CX.xflash(VW / 2, 330)); at(20.85, CX.hide());
-  at(21.3, CX.bg('red', 2.7)); at(21.3, CX.cage(VW / 2, 2501, 34, 1.1, .036));
-  at(24.0, CX.bg('black', .75)); at(24.0, CX.slit()); at(24.62, CX.impact());
+  // 19.2～25：千刃・三連（參考影片，越來越壓迫）：黑幕 X 字 → 紅幕，牢籠一波接一波，口袋 720 → 880 → 740
+  //   下一波的線會在這一波斬的時候就畫出來（看得到下一個口袋在哪），這一波斬完有 0.6 秒走過去
+  at(19.2, BX.to(VW / 2, 255, 'rain')); at(19.2, CX.bg('black', .55)); at(19.2, CX.xflash(VW / 2, 330)); at(19.25, CX.hide());
+  at(19.75, CX.bg('red', 4.35));
+  at(19.75, CX.cage(720, 2501, 24, 1.0, .032));
+  at(20.95, CX.cage(880, 2502, 24, 1.3, .032));
+  at(22.35, CX.cage(740, 2503, 24, 1.35, .032));
+  at(24.05, CX.bg('black', .9)); at(24.05, CX.slit()); at(24.67, CX.impact());
   return ev;
 }
 
@@ -1011,9 +1038,10 @@ function draw() {
   if (b.st === 'tele_aim') { const [tx, ty] = tipPos(), k = clamp(1 - b.t / b.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.4, `rgba(${RED},${.8 * k})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
 }
 function drawHazards() {
+  drawLiteBatch();
   for (const h of hazards) {
     const k = h.life !== undefined && h.max ? clamp(h.life / h.max, 0, 1) : 1;
-    if (h.type === 'bline') { drawBline(h); continue; }
+    if (h.type === 'bline') { if (!h.lite) drawBline(h); continue; }   // 千刃的細線另外一次畫完（drawLiteBatch）
     if (h.type === 'moon') { drawMoon(h); continue; }
     if (h.type === 'xflash') {                          // X 字閃光：兩道細長的刀光交叉、很快變長，中間一團白光
       const u = 1 - k, grow = EASE.out(Math.min(1, u / .25)), L = 760 * grow, w = 26 * (1 - u) + 4;
@@ -1096,6 +1124,86 @@ function scnStep() {
   return dt;
 }
 const FIRE_STOPS = [[0, '255,140,70', .4], [.45, '230,30,30', .24], [1, '120,0,10', 0]];
+// ---------------------------------------------------------------------
+// 假 3D（參考影片）：只是畫面，不影響判定
+//   ・玻璃碎片：每片是 3D 空間裡會翻轉的三角形，有遠近（z：1＝角色那一層，>1 比較遠、<1 靠近鏡頭）
+//     → 用透視投影畫：離鏡頭越近越大、越往畫面外跑；遠的小而亮、近的大而暗（像影片裡擋在鏡頭前的黑色碎片）
+//     爆開的時候碎片從遠處朝鏡頭飛過來
+//   ・遠近的裝飾線：遠的是暗紅細線（在背景裡一閃一閃），近的是很寬、很淡的白光掃過鏡頭前
+//   ・巨大的劍鬼剪影站在背景裡往下看
+//   ・鏡頭：每斬一刀鏡頭就往那邊晃一下（傾斜＋拉近），越後面越近
+// ---------------------------------------------------------------------
+const F3 = { sh: [], dl: [], nl: [], acc: 0, acc2: 0 };
+const VP = () => [VW / 2, VH * .45];                      // 消失點
+function shard3(x, y, z, vx, vy, vz, size) {
+  const pts = []; for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + rand(-.5, .5), r = size * rand(.55, 1.2); pts.push([Math.cos(a) * r * (i ? 1 : 1.8), Math.sin(a) * r, rand(-.3, .3) * size]); }
+  F3.sh.push({ x, y, z, vx, vy, vz, pts, ax: rand(0, TAU), ay: rand(0, TAU), wx: rand(-4, 4), wy: rand(-4, 4), wz: rand(-3, 3), az: rand(0, TAU) });
+}
+function burst3(x, y, n, spd) {                           // 碎片從 (x,y) 遠處朝鏡頭爆開
+  for (let i = 0; i < n; i++) { const a = rand(0, TAU), v = rand(.3, 1) * spd; shard3(x, y, rand(1.6, 3.2), Math.cos(a) * v, Math.sin(a) * v * .7, -rand(1.5, 3.5), rand(10, 26)); }
+}
+function step3(dt, on) {
+  // 背景裡慢慢飄的碎片、遠近裝飾線（只在紅幕時補）
+  if (on) {
+    F3.acc += dt * 14; while (F3.acc >= 1 && F3.sh.length < 28) { F3.acc--; shard3(rand(-200, VW + 200), rand(-100, VH), rand(.45, 3.2), rand(-30, 30), rand(-20, 20), rand(-.25, .05), rand(10, 30)); }
+    F3.acc2 += dt * 8; while (F3.acc2 >= 1) { F3.acc2--; const a = rand(0, PI), px = rand(0, VW), py = rand(0, VH); F3.dl.push({ L: lineThrough(px, py, a), t: 0, max: rand(.3, .7), w: rand(1, 3) }); }
+    if (Math.random() < dt * 3) F3.nl.push({ a: rand(-.5, .5) + (Math.random() < .5 ? 0 : PI / 2), off: rand(-300, 300), t: 0, max: rand(.25, .45), w: rand(50, 130), v: rand(-900, 900) });
+  }
+  for (const q of F3.sh) { q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; q.ax += q.wx * dt; q.ay += q.wy * dt; q.az += q.wz * dt; }
+  F3.sh = F3.sh.filter(q => q.z > .14 && q.z < 4 && q.x > -900 && q.x < VW + 900 && q.y > -700 && q.y < VH + 700);
+  for (const d of F3.dl) d.t += dt; F3.dl = F3.dl.filter(d => d.t < d.max);
+  for (const d of F3.nl) { d.t += dt; d.off += d.v * dt; } F3.nl = F3.nl.filter(d => d.t < d.max);
+}
+// 畫碎片：near＝true 只畫靠近鏡頭的（z<1，畫在最上層），false 只畫遠的
+function draw3(near) {
+  const [vx, vy] = VP();
+  for (const q of F3.sh) {
+    if ((q.z < 1) !== near) continue;
+    const k = 1 / q.z, sx = vx + (q.x - vx) * k, sy = vy + (q.y - vy) * k;
+    const ca = Math.cos(q.ax), sa = Math.sin(q.ax), cb = Math.cos(q.ay), sb = Math.sin(q.ay), cc = Math.cos(q.az), sc = Math.sin(q.az);
+    const P = q.pts.map(([x, y, z]) => { let y1 = y * ca - z * sa, z1 = y * sa + z * ca; let x2 = x * cb + z1 * sb, z2 = -x * sb + z1 * cb; return [x2 * cc - y1 * sc, x2 * sc + y1 * cc, z2]; });
+    const ux = P[1][0] - P[0][0], uy = P[1][1] - P[0][1], wx = P[2][0] - P[0][0], wy = P[2][1] - P[0][1];
+    const nz = Math.abs(ux * wy - uy * wx) / (Math.hypot(ux, uy) * Math.hypot(wx, wy) + 1e-6);   // 面向鏡頭的程度 → 亮度（翻過去會一閃一閃）
+    if (near) { g.fillStyle = `rgba(${20 + 50 * nz | 0},0,${4 + 6 * nz | 0},${.75 + .2 * nz})`; g.strokeStyle = `rgba(255,60,80,${.4 + .5 * nz})`; }
+    else { const f = Math.min(1, (3.4 - q.z) / 1.6); g.fillStyle = `rgba(255,${60 + 150 * nz | 0},${80 + 140 * nz | 0},${(.25 + .55 * nz) * f})`; g.strokeStyle = `rgba(255,220,230,${.5 * nz * f})`; }
+    g.beginPath(); g.moveTo(sx + P[0][0] * k, sy + P[0][1] * k); g.lineTo(sx + P[1][0] * k, sy + P[1][1] * k); g.lineTo(sx + P[2][0] * k, sy + P[2][1] * k); g.closePath(); g.fill();
+    if (near) { g.lineWidth = 1.2; g.stroke(); }
+  }
+}
+// 背景裡的遠處細線（暗紅，跟會痛的線顏色完全不同）
+function drawFarLines() {
+  g.lineCap = 'butt';
+  for (const d of F3.dl) { const a = Math.sin(d.t / d.max * PI); g.strokeStyle = `rgba(55,0,8,${.7 * a})`; g.lineWidth = d.w; g.beginPath(); g.moveTo(d.L[0], d.L[1]); g.lineTo(d.L[2], d.L[3]); g.stroke(); }
+  g.lineCap = 'round';
+}
+// 鏡頭前很寬很淡的光（像有東西從鏡頭前掃過）
+function drawNearLines() {
+  const [vx, vy] = VP();
+  for (const d of F3.nl) {
+    const a = Math.sin(d.t / d.max * PI), c = Math.cos(d.a), sn = Math.sin(d.a), ox = vx - sn * d.off, oy = vy + c * d.off;
+    g.strokeStyle = `rgba(255,200,210,${.08 * a})`; g.lineWidth = d.w; g.beginPath(); g.moveTo(ox - c * 2000, oy - sn * 2000); g.lineTo(ox + c * 2000, oy + sn * 2000); g.stroke();
+    g.strokeStyle = `rgba(255,255,255,${.12 * a})`; g.lineWidth = d.w * .12; g.stroke();
+  }
+}
+// 背景裡巨大的劍鬼剪影（往下看你）
+let GIANT = null;                                         // 剪影只畫一次存起來（以前每幀放大 3.6 倍重畫整個人）
+function drawGiant(a) {
+  if (!GIANT) {
+    GIANT = document.createElement('canvas'); GIANT.width = 130; GIANT.height = 230;
+    const c = GIANT.getContext('2d'), g0 = g; g = c;
+    try { c.translate(65, 222); c.scale(.85, .85); drawFigure(0, 0, -1, BP.rain, '#1c0006', '#2e000c', 4.6, 1, false); } finally { g = g0; }
+  }
+  g.globalAlpha = .5 * a; g.drawImage(GIANT, VW / 2 - 65 * 4, GROUND + 160 - 222 * 4, 520, 920); g.globalAlpha = 1;
+}
+// 鏡頭（game.js 會在畫世界之前套用）：每斬一刀往那邊傾斜一下＋拉近，紅幕越久越近
+function camera() {
+  const b = boss; if (!b) return null;
+  const C = b.cine, on = C && timer < C.until + .3;
+  if (!on && !(b.kick && timer - b.kick < .4)) return null;
+  const k = b.kick ? Math.exp(-(timer - b.kick) * 7) : 0, push = b.fin0 ? clamp((timer - b.fin0) / 4, 0, 1) : 0;
+  return { x: clamp(pcx(), 300, VW - 300), y: GROUND - 160, rot: k > .04 ? (b.kickDir || 1) * .028 * k : 0, zoom: 1 + .035 * k + .07 * push };   // 晃完就不轉（斜的畫面比較耗）
+}
+
 function drawBack() {
   const dt = scnStep(), R = SCN.red, D = SCN.dark;
   if (R <= 0 && D <= 0) return;
@@ -1125,14 +1233,18 @@ function drawBack() {
   const C = boss && boss.cine;                            // 千刃的演出背景：黑幕／紅幕（蓋住整個背景，線、角色、劍鬼都畫在上面）
   if (C && timer < C.until) {
     const a = Math.min(1, (C.until - timer) / .08);
+    step3(dt, C.k === 'red');
     if (C.k === 'black') { g.fillStyle = `rgba(3,0,2,${a})`; g.fillRect(X0, -400, W, VH + 800); g.fillStyle = `rgba(200,10,30,${.7 * a})`; g.fillRect(X0, GROUND, W, 2); }
     else {
       g.fillStyle = `rgba(150,4,18,${a})`; g.fillRect(X0, -400, W, VH + 800);
       const sp = SPRA.get('bdCageShade', 4, 128, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(30,0,4,.75)'); gr.addColorStop(.5, 'rgba(30,0,4,0)'); gr.addColorStop(1, 'rgba(30,0,4,.6)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
       if (sp) { g.globalAlpha = a; g.drawImage(SPRA.atlas, sp.x, sp.y, sp.w, sp.h, X0, -40, W, VH + 80); g.globalAlpha = 1; }
+      drawGiant(a); drawFarLines();
     }
+    draw3(false);
     return;
   }
+  if (F3.sh.length) { step3(dt, false); draw3(false); }   // 紅幕結束後，還在飛的碎片
   if (D > 0) {                                            // 狂暴：整個畫面變黑，只剩地平線一條暗紅
     g.fillStyle = `rgba(4,0,2,${.94 * D})`; g.fillRect(X0, -400, W, VH + 800);
     g.fillStyle = `rgba(150,0,16,${.5 * D})`; g.fillRect(X0, GROUND, W, 2);
@@ -1141,7 +1253,23 @@ function drawBack() {
 // 蓋在最上面：千刃最後的黑白反轉衝擊畫面（0.12 秒）＋之後的白光
 function drawFront() {
   const b = boss; if (!b) return;
-  if (b.impact && timer < b.impact) {
+  const C = b.cine, red = C && timer < C.until && C.k === 'red';
+  if (F3.sh.length) draw3(true);
+  if (red) {
+    drawNearLines();
+    // 暗角：畫面四周壓黑，跟著心跳一縮一放
+    //   只畫四邊的漸層帶（中間不畫）→ 少畫一大片
+    const beat = Math.pow(Math.max(0, Math.sin(timer * 7.5)), 8), sp = SPRA.get('bdVigE', 4, 64, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(10,0,2,1)'); gr.addColorStop(1, 'rgba(10,0,2,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); });
+    if (sp) {
+      g.globalAlpha = .6 + .3 * beat; const A = SPRA.atlas, T = 200 + 40 * beat;
+      g.drawImage(A, sp.x, sp.y, sp.w, sp.h, -300, -300, VW + 600, 300 + T);                    // 上
+      g.save(); g.translate(-300, 0); g.rotate(-PI / 2); g.drawImage(A, sp.x, sp.y, sp.w, sp.h, -VH - 300, 0, VH + 600, 300 + T * .8); g.restore();   // 左
+      g.save(); g.translate(VW + 300, 0); g.rotate(PI / 2); g.drawImage(A, sp.x, sp.y, sp.w, sp.h, -300, 0, VH + 600, 300 + T * .8); g.restore();       // 右
+      g.globalAlpha = 1;
+    }
+  }
+  const it = b.impact ? timer - (b.impact - .2) : 9;     // 衝擊：反轉 → 正常 → 再反轉（閃兩下）
+  if (it >= 0 && it < .2 && (it < .07 || it > .11)) {
     // 先畫白色的放射尖刺＋一條白色地平線，再整個畫面變灰＋反轉 → 白底上黑色的爆裂（漫畫的衝擊畫面）
     const ox = VW / 2, oy = GROUND - 26;
     g.fillStyle = '#fff';
@@ -1153,7 +1281,7 @@ function drawFront() {
     g.fillRect(-400, oy - 7, VW + 800, 14); g.beginPath(); g.ellipse(ox, oy, 230, 70, 0, 0, TAU); g.fill();
     screenGray(1); screenInvert(VW / 2, VH / 2, 2400, 0, 1);
   }
-  else if (b.wflash && timer < b.wflash) { g.fillStyle = `rgba(255,235,240,${.8 * (b.wflash - timer) / .38})`; g.fillRect(-400, -400, VW + 800, VH + 800); }
+  else if (b.wflash && timer < b.wflash && it >= .2) { g.fillStyle = `rgba(255,235,240,${.8 * Math.min(1, (b.wflash - timer) / .38)})`; g.fillRect(-400, -400, VW + 800, VH + 800); }
 }
 // 平台：半血以後變成燒紅的岩板，狂暴時變黑（只剩紅邊）
 function drawPlatRed(pl) {
@@ -1169,7 +1297,7 @@ function drawPlatRed(pl) {
 }
 BOSSES['blade-demon'] = {
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
-  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, onLethal, slashHazards, parry, immune, status, qiHits, drawBack, drawFront,
+  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, onLethal, slashHazards, parry, immune, status, qiHits, drawBack, drawFront, camera,
   // 半血以後：地面延伸變紅、不下雪、平台變紅；狂暴：全黑
   _test: { startLines, onLethal, startAttack },
   // 效能測試：開始 1 秒後直接進第二階段（紅色背景＋血線），量測的後半段直接跳進狂暴最後的血珠彈幕＋千刃

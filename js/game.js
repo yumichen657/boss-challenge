@@ -283,6 +283,7 @@ function draw() {
   g.save(); g.translate(sx, sy);
   g0M = g.getTransform();
   if (impactT > 0) { const z = 1 + .07 * impactT / .1; g.translate(impactX, impactY); g.scale(z, z); g.translate(-impactX, -impactY); }   // 重擊瞬間鏡頭往打擊點推近
+  if (BD.camera) { const c = BD.camera(); if (c) { g.translate(c.x, c.y); g.rotate(c.rot); g.scale(c.zoom, c.zoom); g.translate(-c.x, -c.y); } }   // Boss 檔案的鏡頭（例如劍鬼千刃：每斬一刀鏡頭晃一下、越來越近）
   const WM = g.getTransform(), bgR = { bx: -20 - Math.max(0, offX), by: -20, bw: VW + 40 + Math.max(0, offX) * 2, bh: VH + 40, band: null, snow: !BD.noSnow };   // 角色欣賞拉近鏡頭時 offX 會是負的
   drawBG(WM, bgR);
   const bottomW = SH / scale - offY;                     // 螢幕最下緣對應到的世界座標
