@@ -13,7 +13,7 @@ const LEVELS = [
     ]
   },
   {
-    id: 2, name: '過動兒', boss: 'blade-demon',
+    id: 2, name: '過動兒', boss: 'blade-demon', tier: 'extreme',   // tier: 'extreme'＝極難：主頁上這一格會有血紅色的火在燒（index.html）
     plats: [
       { x: 150, y: 600, w: 280 }, { x: 1010, y: 600, w: 280 },     // 一樓：躲居合用
       { x: 580, y: 465, w: 280 }                                   // 二樓（正中間）

@@ -173,9 +173,9 @@ Boss 用的還是原本的 `spark`／`flare`／`ring`／`glint`，不受影響�
 ## 檔案結構
 
 ```
-index.html             選關畫面（自動列出 levels.js 裡的每一關）
+index.html             選關畫面（自動列出 levels.js 裡的每一關；tier: 'extreme' 的關卡會有「極難」標籤和血紅色的火）
 game.html              遊戲頁面，網址 game.html?id=1 就是第 1 關
-levels.js              關卡表：每一關的 id、名字、要打哪隻 Boss、樓層位置
+levels.js              關卡表：每一關的 id、名字、要打哪隻 Boss、樓層位置、難度標記（tier）
 css/style.css          畫面樣式（按鈕、搖桿、角色卡…）
 js/core.js             核心：畫面大小、工具函式、音效、遊戲狀態、角色／Boss 登記表
 js/fxatlas.js          特效圖庫：常用小特效畫一次存在圖集、之後直接貼（SPRA、glowDot）
