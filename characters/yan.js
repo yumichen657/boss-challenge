@@ -155,9 +155,12 @@ function startTriple(t) {
   if (p.pend > 0) p.pend--;                                        // 完美閃避存的：一次用 1 次（＝刷三刀）
   else p.stk--;                                                    // 用 1 層燕返層數
   p.armed = false;                                                 // 一次閃避只換一輪（完美閃避另外算）
-  const ox = p.x + p.w / 2, oy = p.y + p.h / 2, cx = t.x + t.w / 2, sd = ox <= cx ? 1 : -1;
+  const ox = p.x + p.w / 2, oy = p.y + p.h / 2, cx = t.x + t.w / 2, cy = t.y + t.h / 2, sd = ox <= cx ? 1 : -1;
   const from = clampPt([cx - sd * (t.w / 2 + 50), oy]);            // 分身出現在 Boss 靠你這一邊的旁邊
-  p.clone = { id: ++shadeId, J: p.J, ox, oy, from, pos: from, segs: triSegs(t, from), i: 0, t: 0, wait: .04, mul, hit: [], trail: [] };
+  // 路線存成「相對 Boss 中心」的位置：Boss 移動的話，分身每一刀都跟著牠（不會斬空）
+  const rel = q => q && [q[0] - cx, q[1] - cy];
+  const segs = triSegs(t, from).map(g2 => ({ to: rel(g2.to), ctrl: rel(g2.ctrl), dur: g2.dur, dmg: g2.dmg, gap: g2.gap }));
+  p.clone = { id: ++shadeId, J: p.J, ox, oy, tg: t, from: rel(from), pos: from, segs, i: 0, t: 0, wait: .04, mul, trail: [], started: -1 };
   p.shades.forEach((S, i) => { const [hx, hy] = S.J.hip; p.shadeHits.push({ x: hx, y: hy - 6, delay: .12 + i * SHADE.gap, mul }); });   // 殘影一起衝過去
   p.shades = [];
   pRing(ox, oy, mul > 1 ? '255,214,107' : LIGHT); pRing(from[0], from[1], MAIN);
@@ -167,25 +170,27 @@ function startTriple(t) {
 }
 function updateClone(dt) {
   const p = player, C = p.clone; if (!C) return;
+  if (!allTargets().includes(C.tg)) { const t = nearTarget(); if (!t) { p.clone = null; return; } C.tg = t; }   // 目標不見了（分身散掉、Boss 換形態）→ 換最近的
+  const t = C.tg, cx = t.x + t.w / 2, cy = t.y + t.h / 2, abs = q => q && clampPt([cx + q[0], cy + q[1]]);
   if (C.wait > 0) { C.wait -= dt; return; }
-  const s = C.segs[C.i]; C.t += dt;
-  const u = EASE.out(clamp(C.t / s.dur, 0, 1)), pos = bez(C.from, s.ctrl, s.to, u);
-  C.pos = pos; C.trail.push(pos); if (C.trail.length > 5) C.trail.shift();
-  const box = { x: pos[0] - 33, y: pos[1] - 40, w: 66, h: 80 }, big = C.i === C.segs.length - 1;
-  if (s.dmg > 0) for (const t of allTargets()) {
-    if (C.hit.includes(t) || !overlap(box, t)) continue;
-    C.hit.push(t);
-    const hb = { x: clamp(pos[0] - 10, t.x, t.x + t.w - 20), y: clamp(pos[1] - 10, t.y, t.y + t.h - 20), w: 20, h: 20 };
-    hitTarget(t, Math.round(s.dmg * C.mul * 10) / 10, hb, false); hitFX(hb, big, t);
-  }
-  if (BD.slashHazards) BD.slashHazards(box);
-  if (C.t >= s.dur) {
-    const pts = []; for (let k = 0; k <= 10; k++) pts.push(bez(C.from, s.ctrl, s.to, k / 10));
-    p.slashes.push({ pts, life: .45, max: .45, w: big ? 7 : 4 });
-    pSpark(s.to[0], s.to[1], 6, LIGHT, 420, PI);
+  const s = C.segs[C.i], big = C.i === C.segs.length - 1;
+  // 每一刀「一出來就算打中」（使用者：「動畫出來就有傷害，不然一直空」）：不用等分身真的碰到 Boss
+  if (C.started !== C.i) {
+    C.started = C.i;
+    const hb = { x: cx - 10, y: cy - 10, w: 20, h: 20 };
+    if (s.dmg > 0) { hitTarget(t, Math.round(s.dmg * C.mul * 10) / 10, hb, false); hitFX(hb, big, t); }
     tone(560 + C.i * 90, .06, 'sawtooth', .04, 2.6);
-    C.from = s.to; C.i++; C.t = 0; C.wait = s.gap || 0; C.hit = [];
-    if (C.i >= C.segs.length) { p.clone = null; for (let k = 0; k < 6; k++) parts.push({ x: s.to[0] + rand(-14, 14), y: s.to[1] + rand(-24, 24), vx: rand(-60, 60), vy: rand(-90, -20), life: .4, max: .4, c: MAIN, r: rand(2, 4) }); }   // 斬完散成紫煙
+  }
+  C.t += dt;
+  const u = EASE.out(clamp(C.t / s.dur, 0, 1)), a = abs(C.from), b = abs(s.to), pos = bez(a, abs(s.ctrl), b, u);
+  C.pos = pos; C.trail.push(pos); if (C.trail.length > 5) C.trail.shift();
+  if (BD.slashHazards) BD.slashHazards({ x: pos[0] - 33, y: pos[1] - 40, w: 66, h: 80 });
+  if (C.t >= s.dur) {
+    const pts = []; for (let k = 0; k <= 10; k++) pts.push(bez(a, abs(s.ctrl), b, k / 10));
+    p.slashes.push({ pts, life: .45, max: .45, w: big ? 7 : 4 });
+    pSpark(b[0], b[1], 6, LIGHT, 420, PI);
+    C.from = s.to; C.i++; C.t = 0; C.wait = s.gap || 0;
+    if (C.i >= C.segs.length) { p.clone = null; for (let k = 0; k < 6; k++) parts.push({ x: b[0] + rand(-14, 14), y: b[1] + rand(-24, 24), vx: rand(-60, 60), vy: rand(-90, -20), life: .4, max: .4, c: MAIN, r: rand(2, 4) }); }   // 斬完散成紫煙
   }
 }
 
