@@ -132,6 +132,7 @@ function updatePlayer(dt) {
   p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt; p.jumpHold -= dt; p.dodgeT -= dt;
   if (pressed.jump) p.jumpBuf = .12;
   const C = TH();
+  if (C.atkDash && pressed.attack) pressed.dash = true;   // 攻擊鍵當閃避用的角色（玄燕：沒有普攻，閃避就會反擊）
   if (C.update) C.update(dt);                            // 角色自己的每格更新（例如技能回充）
   const ov = !!(C.override && C.override(dt));
   if (p.burstLock && !ov && !(typeof cut !== 'undefined' && cut)) { skillInv(BURST_END_INV); p.burstLock = false; }   // 奧義的動畫（角色接管移動）結束了 → 再 0.4 秒無敵

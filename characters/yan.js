@@ -2,11 +2,11 @@
 // 角色：玄燕（刺客・雙匕首）　難度高：血量只有 4 格；普攻很輕，傷害靠「閃避反擊」
 // 黑紫色配銀色；特效風格「影」（js/charfx.js 的 shadow）
 //
-// 沒有普攻（使用者：「把普攻拿掉、角色有機制」）：攻擊鍵＝燕返三斬（有反擊可以用的時候才會出手）
-// 閃避反擊「燕返三斬」：瞬間衝到 Boss 身邊（整個畫面都夠得到，飛在空中也是），三刀連成「之」字穿過牠。兩種方法可以用：
-//   ・完美閃避（攻擊擦過閃避的無敵幀）或「擦刃」兩次（劍鬼的血線從身邊很近的地方掃過、沒被斬到）→ 存 1 次「反擊」（最多 7 次，沒有時間限制）
-//     → 每按一下攻擊用 1 次＝刷三刀（例如劍鬼連衝四下、四次都完美閃避 → 存 4 次，按四下攻擊各刷三刀）
-//   ・有「燕返層數」時，閃避之後按攻擊 → 用掉 1 層（沒有時間限制）
+// 沒有普攻、也不用按攻擊（使用者：「刺客也能閃避直接造成效果，不要按普攻」）：攻擊鍵＝閃避，閃避本身就會觸發反擊
+// 閃避反擊「燕返三斬」：瞬間衝到 Boss 身邊（整個畫面都夠得到，飛在空中也是），三刀連成「之」字穿過牠。會自動放的時機：
+//   ・完美閃避（攻擊擦過閃避的無敵幀）或「擦刃」兩次（劍鬼的血線從身邊很近的地方掃過、沒被斬到）→ 馬上自動放一輪
+//     （Boss 無敵、還在斬上一輪的時候先存著，最多 7 次，可以放的時候一輪接一輪自動放）
+//   ・有「燕返層數」時，任何一次閃避結束 → 自動放一輪、用掉 1 層
 //   層數：技能＋1 層，最多 7 層；完美閃避不會讓時間變慢（玄燕專用）
 // 閃避的特殊機制「殘影」：每次閃避，起點留下一個紫色殘影（1.6 秒，最多 3 個）
 //   → 殘影還在的時候放燕返：每個殘影也會一起衝向 Boss 斬一刀（各 1，殺意中 ×1.6）＝先閃避幾次、再反擊，傷害更高
@@ -61,7 +61,7 @@ function drawDaggers(J, col) {
   const [bx, by] = J.bH, [ex, ey] = J.bE; let ux = ex - bx, uy = ey - by; const M = Math.hypot(ux, uy) || 1; ux /= M; uy /= M;   // 後手：反握，刀身沿著前臂往後
   knife(bx, by, ux * .85 + p.face * .15, uy * .85 + .15, 20, col, normal);
 }
-function counterReady() { const p = player; return p.pend > 0 || (p.armed && p.stk > 0); }   // 完美閃避存的反擊，或「有層數＋閃避過、還沒普攻」
+function counterReady() { const p = player; return p.pend > 0 || (p.armed && p.stk > 0); }   // 完美閃避存的反擊，或「有層數＋閃避過」
 function weaponGlow(J) {
   if (!counterReady()) return;                                   // 可以反擊：前手的匕首發紫光
   const [hx, hy] = J.aH, [tx, ty] = J.tip;
@@ -149,8 +149,9 @@ function triSegs(t) {
 }
 function startTriple(t) {
   const p = player, mul = p.killT > 0 ? KILL.mul : 1;
-  if (p.pend > 0) p.pend--;                                        // 完美閃避存的：按一下攻擊用 1 次（＝刷三刀），不會一次全部用完
-  else { p.stk--; p.armed = false; }                               // 用 1 層燕返層數
+  if (p.pend > 0) p.pend--;                                        // 完美閃避存的：一次用 1 次（＝刷三刀）
+  else p.stk--;                                                    // 用 1 層燕返層數
+  p.armed = false;                                                 // 一次閃避只換一輪（完美閃避另外算）
   // 先瞬間貼到 Boss 這一邊的下方（反擊要夠得到）
   const cx = t.x + t.w / 2, s = p.x + p.w / 2 <= cx ? 1 : -1;
   const sx = cx - s * (t.w / 2 + 50);
@@ -254,10 +255,10 @@ function updateYan(dt) {
   p.killT = Math.max(0, p.killT - dt);
   for (const L of p.slashes) { L.life -= dt; if (L.flash > 0) L.flash -= dt; }
   p.slashes = p.slashes.filter(L => L.life > 0);
-  // 閃避一開始：有層數的話，下一次按攻擊＝燕返三斬（沒有時間限制；先普攻的話就取消）
-  if (p.dashT > 0 && !p.wasDash && !p.path) { p.armed = true; if (p.stk > 0) parts.push({ cfx: 'cring', x: p.x + p.w / 2, y: p.y + p.h / 2, life: .3, max: .3, delay: 0, c: MAIN, rot: rand(0, TAU) }); }
+  // 閃避一開始：有層數的話，這次閃避結束就自動放燕返三斬
+  if (p.dashT > 0 && !p.wasDash && !p.path) { p.armed = p.stk > 0; if (p.stk > 0) parts.push({ cfx: 'cring', x: p.x + p.w / 2, y: p.y + p.h / 2, life: .3, max: .3, delay: 0, c: MAIN, rot: rand(0, TAU) }); }
+  const dashEnded = p.wasDash && p.dashT <= 0;
   p.wasDash = p.dashT > 0 && !p.path;
-  if (p.atk && p.atk.id !== 'yslash' && p.atk.id !== 'cast') p.armed = false;   // 閃避之後先出了普攻：這次閃避就不算了
   // 殘影：閃避一開始在起點留一個；時間到就消失
   if (p.dashT > 0 && !p.shadeDash && !p.path && p.J) {
     p.shades.push({ id: ++shadeId, J: p.J, life: SHADE.life });
@@ -277,10 +278,11 @@ function updateYan(dt) {
     noiseBurst(.05, .1, 3000); tone(700, .05, 'sawtooth', .04, 2);
   }
   p.shadeHits = p.shadeHits.filter(H => !H.done);
-  // 可以反擊時按攻擊 → 燕返三斬（閃避中按也可以，會直接接上）
-  if (counterReady() && pressed.attack && !p.path && p.hurtT <= 0) {
-    const t = nearTarget();                                       // 沒有普攻 → 燕返整個畫面都夠得到
-    if (t) { pressed.attack = false; startTriple(t); }
+  // 自動反擊：完美閃避存的馬上放（閃避中也會直接接上）；層數換的等這次閃避結束才放
+  const go = p.pend > 0 || (p.armed && p.stk > 0 && (dashEnded || p.dashT <= 0));
+  if (go && !p.path && p.hurtT <= 0 && state === 'play' && !(typeof cut !== 'undefined' && cut)) {
+    const t = nearTarget();                                       // 整個畫面都夠得到
+    if (t && !(t === boss && BD.immune && BD.immune(t))) startTriple(t);
   }
 }
 
@@ -288,7 +290,7 @@ CHARACTERS.yan = {
   name: '玄燕',
   fx: 'shadow',                                                  // 特效風格（js/charfx.js）：影
   tag: '紫・刺客（難）',
-  desc: '沒有普攻：完美閃避／擦刃存反擊，殘影一起斬',
+  desc: '沒有普攻：完美閃避／擦刃就自動反擊，殘影一起斬',
   main: MAIN, deep: DEEP,
   scarf: '#6d28d9', blade: `rgb(${SILVER})`,
   // 外觀（js/body.js）：黑紫色長外套（燕尾）、深色短髮、蒙面
@@ -305,8 +307,8 @@ CHARACTERS.yan = {
   },
   init(p) { p.path = null; p.slashes = []; p.armed = false; p.pend = 0; p.stk = 0; p.killT = 0; p.wasDash = false; p.shades = []; p.shadeHits = []; p.shadeDash = false; },
   onPerfectDodge: () => onPerfectDodge(), onGraze, noDodgeSlow: true,
-  noAtk: true,                                                   // 沒有普攻：攻擊鍵＝燕返（有反擊可以用的時候）
-  atkIcon: '<path d="M4 20L15 9"/><path d="M15 9l3-5 2 2-5 3"/><path d="M20 20L9 9"/><path d="M9 9L6 4 4 6l5 3"/>',                             // 完美閃避：不讓時間變慢（反擊要馬上接）
+  noAtk: true, atkDash: true,                                    // 沒有普攻：攻擊鍵＝閃避（閃避就會自動反擊）
+  atkIcon: '<path d="M4 8h9M2 12h12M4 16h9M15 6l6 6-6 6"/>',                             // 完美閃避：不讓時間變慢（反擊要馬上接）
   update: updateYan,
   override(dt) {                                                 // 斬擊路線中由角色自己控制位置（可以穿過 Boss 的身體）
     const p = player;
