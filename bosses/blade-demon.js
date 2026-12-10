@@ -589,22 +589,34 @@ const WEB = { pitch: 250, focal: 520, tele: [.9, .8], gap: [1.0, .85], sd: .1 };
 function webLines(px, seed, dense) {
   const R = srng(seed), out = [], fx0 = px + (R() - .5) * 40, fy = GROUND - WEB.focal;
   const side = R() < .5 ? -1 : 1, fx2 = px + side * (260 + R() * 120), fy2 = GROUND - WEB.focal - 60 - R() * 80;
-  for (let k = -6; k <= 6; k++) {
+  // 順序＝畫出來的順序（漸進）：你腳下那一條最先 → 兩邊的縫隙邊界 → 越來越外面；X 的第二條、高處的橫線穿插在中間
+  const order = [0]; for (let k = 1; k <= 6; k++) { const sg = R() < .5 ? 1 : -1; order.push(sg * k, -sg * k); }
+  const extra = [];
+  for (const k of order) {
     const xg = px + k * WEB.pitch + (k ? (R() - .5) * 40 : 0);
     if (xg < -60 || xg > VW + 60) continue;
-    const thru = (x, y) => { const a = Math.atan2(GROUND - 1 - y, xg - x); out.push(lineThrough(xg, GROUND - 1, a)); };
+    const thru = (x, y, to = out) => { const a = Math.atan2(GROUND - 1 - y, xg - x); to.push(lineThrough(xg, GROUND - 1, a)); };
     if (Math.abs(k) <= 2) thru(fx0, fy);                                   // 中間：從你頭頂上的同一點炸開
     else thru(xg + (R() - .5) * 2 * WEB.focal * .6, fy - R() * 120);        // 外面：隨機的陡線
-    if (dense && Math.abs(xg - fx2) < WEB.focal * .75) thru(fx2, fy2);    // 交錯成 X
-    else if (dense) thru(xg - (xg - px) * .35, fy - 80);
+    if (dense && Math.abs(xg - fx2) < WEB.focal * .75) thru(fx2, fy2, extra);   // 交錯成 X
+    else if (dense) thru(xg - (xg - px) * .35, fy - 80, extra);
   }
-  return out;
+  // 高處兩條橫線（離地 430、620：地上跳不到；像影片裡網的橫線）
+  const hz = [[-20, GROUND - 430, VW + 20, GROUND - 430], [VW + 20, GROUND - 620, -20, GROUND - 620]];
+  out.splice(3, 0, hz[0]); out.splice(7, 0, hz[1]);
+  return out.concat(extra);
 }
 // 一輪血網：t 秒時以你當時的位置畫網，tele 秒後整張同時斬下（刀光 0.1 秒掃過）
+// 漸進（使用者 2026-12-11 給的影片：線一條接一條很快畫出來，網慢慢織成）：第一條（你腳下那條）馬上畫，
+//   之後每條隔一點點時間接著畫（全部在 tele−0.42 秒內畫完），每條 0.1 秒從一端長到另一端；斬還是整張同時斬（只有一個時間點）
+function webSpawn(px, seed, dense, tele) {
+  const L = webLines(px, seed, dense), B = Math.max(.15, Math.min(.45, tele - .42));
+  L.forEach((l, i) => bline(...l, i * B / Math.max(1, L.length - 1), .1, tele, WEB.sd));
+}
 function webEv(ev, t, tele, dense, seed) {
   ev.push([t, () => {
     const px = clamp(pcx(), 40, VW - 40);
-    webLines(px, seed, dense).forEach(L => bline(...L, 0, .15, tele, WEB.sd));
+    webSpawn(px, seed, dense, tele);
     fx({ type: 'webmark', x: px, y: GROUND - WEB.focal, max: tele });
     tone(1600, .3, 'triangle', .05, 2); SFX.blink();
   }]);
@@ -650,6 +662,7 @@ const LINE_EV = {
   // 狂刃・血網：飛到你頭頂上方 → 3 輪血網，每輪都重新對準你（第二階段交錯成 X、前搖更短）
   web({ p2, seed }) {
     const ev = [[0, BX.to(VW / 2, 200, 'rain')]], i2 = p2 ? 1 : 0;
+    ev.push([.3, CX.bg('black', 2 * WEB.gap[i2] + WEB.tele[i2] + .25)]);   // 網織起來的時候畫面變黑（像影片），斬完最後一輪再亮回來
     for (let r = 0; r < 3; r++) webEv(ev, .35 + r * WEB.gap[i2], WEB.tele[i2], p2, seed + r * 7919);
     return ev;
   },
@@ -810,7 +823,7 @@ function skyAttack(a) {
     // 血輪：一道大圓弧、最低點貼著你腳邊的地面，刀光從劍鬼那一邊沿著弧掃過來 → 在最低點附近跳、旁邊一點跳高、再遠就在頭頂（別跳）
     // 血網一輪（以前是一道月輪）：以你為中心的網，0.85 秒後整張斬下 → 走到縫隙
     const px = clamp(pcx(), 40, VW - 40);
-    webLines(px, Math.floor(Math.random() * 1e9), true).forEach(L => bline(...L, 0, .15, .85, WEB.sd));
+    webSpawn(px, Math.floor(Math.random() * 1e9), true, .85);
     fx({ type: 'webmark', x: px, y: GROUND - WEB.focal, max: .85 });
     b.lpose = 'rain'; setBoss('sky_rec', 1.25); SFX.blink();
   }
