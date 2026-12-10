@@ -68,6 +68,7 @@ const PERF = (() => {
     const bx = boss.x + boss.w / 2, q = player.x + player.w / 2;
     keys.left = q > bx + 110; keys.right = q < bx - 110;
     const r = Math.random(); if (r < .08) pressed.attack = true; else if (r < .1) pressed.jump = true; else if (r < .115) pressed.dash = true;
+    if (TH().noAtk) keys.attack = Math.sin(now / 450) > .2;   // 沒有普攻的角色（岩鐵）：攻擊鍵要按住才會格擋 → 一下按住、一下放開（會放震波）
     const el = now - B.start;
     box.innerHTML = `效能測試（${{ prof: '分項計時', nospr: '舊畫法對照', '2d': '約 15 秒' }[BENCH] || BENCH}）… 還有 ${Math.max(0, Math.ceil((B.warm + B.len - el) / 1000))} 秒，不用操作`;
     if (BENCH === 'prof') {                                   // 分項計時：這一幀每一項花多少（T、drawSum 每幀清掉）

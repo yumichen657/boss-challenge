@@ -144,7 +144,7 @@ function updatePlayer(dt) {
   } else {
     let dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), mag = 1;
     if (stickId !== null && Math.abs(stickX) > .22) { dir = Math.sign(stickX); mag = Math.min(1, .35 + (Math.abs(stickX) - .22) / .5); }   // 搖桿推越多跑越快
-    if ((p.atk || p.guard) && p.ground) p.vx *= Math.exp(-dt * 16);   // 地面普攻（或格擋）時站穩，不能邊跑邊砍（往前踏步另外算）
+    if ((p.atk || p.guard) && p.ground) { p.vx *= Math.exp(-dt * 16); if (p.guard && dir) p.face = dir; }   // 地面普攻（或格擋）時站穩，不能邊跑邊砍（往前踏步另外算）；格擋時可以轉身（擋另一邊來的攻擊）
     else if (p.hurtT <= 0) {
       p.vx += (dir * RUN * (TH().speed || 1) * mag - p.vx) * Math.min(1, dt * (p.ground ? 22 : 10));   // 加速、減速有一點慣性；speed＝角色的移動速度倍率（重劍士比較慢）
       if (dir && !p.atk) p.face = dir;
@@ -157,7 +157,7 @@ function updatePlayer(dt) {
     updateAir(p, dt);                                    // 空戰關卡：上升氣流
     if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.dodgeT = DODGE_INV; p.dodgeSrc = 'dash'; p.dodged = false; SFX.dash(); }
     if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { skillInv(BURST_INV); p.burstLock = true; if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
-    if (!p.atk && pressed.attack && p.atkCd <= 0) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬
+    if (!p.atk && pressed.attack && p.atkCd <= 0 && !C.noAtk) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬（noAtk：沒有普攻的角色，攻擊鍵由角色自己處理）
   }
   updateAttack(dt);
   const prevB = p.y + p.h;

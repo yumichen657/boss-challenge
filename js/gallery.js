@@ -34,7 +34,7 @@ function fill() {
   $('.vp-name').textContent = C.name;
   $('.vp-tag').textContent = C.tag;
   const n = Object.keys((C.atks) || ATKS).filter(k => /^n\d$/.test(k)).length;
-  $('.vp-stats').innerHTML = `<span>血量 ${C.maxHp || 8}</span><span>速度 ${Math.round((C.speed || 1) * 100)}%</span><span>普攻 ${n} 段</span>`;
+  $('.vp-stats').innerHTML = `<span>血量 ${C.maxHp || 8}</span><span>速度 ${Math.round((C.speed || 1) * 100)}%</span><span>${C.noAtk ? '沒有普攻' : '普攻 ' + n + ' 段'}</span>`;
   $('.vp-desc').innerHTML = C.desc;                          // 角色檔案裡的介紹（自己寫的文字，含 <br>）
   $('[data-act=model]').hidden = !(window.M3D && M3D.has && M3D.has(charId));
   $('.vp-tip').textContent = isTouch ? '奧義能量會自己補滿・打木樁試試看' : '奧義能量會自己補滿・Q 放奧義・E 技能';
@@ -106,7 +106,7 @@ const mq = s => mv.querySelector(s);
 const LABEL = { n1: '普攻第 1 段', n2: '普攻第 2 段', n3: '普攻第 3 段', n4: '普攻第 4 段', n5: '普攻第 5 段', air: '空中攻擊', cast: '施放技能', sky: '奧義', fl: '連刺' };
 function moveList(id) {
   const C = CHARACTERS[id], A = C.atks || ATKS, list = [{ name: '站姿', keys: null }];
-  for (const k in A) { const keys = (A[k].keys || []).filter(x => POSES[x[1]]); if (keys.length) list.push({ name: LABEL[k] || k, keys }); }
+  for (const k in A) { if (C.noAtk && /^(n\d|air)$/.test(k)) continue; const keys = (A[k].keys || []).filter(x => POSES[x[1]]); if (keys.length) list.push({ name: LABEL[k] || k, keys }); }
   list.push({ name: '跳躍', keys: [[.25, 'jump', 'out'], [.55, 'fall', 'io']] });
   list.push({ name: '衝刺', keys: [[.12, 'dash', 'out'], [.45, 'dash', 'lin']] });
   return list;

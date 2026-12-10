@@ -12,6 +12,7 @@ document.title = LEVEL.name;
 try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.getItem('fg-char'); } catch (e) {}
 
 const eIcon = document.querySelector('#eBtn .i1'), eIconDefault = eIcon.innerHTML;
+const aIcon = document.querySelector('.b.atk svg'), aIconDefault = aIcon ? aIcon.innerHTML : '';
 var enemySlowT = 0, enemySlowK = 1;                     // 敵人（Boss 和牠的攻擊）變慢：剩幾秒、速度倍率（var：角色檔案用 window.enemySlowT 設定）
 function startGame() {
   qualityReset();
@@ -31,6 +32,7 @@ function startGame() {
   if (window.SPR && SPR.ready()) SPR.onCharChange(charId);   // 精靈圖角色：骨架長度跟著模型                     // 3D 模型：2D 骨架長度跟著換
   BONE.sw = C.swLen || 48;                                       // 武器長度（重劍比較長）
   eIcon.innerHTML = (C.skill && C.skill.icon) || eIconDefault;   // 技能鍵的圖示（角色可以自己換）
+  if (aIcon) aIcon.innerHTML = C.atkIcon || aIconDefault;          // 攻擊鍵的圖示：沒有普攻的角色換成自己的機制（岩鐵＝格擋、玄燕＝燕返）
   const bs = document.body.style; bs.setProperty('--bc', C.burstColor); bs.setProperty('--bi1', C.burstIn[0]); bs.setProperty('--bi2', C.burstIn[1]);
   setTimeout(measureBtns, 60);
   boss = BD.create();

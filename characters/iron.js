@@ -2,19 +2,20 @@
 // 角色：岩鐵（重劍士）
 // 橘色特效；武器是雙手大劍。慢、痛、硬：血量 12（其他人 8），移動速度 ×0.88
 //
-// 普攻三段：橫掃（2）→ 上撩（2，往上打得很高，打空中的敵人）→ 蓄力下砸（4，霸體＋往前的震地波 1）
-// 空中攻擊：大劍朝下往下砸
-// 技能「格擋」：按住舉劍擋（最多 1.6 秒），擋住正面的攻擊；
-//   按下的頭 0.22 秒內被打中＝「完美格擋」：慢動作、打碎附近的攻擊物、往前送出一道反擊劍氣（3），而且技能不用冷卻
-//   一般格擋：擋下不扣血，但會被往後推一點；每擋一下存 1 點「反擊」，格擋結束（放開、時間到、出手攻擊）時
-//     往前送出一道反擊劍氣：傷害＝1＋擋下的次數（最多 4）；放開後冷卻 2.5 秒
-//   完美格擋的反擊：傷害 3，劍氣比一般格擋的大（完美格擋只會發生在剛按下的時候，所以前面不會有一般格擋）
+// 沒有普攻（使用者：「把普攻拿掉、角色有機制」）：傷害全部來自格擋 → 攻擊鍵和技能鍵都是「格擋」（按住舉劍）
+//   → 想打傷害就要去擋 Boss 的攻擊：躲招＝輸出
+// 技能「格擋」：按住舉劍擋（最多 1.6 秒），擋住正面的攻擊（劍鬼的血線也擋得住）；
+//   按下的頭 0.22 秒內被打中＝「完美格擋」：慢動作、打碎附近的攻擊物、立刻放出全畫面震波（4），而且技能不用冷卻
+//   一般格擋：擋下不扣血，但會被往後推一點；每擋一下存 1 層「震」（最多 4 層），格擋結束（放開、時間到）時
+//     放出全畫面震波：傷害＝2＋2×層數（擋 1 下 4、擋 4 下 10）；沒擋到東西就沒有震波；放開後冷卻 2.5 秒
+//   全畫面震波：從岩鐵身上往外擴散，整個畫面的敵人都打得到（飛在空中的 Boss 也是），不會打碎攻擊物
 // 奧義「山崩」：天上掉下一把巨劍砸向最近的敵人（落下途中碰到 5，落地爆炸再 5），正中間冒出一根大石柱（3），兩邊一路冒出石柱（每根 2）
 // 霸體：第三段下砸被打中照樣扣血，但招式不會被打斷
 // =====================================================================
 (() => {
 const MAIN = '251,146,60', LIGHT = '254,215,170', WHITE = '255,255,255', ROCK = '120,90,70';
 const GUARD = { max: 1.6, perfect: .22, cd: 2.5, push: 160 };
+const SHOCK = { base: 2, per: 2, maxStack: 4, perfect: 4 };     // 震波傷害：一般＝2＋2×層數（最多 4 層），完美格擋＝4
 
 // ---- 姿勢（雙手握大劍：後手也伸到劍柄附近）----
 Object.assign(POSES, {
@@ -76,17 +77,21 @@ function shoot(kind) {
     for (let i = 0; i < 6; i++) parts.push({ x: x + rand(-20, 20), y: gy, vx: p.face * rand(60, 260), vy: rand(-420, -200), life: .6, max: .6, c: ROCK, r: rand(2.5, 5), grav: 1 });
   } else if (kind === 'plunge') { p.vy = 1100; }             // 空中攻擊：往下砸
 }
-function counterSlash(dmg = 3, size = 1) {                   // 格擋的反擊：往前送出一道很寬的橘色劍氣（size：大小）
-  const p = player;
-  p.waves.push({ type: 'slash', x: p.x + p.w / 2 + p.face * 30, y: p.y + p.h / 2 - 6, dir: p.face, life: .45, max: .45, dmg, size, hit: [] });
-  tone(520 + dmg * 60, .14, 'sawtooth', .06, .6); shake = Math.max(shake, 4 + dmg);
+function shockwave(dmg, big) {                              // 全畫面震波：傷害立刻打到整個畫面的敵人，畫面上是一圈一圈往外擴散的橘光＋地面碎石
+  const p = player, x = p.x + p.w / 2, y = p.y + p.h / 2;
+  hitAll({ hit: [], dmg }, { x: -200, y: -600, w: VW + 400, h: GROUND + 600 });
+  p.waves.push({ type: 'shock', x, y, life: .6, max: .6, dmg, big, hit: [] });
+  shake = Math.max(shake, big ? 16 : 8 + dmg); SFX.slam(); tone(70 + dmg * 8, .5, 'sawtooth', .12, .5); noiseBurst(.3, .2, 700);
+  pFlare(x, y, big ? 260 : 180, MAIN, .3); for (let i = 0; i < 3; i++) pRing(x, y, i ? MAIN : WHITE, i * .07);
+  for (let i = 0; i < 14; i++) { const gx = rand(20, VW - 20); parts.push({ x: gx, y: GROUND, vx: rand(-40, 40), vy: rand(-520, -220), life: .7, max: .7, c: ROCK, r: rand(2.5, 5), grav: 1 }); }
+  texts.push({ x, y: p.y - 30, t: .8, m: .8, s: `震 ${dmg}`, col: LIGHT, big });
 }
 function updateWaves(dt) {
   const p = player;
   for (const w of p.waves) {
     w.life -= dt;
     if (w.type === 'quake') { w.x += w.dir * 560 * dt; hitAll(w, { x: w.x - 22, y: w.y - 44, w: 44, h: 44 }); if (Math.random() < .7) parts.push({ x: w.x + rand(-10, 10), y: w.y, vx: rand(-40, 40), vy: rand(-260, -120), life: .4, max: .4, c: ROCK, r: rand(2, 4), grav: 1 }); }
-    else if (w.type === 'slash') { const z = w.size || 1; w.x += w.dir * 950 * dt; hitAll(w, { x: w.x - 30 * z, y: w.y - 60 * z, w: 60 * z, h: 120 * z }); }
+    else if (w.type === 'shock') { /* 傷害在放出來那一下就算了，這裡只是畫面 */ }
     else if (w.type === 'pillar') {                          // 奧義的石柱：時間到才冒出來
       if (w.delay > 0) { w.delay -= dt; w.life = w.max; continue; }
       if (!w.up) { w.up = true; shake = Math.max(shake, 5); dust(w.x, GROUND, 6); tone(90, .2, 'sine', .15, .5); }
@@ -120,11 +125,11 @@ function drawWaves() {
       g.fillStyle = `rgba(${MAIN},${.45 * k})`; g.beginPath(); g.ellipse(w.x, w.y - 6, 36, 14, 0, 0, TAU); g.fill();
       g.fillStyle = `rgba(90,62,45,${k})`;
       for (let i = -2; i <= 2; i++) { const x = w.x + i * 11, h = 26 - Math.abs(i) * 7; g.beginPath(); g.moveTo(x - 6, w.y); g.lineTo(x, w.y - h); g.lineTo(x + 6, w.y); g.fill(); }
-    } else if (w.type === 'slash') {                         // 反擊劍氣：一道很寬的橘色月牙
-      const z = w.size || 1; g.save(); g.translate(w.x, w.y); g.scale(w.dir * z, z); g.globalAlpha = Math.min(1, k * 1.5);
-      g.fillStyle = `rgba(${MAIN},.4)`; g.beginPath(); g.arc(-30, 0, 70, -1.2, 1.2); g.arc(-48, 0, 62, 1.1, -1.1, true); g.closePath(); g.fill();
-      g.fillStyle = `rgb(${LIGHT})`; g.beginPath(); g.arc(-30, 0, 62, -1.1, 1.1); g.arc(-42, 0, 56, 1.0, -1.0, true); g.closePath(); g.fill();
-      g.restore();
+    } else if (w.type === 'shock') {                         // 全畫面震波：三圈往外擴散到整個畫面的橘色光環＋地面一條亮線
+      const u = 1 - k, R = 40 + u * 1600;
+      g.lineWidth = w.big ? 10 : 7;
+      for (let i = 0; i < 3; i++) { const r = R - i * 70; if (r <= 0) continue; g.strokeStyle = `rgba(${i ? MAIN : LIGHT},${(.75 - i * .2) * k})`; g.beginPath(); g.arc(w.x, w.y, r, 0, TAU); g.stroke(); }
+      g.fillStyle = `rgba(${MAIN},${.5 * k})`; g.fillRect(w.x - R, GROUND - 3, R * 2, 6);
     } else if (w.type === 'pillar' && w.delay <= 0) {        // 石柱：從地面冒出來，再慢慢沉回去
       const up = EASE.out(clamp((w.max - w.life) / .12, 0, 1)) * Math.min(1, w.life / .25), h = 150 * up;
       g.fillStyle = '#5b4636'; g.beginPath(); g.moveTo(w.x - 24, GROUND); g.lineTo(w.x - 16, GROUND - h); g.lineTo(w.x, GROUND - h - 18 * up); g.lineTo(w.x + 16, GROUND - h); g.lineTo(w.x + 24, GROUND); g.closePath(); g.fill();
@@ -152,7 +157,7 @@ function guardEnd() {
   const p = player, G = p.guard; if (!G) return;
   if (!G.perfect) {
     p.charges = 0; p.chargeT = 0;                            // 完美格擋過：不用冷卻
-    if (G.blocked > 0) counterSlash(Math.min(4, 1 + G.blocked), .75);   // 一般格擋結束：擋下幾次就反擊多重
+    if (G.blocked > 0) shockwave(SHOCK.base + SHOCK.per * Math.min(SHOCK.maxStack, G.blocked));   // 一般格擋結束：擋下幾次（層數）震波就多痛
   }
   p.guard = null;
 }
@@ -167,7 +172,7 @@ function onHurt(dmg, fromX) {
     pFlare(x, y, 180, MAIN, .3); pFlare(x, y, 90, WHITE, .2); pSpark(x, y, 28, LIGHT, 900, PI);
     for (let i = 0; i < 3; i++) pRing(x, y, i ? MAIN : WHITE, i * .07);
     if (BD.slashHazards) BD.slashHazards({ x: px - 140, y: p.y - 110, w: 280, h: 220 });   // 打碎身邊的攻擊物
-    counterSlash(3, 1.15);                                    // 完美格擋：大反擊
+    shockwave(SHOCK.perfect, true);                           // 完美格擋：立刻放全畫面震波
     tone(1800, .1, 'square', .06, .6); tone(900, .25, 'triangle', .08, .5); shake = Math.max(shake, 10);
     p.charges = 1; p.mp = Math.min(100, p.mp + 15);
     guardEnd();
@@ -175,7 +180,7 @@ function onHurt(dmg, fromX) {
     p.inv = .35; p.vx = -p.face * GUARD.push; G.t += .35; G.blocked++;   // 存 1 點反擊（格擋結束時放出去）
     const x = px + p.face * 20, y = p.y + p.h * .4;
     pSpark(x, y, 12, LIGHT, 500, .8, p.face > 0 ? PI : 0); pFlare(x, y, 70, MAIN, .15);
-    texts.push({ x, y: p.y - 12, t: .6, m: .6, s: `格擋 ×${G.blocked}`, col: LIGHT });
+    texts.push({ x, y: p.y - 12, t: .6, m: .6, s: `震 ×${Math.min(SHOCK.maxStack, G.blocked)}`, col: LIGHT });
     tone(700, .08, 'square', .05, .5); shake = Math.max(shake, 5);
   }
   return true;
@@ -203,6 +208,10 @@ function updateIron(dt) {
   const p = player;
   if (p.char !== 'iron') return;
   const S = CHARACTERS.iron.skill;
+  // 攻擊鍵也是格擋：按住舉劍、放開收劍（沒有普攻）
+  if (keys.attack && !p.guard && !p.atkGuard && p.charges > 0 && state === 'play' && !cut && p.hurtT <= 0) { guardPress(); p.atkGuard = true; }
+  if (p.atkGuard && !keys.attack) { p.atkGuard = false; if (p.guard) guardEnd(); }
+  if (!p.guard && !keys.attack) p.atkGuard = false;
   if (p.guard) {
     p.guard.t += dt;
     if (p.atk) guardEnd();                                   // 出手攻擊就收起格擋
@@ -228,19 +237,21 @@ CHARACTERS.iron = {
   name: '岩鐵',
   fx: 'stone',                                                     // 特效風格（js/charfx.js）
   tag: '橘・重劍格擋',
-  desc: '可以格擋，很酷',
+  desc: '沒有普攻：擋下攻擊放出全畫面震波',
   main: MAIN, deep: '124,45,18',
   scarf: '#c2410c', blade: '#e7e5e4',
   look: { hair: '#2b211b', hairStyle: 'short', coat: '#7c2d12', coat2: '#fb923c', trim: '#fde68a', pants: '#292524', boots: '#1c1917', belt: '#57534e', eye: '#9a3412', tails: 6 },
   maxHp: 12, speed: .88, swLen: 62,
   atks: IATKS, atkSfx, shoot, drawWeapon: drawGreatsword, weaponGlow, guardPose: 'gsGuard', onHurt,
+  noAtk: true,                                                     // 沒有普攻：攻擊鍵＝格擋
+  atkIcon: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 7v10"/>',
   burstColor: LIGHT, burstIn: [MAIN, '124,45,18'],
   skill: {
     hold: true, cap: 1, cd: GUARD.cd, range: 0, ahead: 0,
     icon: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 7v10"/>',
     press: guardPress, release: guardEnd, cast() {}
   },
-  init(p) { p.waves = []; p.guard = null; },
+  init(p) { p.waves = []; p.guard = null; p.atkGuard = false; },
   update: updateIron,
   drawWorld,
   burst: ironBurst

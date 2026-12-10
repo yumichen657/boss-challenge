@@ -77,7 +77,10 @@ const P2 = () => boss.phase === 2;
 // 受傷：第二階段（含天斬、狂暴）每一下多扣 1 點（一般 2 點、居合和見切反擊 3 點）
 const hurt = (d, x) => hurtPlayer(d + (boss && boss.phase === 2 ? 1 : 0), x);
 // 血線（斬浪、血月）：閃避的無敵幀擋不掉（技能、奧義的無敵還是有用）→ 只能靠走位躲
-function hurtLine(d, x) { const P = player, d0 = P.dodgeT; if (P.dodgeSrc === 'dash') P.dodgeT = 0; const h0 = hitsTaken; hurt(d, x); if (hitsTaken === h0) P.dodgeT = d0; }
+function hurtLine(d, x) { const P = player, d0 = P.dodgeT; if (P.dodgeSrc === 'dash') P.dodgeT = 0; const h0 = hitsTaken; hurt(d, x); if (hitsTaken === h0) P.dodgeT = d0; return hitsTaken !== h0; }
+// 擦刃：刀光從身邊很近的地方掃過（比會痛的範圍再外面 45 以內）、這條線又沒斬到你 → 這條線斬完時通知角色（玄燕：算一次完美閃避）
+const GRAZE = 45;
+function grazeEnd(h) { if (h.gz && !h.hitP && !h.gzDone) { h.gzDone = true; const C = TH(); if (C.onGraze && state === 'play') C.onGraze(); } }
 const sp = () => P2() ? .8 : 1;
 // 預判：瞄準主角「過一下子之後」會在的位置（依照主角現在的速度）
 function lead(t) { return [clamp(pcx() + player.vx * t, 30, VW - 30), clamp(pcy() + (player.ground ? 0 : player.vy * t * .5), 60, GROUND - 20)]; }
@@ -396,13 +399,16 @@ function updateBline(h, dt) {
     if (h.lite) for (let i = 0; i < 3; i++) { const u = Math.random(); shatter(h.x0 + (h.x1 - h.x0) * u, h.y0 + (h.y1 - h.y0) * u, 2, '255,60,80'); }   // 千刃：斬過去會噴出紅色碎片
   }
   if (h.c > h.tS + h.sd + .4) { h.dead = true; return; }
-  if (h.c < h.tS || h.c > h.tS + h.sd + .02) return;
+  if (h.c > h.tS + h.sd + .02) { grazeEnd(h); return; }
+  if (h.c < h.tS) return;
   // 刀鋒的位置 head（沿線的距離），head 後面 BL.act 這一段會痛
   const u = clamp((h.c - h.tS) / h.sd, 0, 1), head = u * h.len, from = Math.max(0, head - BL.act);
   const dx = (h.x1 - h.x0) / h.len, dy = (h.y1 - h.y0) / h.len, r = BL.hw, P = player;
+  const gr = r - 4 + GRAZE;
   for (let d = from; d <= head; d += 10) {
     const x = h.x0 + dx * d, y = h.y0 + dy * d;
-    if (x > P.x - r + 4 && x < P.x + P.w + r - 4 && y > P.y - r + 4 && y < P.y + P.h + r - 4) { hurtLine(1, x); break; }
+    if (x > P.x - r + 4 && x < P.x + P.w + r - 4 && y > P.y - r + 4 && y < P.y + P.h + r - 4) { if (hurtLine(1, x)) h.hitP = true; break; }
+    if (!h.gz && x > P.x - gr && x < P.x + P.w + gr && y > P.y - gr && y < P.y + P.h + gr) h.gz = true;
   }
   if (Math.random() < dt * 60) { const x = h.x0 + dx * head, y = h.y0 + dy * head; parts.push({ spark: true, x, y, vx: rand(-200, 200), vy: rand(-200, 200), drag: 5, gv: 0, life: .2, max: .2, c: RED, w: 1.6 }); }
 }
@@ -725,13 +731,15 @@ function updateMoon(h, dt) {
   h.c += dt;
   if (!h.cut && h.c >= h.tS) { h.cut = true; SFX.slash(); tone(120, .3, 'sawtooth', .12, .4); }
   if (h.c > h.tS + h.sd + .45) { h.dead = true; return; }
-  if (h.c < h.tS || h.c > h.tS + h.sd + .1) return;
+  if (h.c > h.tS + h.sd + .1) { grazeEnd(h); return; }
+  if (h.c < h.tS) return;
   const u = clamp((h.c - h.tS) / h.sd, 0, 1), head = h.a0 + (h.a1 - h.a0) * u, dir = Math.sign(h.a1 - h.a0), P = player;
   const pts = [[P.x, P.y], [P.x + P.w, P.y], [P.x, P.y + P.h], [P.x + P.w, P.y + P.h], [P.x + P.w / 2, P.y + P.h / 2], [P.x + P.w / 2, P.y], [P.x + P.w / 2, P.y + P.h], [P.x, P.y + P.h / 2], [P.x + P.w, P.y + P.h / 2]];
   for (const [x, y] of pts) {
-    if (Math.abs(Math.hypot(x - h.cx, y - h.cy) - h.R) > h.hw) continue;
+    const off = Math.abs(Math.hypot(x - h.cx, y - h.cy) - h.R);
+    if (off > h.hw + GRAZE) continue;
     const rel = angDiff(Math.atan2(y - h.cy, x - h.cx), head) * dir;     // 在刀鋒後面多遠（負的＝已經掃過）
-    if (rel <= .05 && rel >= -h.tail) { hurtLine(1, x); break; }
+    if (rel <= .05 && rel >= -h.tail) { if (off > h.hw) { h.gz = true; continue; } if (hurtLine(1, x)) h.hitP = true; break; }
   }
 }
 function drawMoon(h) {
