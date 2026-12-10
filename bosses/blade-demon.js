@@ -69,7 +69,7 @@ const REC_POSE = { tele: 'recTele', dash: 'recDash', guard: 'recGuard', rain: 'r
 
 function create() { return base(); }
 function base() {
-  return { x: 1100, y: GROUND - 150, w: 60, h: 150, vx: 0, vy: 0, face: -1, hp: 240, maxHp: 240, phase: 1,   // 極難：血量 240
+  return { x: 1100, y: GROUND - 150, w: 60, h: 150, vx: 0, vy: 0, face: -1, hp: 240, maxHp: 150, phase: 1,   // 極難：血量 240
    
     st: 'intro', t: 1.2, tMax: 1.2, flash: 0, last: '', shakeX: 0, alpha: 1, pose: Object.assign({}, BP.idle), ph: 0, sky: null };
 }
