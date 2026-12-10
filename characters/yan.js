@@ -7,6 +7,8 @@
 //   ・完美閃避（攻擊擦過閃避的無敵幀）或「擦刃」兩次（劍鬼的血線從身邊很近的地方掃過、沒被斬到）→ 馬上自動放一輪
 //     （Boss 無敵、還在斬上一輪的時候先存著，最多 7 次，可以放的時候一輪接一輪自動放）
 //   ・有「燕返層數」時，任何一次閃避結束 → 自動放一輪、用掉 1 層
+//   斬完第三刀之後瞬間落到 Boss 斬出去那一邊、離牠 260 的地上，再無敵 0.45 秒（以前會掉在 Boss 身上吃到下一招；
+//   試過「返回閃避的位置」反而更容易被打：那裡正是 Boss 攻擊瞄準的地方）
 //   層數：技能＋1 層，最多 7 層；完美閃避不會讓時間變慢（玄燕專用）
 // 閃避的特殊機制「殘影」：每次閃避，起點留下一個紫色殘影（1.6 秒，最多 3 個）
 //   → 殘影還在的時候放燕返：每個殘影也會一起衝向 Boss 斬一刀（各 1，殺意中 ×1.6）＝先閃避幾次、再反擊，傷害更高
@@ -24,7 +26,8 @@ const KILL = { cd: 10, time: 8, mul: 1.6 };                                  // 
 const STK_MAX = 7;                                                           // 燕返層數最多 5 層
 const PEND = { max: 7 };                                                     // 完美閃避存的反擊：最多 5 次，沒有時間限制（存到你按攻擊為止）
 const STAR = { dmg: [2, 2, 2, 2, 6] };
-const SHADE = { life: 1.6, max: 3, dmg: 1, gap: .07 };              // 殘影：留 1.6 秒、最多 3 個，燕返時各斬一刀 1
+const LAND = { gap: 260 };                                           // 斬完落在 Boss 斬出去那一邊、離牠 260 的地上
+const SHADE = { life: 1.6, max: 3, dmg: 1, gap: .07, after: .45 };   // 殘影：留 1.6 秒、最多 3 個，燕返時各斬一刀 1；after：燕返落地後再無敵 0.45 秒
 const SILS = new Map(); let shadeId = 0;                              // 殘影的剪影圖（不放在 player 身上：錄影工具存檔時不能有畫布）
 
 // ---- 普攻：雙匕首四段（很輕）----
@@ -111,14 +114,14 @@ function updatePath(dt) {
   if (s.dmg > 0) for (const t of allTargets()) {                  // dmg 0＝只是移動到下一刀的起點（不打、不留斬痕）
     if (P.hit.includes(t) || !overlap(box, t)) continue;
     P.hit.push(t);
-    const hb = { x: clamp(p.x, t.x, t.x + t.w - 20), y: clamp(p.y, t.y, t.y + t.h - 20), w: 20, h: 20 }, big = P.i === P.segs.length - 1;
+    const hb = { x: clamp(p.x, t.x, t.x + t.w - 20), y: clamp(p.y, t.y, t.y + t.h - 20), w: 20, h: 20 }, big = (P.i === P.segs.length - 1 || !!(P.segs[P.i + 1] && P.segs[P.i + 1].ret));
     hitTarget(t, Math.round(s.dmg * P.mul * 10) / 10, hb, P.kind === 'star'); hitFX(hb, big, t);
   }
   if (BD.slashHazards) BD.slashHazards(box);
   if (P.t >= s.dur) {
     // 留下一道斬痕（照路線畫，慢慢淡掉）
     const pts = []; for (let k = 0; k <= 10; k++) pts.push(bez(P.from, s.ctrl, s.to, k / 10));
-    if (s.dmg > 0) p.slashes.push({ pts, life: P.kind === 'star' ? 1.6 : .45, max: P.kind === 'star' ? 1.6 : .45, w: (P.i === P.segs.length - 1 ? 7 : 4) * (P.kind === 'star' ? 1.4 : 1) });
+    if (s.dmg > 0) p.slashes.push({ pts, life: P.kind === 'star' ? 1.6 : .45, max: P.kind === 'star' ? 1.6 : .45, w: ((P.i === P.segs.length - 1 || !!(P.segs[P.i + 1] && P.segs[P.i + 1].ret)) ? 7 : 4) * (P.kind === 'star' ? 1.4 : 1) });
     pSpark(s.to[0], s.to[1], 6, LIGHT, 420, PI);
     P.from = s.to; P.i++; P.t = 0; P.wait = s.gap || 0;
     if (P.i >= P.segs.length) { endPath(); return; }
@@ -127,6 +130,12 @@ function updatePath(dt) {
 }
 function endPath() {
   const p = player, P = p.path; p.path = null; p.atk = null; p.dashT = 0;
+  if (P.kind === 'tri') {                                         // 燕返：已經落到離 Boss 260 的地上 → 停住，再給 0.45 秒無敵（剛落地反應不過來）
+    p.vx = 0; p.vy = 0; p.jumps = Math.max(p.jumps, 1); skillInv(SHADE.after);
+    const t = nearTarget(); if (t) p.face = t.x + t.w / 2 > p.x + p.w / 2 ? 1 : -1;   // 回來之後面向 Boss
+    for (let i = 0; i < 3; i++) p.ghosts.push({ J: p.J, life: .18 });
+    return;
+  }
   p.vx = p.face * 140; p.vy = -180; p.ground = false; p.jumps = Math.max(p.jumps, 1);
   if (P.kind === 'star') {                                        // 五芒：最後所有斬痕一起閃一下
     for (const L of p.slashes) L.flash = .25;
@@ -156,7 +165,11 @@ function startTriple(t) {
   const cx = t.x + t.w / 2, s = p.x + p.w / 2 <= cx ? 1 : -1;
   const sx = cx - s * (t.w / 2 + 50);
   if (Math.abs(p.x + p.w / 2 - sx) > 60) { for (let i = 0; i < 4; i++) p.ghosts.push({ J: p.J, life: .15 }); p.x = clamp(sx - p.w / 2, 8, VW - 8 - p.w); }
-  startPath(triSegs(t), 'tri', mul);
+  // 燕返：斬完瞬間落到離 Boss 260 的地上（使用者：「刺客打完直接被攻擊」——以前斬完會掉在 Boss 身上，剛好吃到下一招）
+  const segs = triSegs(t), last = segs[segs.length - 1].to, ex = Math.sign(last[0] - (t.x + t.w / 2)) || 1;
+  let lx = t.x + t.w / 2 + ex * (t.w / 2 + LAND.gap); if (lx < 40 || lx > VW - 40) lx = t.x + t.w / 2 - ex * (t.w / 2 + LAND.gap);   // 另一邊是牆：落到這一邊
+  segs.push({ to: clampPt([lx, GROUND - player.h / 2]), dur: .13, dmg: 0, ret: true });
+  startPath(segs, 'tri', mul);
   p.shades.forEach((S, i) => { const [hx, hy] = S.J.hip; p.shadeHits.push({ x: hx, y: hy - 6, delay: .12 + i * SHADE.gap, mul }); });   // 殘影一起衝過去
   p.shades = [];
   pRing(p.x + p.w / 2, p.y + p.h / 2, mul > 1 ? '255,214,107' : LIGHT);
