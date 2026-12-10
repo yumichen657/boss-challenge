@@ -3,12 +3,12 @@
 // 黑紫色配銀色；特效風格「影」（js/charfx.js 的 shadow）
 //
 // 沒有普攻、也不用按攻擊（使用者：「刺客也能閃避直接造成效果，不要按普攻」）：攻擊鍵＝閃避，閃避本身就會觸發反擊
-// 閃避反擊「燕返三斬」：瞬間衝到 Boss 身邊（整個畫面都夠得到，飛在空中也是），三刀連成「之」字穿過牠。會自動放的時機：
+// 閃避反擊「燕返三斬」：影分身瞬間出現在 Boss 身邊（整個畫面都夠得到，飛在空中也是），三刀連成「之」字穿過牠。會自動放的時機：
 //   ・完美閃避（攻擊擦過閃避的無敵幀）或「擦刃」兩次（劍鬼的血線從身邊很近的地方掃過、沒被斬到）→ 馬上自動放一輪
 //     （Boss 無敵、還在斬上一輪的時候先存著，最多 7 次，可以放的時候一輪接一輪自動放）
 //   ・有「燕返層數」時，任何一次閃避結束 → 自動放一輪、用掉 1 層
-//   斬完第三刀之後瞬間落到 Boss 斬出去那一邊、離牠 260 的地上，再無敵 0.45 秒（以前會掉在 Boss 身上吃到下一招；
-//   試過「返回閃避的位置」反而更容易被打：那裡正是 Boss 攻擊瞄準的地方）
+//   三刀是「影分身」去斬的：玄燕本人留在原地、可以馬上再閃避（使用者：「讓他的分身打，自己留在原地」）
+//   （以前是本人衝過去斬，斬完掉在 Boss 身上直接吃到下一招）
 //   層數：技能＋1 層，最多 7 層；完美閃避不會讓時間變慢（玄燕專用）
 // 閃避的特殊機制「殘影」：每次閃避，起點留下一個紫色殘影（1.6 秒，最多 3 個）
 //   → 殘影還在的時候放燕返：每個殘影也會一起衝向 Boss 斬一刀（各 1，殺意中 ×1.6）＝先閃避幾次、再反擊，傷害更高
@@ -26,8 +26,7 @@ const KILL = { cd: 10, time: 8, mul: 1.6 };                                  // 
 const STK_MAX = 7;                                                           // 燕返層數最多 5 層
 const PEND = { max: 7 };                                                     // 完美閃避存的反擊：最多 5 次，沒有時間限制（存到你按攻擊為止）
 const STAR = { dmg: [2, 2, 2, 2, 6] };
-const LAND = { gap: 260 };                                           // 斬完落在 Boss 斬出去那一邊、離牠 260 的地上
-const SHADE = { life: 1.6, max: 3, dmg: 1, gap: .07, after: .45 };   // 殘影：留 1.6 秒、最多 3 個，燕返時各斬一刀 1；after：燕返落地後再無敵 0.45 秒
+const SHADE = { life: 1.6, max: 3, dmg: 1, gap: .07 };              // 殘影：留 1.6 秒、最多 3 個，燕返時各斬一刀 1
 const SILS = new Map(); let shadeId = 0;                              // 殘影的剪影圖（不放在 player 身上：錄影工具存檔時不能有畫布）
 
 // ---- 普攻：雙匕首四段（很輕）----
@@ -130,12 +129,6 @@ function updatePath(dt) {
 }
 function endPath() {
   const p = player, P = p.path; p.path = null; p.atk = null; p.dashT = 0;
-  if (P.kind === 'tri') {                                         // 燕返：已經落到離 Boss 260 的地上 → 停住，再給 0.45 秒無敵（剛落地反應不過來）
-    p.vx = 0; p.vy = 0; p.jumps = Math.max(p.jumps, 1); skillInv(SHADE.after);
-    const t = nearTarget(); if (t) p.face = t.x + t.w / 2 > p.x + p.w / 2 ? 1 : -1;   // 回來之後面向 Boss
-    for (let i = 0; i < 3; i++) p.ghosts.push({ J: p.J, life: .18 });
-    return;
-  }
   p.vx = p.face * 140; p.vy = -180; p.ground = false; p.jumps = Math.max(p.jumps, 1);
   if (P.kind === 'star') {                                        // 五芒：最後所有斬痕一起閃一下
     for (const L of p.slashes) L.flash = .25;
@@ -144,36 +137,56 @@ function endPath() {
 }
 
 // ---- 燕返三斬：「之」字三刀（影片一）----
-function triSegs(t) {
+function triSegs(t, from) {
   const p = player, cx = t.x + t.w / 2, top = t.y, bot = Math.min(GROUND, t.y + t.h), hw = t.w / 2;
-  let s = p.x + p.w / 2 <= cx ? 1 : -1;                          // 從你這一邊往另一邊斬
+  let s = from[0] <= cx ? 1 : -1;                                // 從分身這一邊往另一邊斬
   if (cx + s * (hw + 140) > VW - 30 || cx + s * (hw + 140) < 30) s = -s;   // 另一邊是牆：反過來
   const yLow = Math.min(bot - 24, GROUND - p.h / 2), yHigh = Math.max(70, top - 50);
   const A = clampPt([cx + s * (hw + 70), yHigh]);                 // ① 往斜上方（弧線斬過 Boss 的上半身）
   const B = clampPt([cx - s * (hw + 60), yLow]);                  // ② 折回斜下方（穿過 Boss）
   const D = clampPt([cx + s * (hw + 140), Math.max(60, top - 80)]);   // ③ 再往斜上方斬穿（穿過 Boss 正中間）
-  const start = [p.x + p.w / 2, p.y + p.h / 2];
   const ctrl = [cx, top + Math.min(40, (bot - top) * .25)];         // 弧線的彎曲點在 Boss 上半身 → 第一刀也會斬到
   return [{ to: A, ctrl, dur: .11, dmg: CNT.dmg[0], gap: .03 }, { to: B, dur: .08, dmg: CNT.dmg[1], gap: .03 }, { to: D, dur: .1, dmg: CNT.dmg[2] }];
 }
+// 燕返：由「影分身」去斬（使用者：「讓他的分身打，自己留在原地可以繼續閃避」）
+//   分身從玄燕身上分出來、瞬間出現在 Boss 旁邊斬「之」字三刀，斬完就散掉；玄燕本人不動、不會被帶到 Boss 身上，可以馬上再閃避
 function startTriple(t) {
   const p = player, mul = p.killT > 0 ? KILL.mul : 1;
   if (p.pend > 0) p.pend--;                                        // 完美閃避存的：一次用 1 次（＝刷三刀）
   else p.stk--;                                                    // 用 1 層燕返層數
   p.armed = false;                                                 // 一次閃避只換一輪（完美閃避另外算）
-  // 先瞬間貼到 Boss 這一邊的下方（反擊要夠得到）
-  const cx = t.x + t.w / 2, s = p.x + p.w / 2 <= cx ? 1 : -1;
-  const sx = cx - s * (t.w / 2 + 50);
-  if (Math.abs(p.x + p.w / 2 - sx) > 60) { for (let i = 0; i < 4; i++) p.ghosts.push({ J: p.J, life: .15 }); p.x = clamp(sx - p.w / 2, 8, VW - 8 - p.w); }
-  // 燕返：斬完瞬間落到離 Boss 260 的地上（使用者：「刺客打完直接被攻擊」——以前斬完會掉在 Boss 身上，剛好吃到下一招）
-  const segs = triSegs(t), last = segs[segs.length - 1].to, ex = Math.sign(last[0] - (t.x + t.w / 2)) || 1;
-  let lx = t.x + t.w / 2 + ex * (t.w / 2 + LAND.gap); if (lx < 40 || lx > VW - 40) lx = t.x + t.w / 2 - ex * (t.w / 2 + LAND.gap);   // 另一邊是牆：落到這一邊
-  segs.push({ to: clampPt([lx, GROUND - player.h / 2]), dur: .13, dmg: 0, ret: true });
-  startPath(segs, 'tri', mul);
+  const ox = p.x + p.w / 2, oy = p.y + p.h / 2, cx = t.x + t.w / 2, sd = ox <= cx ? 1 : -1;
+  const from = clampPt([cx - sd * (t.w / 2 + 50), oy]);            // 分身出現在 Boss 靠你這一邊的旁邊
+  p.clone = { id: ++shadeId, J: p.J, ox, oy, from, pos: from, segs: triSegs(t, from), i: 0, t: 0, wait: .04, mul, hit: [], trail: [] };
   p.shades.forEach((S, i) => { const [hx, hy] = S.J.hip; p.shadeHits.push({ x: hx, y: hy - 6, delay: .12 + i * SHADE.gap, mul }); });   // 殘影一起衝過去
   p.shades = [];
-  pRing(p.x + p.w / 2, p.y + p.h / 2, mul > 1 ? '255,214,107' : LIGHT);
-  texts.push({ x: p.x + p.w / 2, y: p.y - 18, t: .6, m: .6, s: (mul > 1 ? '燕返・殺' : '燕返'), col: mul > 1 ? '255,214,107' : LIGHT });
+  pRing(ox, oy, mul > 1 ? '255,214,107' : LIGHT); pRing(from[0], from[1], MAIN);
+  p.slashes.push({ pts: [[ox, oy], from], life: .18, max: .18, w: 2 });   // 分身從你身上衝出去的一道細光
+  texts.push({ x: ox, y: p.y - 18, t: .6, m: .6, s: (mul > 1 ? '燕返・殺' : '燕返'), col: mul > 1 ? '255,214,107' : LIGHT });
+  noiseBurst(.06, .12, 3600);
+}
+function updateClone(dt) {
+  const p = player, C = p.clone; if (!C) return;
+  if (C.wait > 0) { C.wait -= dt; return; }
+  const s = C.segs[C.i]; C.t += dt;
+  const u = EASE.out(clamp(C.t / s.dur, 0, 1)), pos = bez(C.from, s.ctrl, s.to, u);
+  C.pos = pos; C.trail.push(pos); if (C.trail.length > 5) C.trail.shift();
+  const box = { x: pos[0] - 33, y: pos[1] - 40, w: 66, h: 80 }, big = C.i === C.segs.length - 1;
+  if (s.dmg > 0) for (const t of allTargets()) {
+    if (C.hit.includes(t) || !overlap(box, t)) continue;
+    C.hit.push(t);
+    const hb = { x: clamp(pos[0] - 10, t.x, t.x + t.w - 20), y: clamp(pos[1] - 10, t.y, t.y + t.h - 20), w: 20, h: 20 };
+    hitTarget(t, Math.round(s.dmg * C.mul * 10) / 10, hb, false); hitFX(hb, big, t);
+  }
+  if (BD.slashHazards) BD.slashHazards(box);
+  if (C.t >= s.dur) {
+    const pts = []; for (let k = 0; k <= 10; k++) pts.push(bez(C.from, s.ctrl, s.to, k / 10));
+    p.slashes.push({ pts, life: .45, max: .45, w: big ? 7 : 4 });
+    pSpark(s.to[0], s.to[1], 6, LIGHT, 420, PI);
+    tone(560 + C.i * 90, .06, 'sawtooth', .04, 2.6);
+    C.from = s.to; C.i++; C.t = 0; C.wait = s.gap || 0; C.hit = [];
+    if (C.i >= C.segs.length) { p.clone = null; for (let k = 0; k < 6; k++) parts.push({ x: s.to[0] + rand(-14, 14), y: s.to[1] + rand(-24, 24), vx: rand(-60, 60), vy: rand(-90, -20), life: .4, max: .4, c: MAIN, r: rand(2, 4) }); }   // 斬完散成紫煙
+  }
 }
 
 // ---- 技能「殺意」----
@@ -239,7 +252,12 @@ function drawYanWorld() {
     let sil = SILS.get(S.id); if (!sil) { sil = silSnap(S.J, MAIN); if (sil) SILS.set(S.id, sil); }
     if (sil) silDraw(sil, (.32 + .12 * Math.sin(timer * 14)) * Math.min(1, S.life / .4));
   }
-  for (const [id, sil] of SILS) if (!p.shades.some(S => S.id === id)) { silRelease(sil); SILS.delete(id); }
+  const C = p.clone;                                              // 影分身：玄燕的紫色剪影沿著斬擊路線衝，後面拖幾個淡的
+  if (C && C.pos) {
+    let sil = SILS.get(C.id); if (!sil) { sil = silSnap(C.J, MAIN); if (sil) SILS.set(C.id, sil); }
+    if (sil) C.trail.forEach((q, k) => { g.save(); g.translate(q[0] - C.ox, q[1] - C.oy); silDraw(sil, k === C.trail.length - 1 ? .85 : .12 + k * .08); g.restore(); });
+  }
+  for (const [id, sil] of SILS) if (!p.shades.some(S => S.id === id) && !(C && C.id === id)) { silRelease(sil); SILS.delete(id); }
   if (p.pend > 0 && p.J) {                                        // 完美閃避存的反擊：頭上一排金色小刀（幾次就幾把）
     const [nx, ny] = p.J.head, n = p.pend;
     for (let i = 0; i < n; i++) { const x = nx + (i - (n - 1) / 2) * 9, y = ny - 22;
@@ -266,6 +284,7 @@ function updateYan(dt) {
   if (p.char !== 'yan') return;
   if (p.charges < 1) { p.chargeT += dt; if (p.chargeT >= KILL.cd) { p.charges = 1; p.chargeT = 0; SFX.ready(); } } else p.chargeT = 0;
   p.killT = Math.max(0, p.killT - dt);
+  updateClone(dt);
   for (const L of p.slashes) { L.life -= dt; if (L.flash > 0) L.flash -= dt; }
   p.slashes = p.slashes.filter(L => L.life > 0);
   // 閃避一開始：有層數的話，這次閃避結束就自動放燕返三斬
@@ -293,7 +312,7 @@ function updateYan(dt) {
   p.shadeHits = p.shadeHits.filter(H => !H.done);
   // 自動反擊：完美閃避存的馬上放（閃避中也會直接接上）；層數換的等這次閃避結束才放
   const go = p.pend > 0 || (p.armed && p.stk > 0 && (dashEnded || p.dashT <= 0));
-  if (go && !p.path && p.hurtT <= 0 && state === 'play' && !(typeof cut !== 'undefined' && cut)) {
+  if (go && !p.path && !p.clone && state === 'play' && !(typeof cut !== 'undefined' && cut)) {
     const t = nearTarget();                                       // 整個畫面都夠得到
     if (t && !(t === boss && BD.immune && BD.immune(t))) startTriple(t);
   }
@@ -318,7 +337,7 @@ CHARACTERS.yan = {
     busy: () => !!player.path,
     cast: killCast
   },
-  init(p) { p.path = null; p.slashes = []; p.armed = false; p.pend = 0; p.stk = 0; p.killT = 0; p.wasDash = false; p.shades = []; p.shadeHits = []; p.shadeDash = false; },
+  init(p) { p.path = null; p.slashes = []; p.armed = false; p.pend = 0; p.stk = 0; p.killT = 0; p.wasDash = false; p.shades = []; p.shadeHits = []; p.shadeDash = false; p.clone = null; },
   onPerfectDodge: () => onPerfectDodge(), onGraze, noDodgeSlow: true,
   noAtk: true, atkDash: true,                                    // 沒有普攻：攻擊鍵＝閃避（閃避就會自動反擊）
   atkIcon: '<path d="M4 8h9M2 12h12M4 16h9M15 6l6 6-6 6"/>',                             // 完美閃避：不讓時間變慢（反擊要馬上接）
