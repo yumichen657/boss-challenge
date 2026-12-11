@@ -581,7 +581,7 @@ const BX = {
 //   終結式・領域（狂暴 25 秒）：見 rageScript
 // =====================================================================
 const range = (a, b, s) => { const r = []; if (a <= b) for (let x = a; x <= b + .01; x += s) r.push(x); else for (let x = a; x >= b - .01; x -= s) r.push(x); return r; };
-const WEB = { pitch: 250, focal: 520, tele: [.9, .8], gap: [1.0, .85], sd: .1 };
+const WEB = { pitch: 250, focal: 520, tele: [.9, .8], gap: [2.0, 2.35], sd: .35, cut: .07 };   // cut：一條接一條斬，每條隔 0.07 秒；sd：刀光跑完一條 0.35 秒（看得到它衝過來）
 // 一張血網的線：地上每隔約 250 有一個「落點」（一定有一個在你腳下）；落點之間就是縫隙（寬約 90～110）
 //   中間 5 個落點的線都從你頭頂上方（高 520）的同一點拉下來 → 看起來是以你為中心炸開的網；更外面的落點用隨機的陡線
 //   dense（第二階段、領域）：每個落點再多一條從旁邊另一個高點拉下來的線 → 交錯成 X（落點、縫隙的位置不變）
@@ -607,11 +607,14 @@ function webLines(px, seed, dense) {
   return out.concat(extra);
 }
 // 一輪血網：t 秒時以你當時的位置畫網，tele 秒後整張同時斬下（刀光 0.1 秒掃過）
-// 漸進（使用者 2026-12-11 給的影片：線一條接一條很快畫出來，網慢慢織成）：第一條（你腳下那條）馬上畫，
-//   之後每條隔一點點時間接著畫（全部在 tele−0.42 秒內畫完），每條 0.1 秒從一端長到另一端；斬還是整張同時斬（只有一個時間點）
+// 漸進（使用者 2026-12-11 給的影片）：
+//   畫：你腳下那條最先，接著兩邊的縫隙邊界、越來越外面，一條接一條很快畫出來（每條 0.1 秒從一端長到另一端，全部在 tele−0.42 秒內畫完）
+//   斬：也不是同時斬（使用者：「他不是同時斬下啊」）—— tele 秒時先斬你腳下那條，之後照畫的順序一條接一條斬（每條隔 0.07 秒），
+//       粗刀光沿線衝過去 0.35 秒 → 看得到刀光衝過來；縫隙（落點之間）整段都不會被斬，第一刀之前走進縫隙就安全
 function webSpawn(px, seed, dense, tele) {
   const L = webLines(px, seed, dense), B = Math.max(.15, Math.min(.45, tele - .42));
-  L.forEach((l, i) => bline(...l, i * B / Math.max(1, L.length - 1), .1, tele, WEB.sd));
+  L.forEach((l, i) => bline(...l, i * B / Math.max(1, L.length - 1), .1, tele + i * WEB.cut, WEB.sd));
+  return L.length;
 }
 function webEv(ev, t, tele, dense, seed) {
   ev.push([t, () => {
@@ -654,16 +657,16 @@ const LINE_ARGS = {
   xq: () => ({ p2: P2(), seed: Math.floor(Math.random() * 1e9) })
 };
 // LINE_END：劇本至少跑多久（事件還沒放完就會等到放完）
-const LINE_END = { web: 3.5, ring: 3.6, omni: 2.6, xq: 1.4 };
-const LINE_END_P2 = { web: 3.3, ring: 4.8, omni: 3.3, xq: 1.3 };
+const LINE_END = { web: 4.3, ring: 3.6, omni: 2.6, xq: 1.4 };
+const LINE_END_P2 = { web: 5.0, ring: 4.8, omni: 3.3, xq: 1.3 };
 const LINE_EV = {
   // 見切・返（見切沒被打時）：刀一收，立刻以你為中心張開一張血網（一輪），0.75 秒後斬下（第二階段 0.7、交錯成 X）
   xq({ p2, seed }) { const ev = [[0, BX.pose('slash')]]; webEv(ev, .05, p2 ? .7 : .75, p2, seed); return ev; },
   // 狂刃・血網：飛到你頭頂上方 → 3 輪血網，每輪都重新對準你（第二階段交錯成 X、前搖更短）
   web({ p2, seed }) {
     const ev = [[0, BX.to(VW / 2, 200, 'rain')]], i2 = p2 ? 1 : 0;
-    ev.push([.3, CX.bg('black', 2 * WEB.gap[i2] + WEB.tele[i2] + .25)]);   // 網織起來的時候畫面變黑（像影片），斬完最後一輪再亮回來
-    for (let r = 0; r < 3; r++) webEv(ev, .35 + r * WEB.gap[i2], WEB.tele[i2], p2, seed + r * 7919);
+    ev.push([.3, CX.bg('black', WEB.gap[i2] + WEB.tele[i2] + 1.4)]);   // 網織起來的時候畫面變黑（像影片），斬完最後一輪再亮回來
+    for (let r = 0; r < 2; r++) webEv(ev, .35 + r * WEB.gap[i2], WEB.tele[i2], p2, seed + r * 7919);   // 兩輪：上一輪斬完才張下一張網
     return ev;
   },
   // 輪斬：落到離你遠的場邊 → 兩波（第二階段三波）貼地大劍氣 → 跳到你頭上，巨大弧形斬落地爆炸（第二階段再一次）
@@ -762,9 +765,9 @@ function rageScript() {
   at(0, BX.to(VW / 2, 180, 'guard'));
   // 1.5～3.6：無外居合 —— 畫面變暗、滿屏白色居合劍氣 → 一刀橫斬整個場地（跳）
   at(1.5, BX.toSide(GROUND, 'iaiA')); at(1.5, CX.bg('black', 2.0)); at(1.95, omniFlash); at(2.25, BX.eye()); at(2.5, BX.iai(GROUND - 26));
-  // 3.4～7.0：狂刃・血網 4 輪（每 0.85 秒，前搖 0.8）
+  // 3.4～7.2：狂刃・血網 2 輪（每 2 秒，前搖 0.8；一條接一條斬）
   at(3.2, BX.to(VW / 2, 190, 'rain'));
-  for (let r = 0; r < 4; r++) webEv(ev, 3.4 + r * .85, .8, r >= 2, S + r * 101);
+  for (let r = 0; r < 2; r++) webEv(ev, 3.4 + r * 2.0, .8, r >= 1, S + r * 101);
   // 7.4～10.6：輪斬 —— 落到左邊場邊，三波貼地大劍氣 → 跳到你頭上，巨大弧形斬落地爆炸
   at(7.4, BX.to(110, GROUND, 'iaiA'));
   for (let i = 0; i < 3; i++) at(7.9 + i * .6, () => ringWave(pcx() >= cx() ? 1 : -1));
@@ -772,10 +775,10 @@ function rageScript() {
   // 11.0～14.6：巨型斬擊撕裂空間 —— 三道貫穿整個畫面的粗線，一道一道（每道前搖 0.8，間隔 1.1 秒）
   at(11.0, BX.to(VW / 2, 160, 'rain'));
   [-.35, .4, -.1].forEach((a, i) => at(11.2 + i * 1.1, () => giantSlash(.8, -PI / 2 + a)));
-  // 15.0～22.0：領域展開 —— 畫面變成黑紅的領域，劍鬼消失；血網 6 輪（交錯成 X），前搖從 0.8 慢慢縮到 0.7
+  // 15.0～22.0：領域展開 —— 畫面變成黑紅的領域，劍鬼消失；血網 3 輪（交錯成 X），前搖 0.8 → 0.75 → 0.7
   at(14.6, CX.bg('black', .4)); at(14.6, CX.xflash(VW / 2, 330)); at(14.65, CX.hide());
   at(15.0, CX.bg('red', 7.6));
-  for (let r = 0; r < 6; r++) webEv(ev, 15.3 + r * 1.05, .8 - r * .02, true, S + 900 + r * 101);
+  for (let r = 0; r < 3; r++) webEv(ev, 15.3 + r * 2.35, .8 - r * .05, true, S + 900 + r * 101);
   // 22.6～25：領域閉合 —— 畫面變黑 → 地平線一刀（跳）→ 黑白反轉衝擊
   at(22.6, BX.to(VW / 2, 255, 'rain'));
   at(24.0, CX.bg('black', .9)); at(24.0, CX.slit()); at(24.62, CX.impact());
