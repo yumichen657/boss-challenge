@@ -471,7 +471,19 @@ function drawLiteBatch() {
   g.strokeStyle = `rgba(${RED},.75)`; g.lineWidth = 6; g.stroke(P.cut); g.strokeStyle = 'rgba(255,225,230,.95)'; g.lineWidth = 2.4; g.stroke(P.cut);
   g.lineCap = 'round';
   for (const [x, y] of tips) glowDot(x, y, 14, [[0, '255,255,255', 1], [.4, RED, .8], [1, RED, 0]]);
-  for (const w of waves) drawStreak(...w);
+  // 刀光：全部合成三條路徑一次畫（血網一條接一條斬時同時有 5、6 道刀光，一道一道畫會掉幀）
+  if (waves.length) {
+    const A = new Path2D(), Bp = new Path2D(), C = new Path2D();
+    for (const [hx, hy, dx, dy, back] of waves) {
+      const tx = hx - dx * back, ty = hy - dy * back;
+      A.moveTo(tx + dx * back * .5, ty + dy * back * .5); A.lineTo(hx, hy);
+      Bp.moveTo(tx, ty); Bp.lineTo(hx, hy); C.moveTo(tx, ty); C.lineTo(hx, hy);
+    }
+    g.strokeStyle = 'rgba(120,0,16,.55)'; g.lineWidth = BL.hw * 2; g.stroke(A);
+    g.strokeStyle = `rgba(${RED},.75)`; g.lineWidth = BL.hw * 1.1; g.stroke(Bp);
+    g.strokeStyle = 'rgba(255,240,245,.95)'; g.lineWidth = 5; g.stroke(C);
+    for (const [hx, hy] of waves) glowDot(hx, hy, 40, [[0, '255,255,255', 1], [.35, RED, .8], [1, RED, 0]]);
+  }
 }
 // 刀鋒：一段跟傷害一樣寬（±BL.hw）的刀光，前粗後細（以前是一疊「＞」箭頭，使用者要拿掉）
 function drawStreak(hx, hy, dx, dy, back) {
@@ -1340,7 +1352,7 @@ BOSSES['blade-demon'] = {
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, onLethal, slashHazards, parry, immune, status, qiHits, drawBack, drawFront, camera,
   // 半血以後：地面延伸變紅、不下雪、平台變紅；狂暴：全黑
-  _test: { startLines, onLethal, startAttack, skyAttack, webLines },
+  _test: { startLines, onLethal, startAttack, skyAttack, webLines, WEB },
   // 效能測試：開始 1 秒後直接進第二階段（紅色背景＋血線），量測的後半段直接跳進狂暴最後的血珠彈幕＋千刃
   benchHook(el, warm) {
     const b = boss; if (el < 1000 || b.rage) return;
