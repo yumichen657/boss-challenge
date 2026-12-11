@@ -119,7 +119,6 @@ function boom(x, y) {                                        // 爆裂箭爆炸�
     const nx = clamp(x, t.x, t.x + t.w), ny = clamp(y, t.y, t.y + t.h);
     if (Math.hypot(nx - x, ny - y) <= R) hitTarget(t, LSK.boomDmg, { x: nx - 10, y: ny - 10, w: 20, h: 20 });
   }
-  if (BD.slashHazards) BD.slashHazards(box);
   pFlare(x, y, 260, MAIN, .35); pFlare(x, y, 120, WHITE, .2);
   parts.push({ ring: true, big: true, x, y, life: .45, max: .45, c: MAIN }); parts.push({ ring: true, big: true, x, y, life: .6, max: .45, c: LIGHT });
   pSpark(x, y, 34, LIGHT, 1000, PI); pSpark(x, y, 14, WHITE, 600, PI);

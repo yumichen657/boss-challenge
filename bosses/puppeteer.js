@@ -139,7 +139,7 @@ function updatePup(q, dt) {
     case 'lunge': {
       arm = -1; q.x += q.vx * dt; q.vx *= Math.exp(-dt * 2.5); q.x = clamp(q.x, 20, VW - 20 - q.w);
       const hb = { x: q.face > 0 ? q.x + q.w - 6 : q.x - 70, y: q.y + 10, w: 76, h: 60 };
-      if (overlap(p, hb)) hurtPlayer(1, qc);
+      if (hitBox(p, hb)) hurtPlayer(1, qc);
       if (q.t <= 0) setP(q, 'recover', .8 * K());
       break;
     }
@@ -147,7 +147,7 @@ function updatePup(q, dt) {
     case 'tele_spin': arm = 1; q.spin += dt * 10 * k; if (q.t <= 0) { setP(q, 'spin', 1.3); tone(600, .3, 'sawtooth', .05, 1.5); } break;
     case 'spin': {
       arm = .3; q.spin += dt * 26; q.x += Math.sign(d) * 330 * dt; q.x = clamp(q.x, 20, VW - 20 - q.w);
-      if (overlap(p, { x: q.x - 40, y: q.y + 10, w: q.w + 80, h: 60 })) hurtPlayer(1, qc);
+      if (hitBox(p, { x: q.x - 40, y: q.y + 10, w: q.w + 80, h: 60 })) hurtPlayer(1, qc);
       if (Math.random() < .5) spark(qc + rand(-50, 50), q.y + 40, 1, SILK, 300, PI);
       if (q.t <= 0) setP(q, 'recover', .9);
       break;
@@ -184,7 +184,7 @@ function updateHazards(dt) {
       if (h.warn > 0) { h.warn -= dt; if (h.warn <= 0) { tone(2400, .08, 'square', .04, .3); noiseBurst(.06, .08, 4000); } continue; }
       h.act -= dt; if (h.act <= 0) { h.dead = true; continue; }
       const [x0, y0, x1, y1] = threadEnds(h);
-      for (const [qx, qy] of [[pcx(), p.y + 6], [pcx(), pcy()], [pcx(), p.y + p.h - 6]]) if (segDist(qx, qy, x0, y0, x1, y1) < 9 + 10) { hurtPlayer(1, h.x); break; }
+      if (nearD(Math.min(...[[pcx(), p.y + 6], [pcx(), pcy()], [pcx(), p.y + p.h - 6]].map(([qx, qy]) => segDist(qx, qy, x0, y0, x1, y1))), 9 + 10)) hurtPlayer(1, h.x);
     } else if (h.type === 'ball') {
       h.vy += 1500 * dt; h.x += h.vx * dt; h.y += h.vy * dt;
       const sy = h.y >= GROUND ? GROUND : PLATS.some(pl => h.x > pl.x && h.x < pl.x + pl.w && h.y >= pl.y && h.y - h.vy * dt <= pl.y) ? h.y : null;
@@ -371,6 +371,11 @@ function drawPlat(pl) {                                     // 用繩子吊著�
 }
 
 BOSSES.puppeteer = {
+  deflect: {                                                      // 黃光彈刀（js/deflect.js）：木偶的突刺 → 彈掉的木偶直接倒下
+    tele: b => b.pups.find(q => alive(q) && q.st === 'tele_lunge') || null,
+    atk: b => b.pups.find(q => alive(q) && q.st === 'lunge') || null,
+    rest: (b, q) => { if (q && q !== b) { q.vx = 0; targetDown(q); } }
+  },
   name: '懸絲傀儡師', name2: '懸絲傀儡師・終幕',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, targets, targetDown,
   status: b => b.st === 'exposed' ? '破綻！' : '',

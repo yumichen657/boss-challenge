@@ -80,7 +80,7 @@ const hurt = (d, x) => hurtPlayer(d + (boss && boss.phase === 2 ? 1 : 0), x);
 function hurtLine(d, x) { const P = player, d0 = P.dodgeT; if (P.dodgeSrc === 'dash') P.dodgeT = 0; const h0 = hitsTaken; hurt(d, x); if (hitsTaken === h0) P.dodgeT = d0; return hitsTaken !== h0; }
 // 擦刃：刀光從身邊很近的地方掃過（比會痛的範圍再外面 45 以內）、這條線又沒斬到你 → 這條線斬完時通知角色（玄燕：算一次完美閃避）
 const GRAZE = 45;
-function grazeEnd(h) { if (h.gz && !h.hitP && !h.gzDone) { h.gzDone = true; const C = TH(); if (C.onGraze && state === 'play') C.onGraze(); } }
+function grazeEnd(h) { if (h.gz && !h.hitP && !h.gzDone) { h.gzDone = true; grazeHit(); } }   // 擦彈（js/player.js）
 const sp = () => P2() ? .8 : 1;
 // 預判：瞄準主角「過一下子之後」會在的位置（依照主角現在的速度）
 function lead(t) { return [clamp(pcx() + player.vx * t, 30, VW - 30), clamp(pcy() + (player.ground ? 0 : player.vy * t * .5), 60, GROUND - 20)]; }
@@ -194,7 +194,7 @@ function update(dt) {
         b.hitDone = true;
         const hb = { x: b.face > 0 ? b.x + b.w - 10 : b.x - 120, y: b.y + 20, w: 130, h: 120 };
         fx({ type: 'crescent', x: cx() + b.face * 30, y: b.y + 70, r: 110, a0: b.face > 0 ? -1.6 : PI + 1.6, a1: b.face > 0 ? 1.2 : PI - 1.2, max: .25 });
-        if (overlap(player, hb)) hurt(2, cx());   // 被見切反擊：2 點
+        if (hitBox(player, hb)) hurt(2, cx());   // 被見切反擊：2 點
         SFX.slash();
       }
       if (b.t <= 0) recover('counter');
@@ -956,7 +956,7 @@ function updateShade(h, dt) {
     if ((h.ghT = (h.ghT || 0) - dt) <= 0) { h.ghT = .035; fx({ type: 'ghost', x: h.x - boss.w / 2, y: h.y - boss.h, face: h.face, pose: Object.assign({}, BP.dashB), max: .2 }); }
     if (L <= v) { h.x = h.dx; h.y = h.dy; fx({ type: 'trail', x0: h.sx, y0: h.sy - 60, x1: h.dx, y1: h.dy - 60, max: .4 }); spark(h.dx, h.dy - 60, 10, RED, 600, PI); h.ph = 'out'; h.t = .3; }
     else { h.x += dx / L * v; h.y += dy / L * v; }
-    if (overlap(player, { x: h.x - 22, y: h.y - 135, w: 44, h: 130 })) hurt(1, h.x);
+    if (hitBox(player, { x: h.x - 22, y: h.y - 135, w: 44, h: 130 })) hurt(1, h.x);
   } else { h.alpha = Math.max(0, h.alpha - dt * 3); if (h.t <= 0) { h.dead = true; burst(h.x, h.y - 70, 8); } }   // 出完招：散成紅霧
 }
 
@@ -1047,7 +1047,7 @@ function updateHazards(dt) {
       if (h.y >= h.landY) { h.y = h.landY; h.stuck = .001; spark(h.x, h.landY, 8, RED, 450, .8, -PI / 2); dust(h.x, h.landY, 4); shake = Math.max(shake, 3); }
     }
     const box = hzBox(h);
-    if (box && (h.type === 'qi' ? qiHits(h, player) : overlap(player, box))) { hurt(h.type === 'iai' ? 2 : 1, h.x ?? cx()); if (h.type === 'qi') h.dead = true; }   // 居合 2 點
+    if (box && (h.type === 'qi' ? qiHits(h, player) : hitBox(player, box))) { hurt(h.type === 'iai' ? 2 : 1, h.x ?? cx()); if (h.type === 'qi') h.dead = true; }   // 居合 2 點
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -1399,6 +1399,12 @@ function drawPlatRed(pl) {
   }
 }
 BOSSES['blade-demon'] = {
+  deflect: {                                                      // 黃光彈刀（js/deflect.js）：疾風連突、居合（天斬中、狂暴中不能彈）
+    tele: b => !b.sky && ((b.st === 'windup' && (b.next === 'dash' || b.next === 'iai')) || b.st === 'dash_aim' || b.st === 'iai2_wind') ? b : null,
+    atk: b => !b.sky && (b.st === 'dash_go' || b.st === 'iai_strike') ? b : null,
+    rest: b => { b.left = 0; b.iai2 = false; b.iaiN = 1; b.shadeAfter = null; b.volley2 = null; setBoss('idle', .5); },
+    off: b => !!b.rage
+  },
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, onLethal, slashHazards, parry, immune, status, qiHits, drawBack, drawFront, camera,
   // 半血以後：地面延伸變紅、不下雪、平台變紅；狂暴：全黑

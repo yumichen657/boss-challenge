@@ -79,7 +79,7 @@ function update(dt) {
     case 'stab': {
       lean = .4; straight = 1; tipGoal = [b.sx, b.sy];
       moveTip(b.sx, b.sy, 1 - Math.exp(-dt * 40));
-      for (let i = 4; i <= 10; i++) { const [x, y] = tailPt(i / 10); if (overlap(p, { x: x - 15, y: y - 15, w: 30, h: 30 })) { hurtPlayer(1, x); break; } }
+      for (let i = 4; i <= 10; i++) { const [x, y] = tailPt(i / 10); if (hitBox(p, { x: x - 15, y: y - 15, w: 30, h: 30 })) { hurtPlayer(1, x); break; } }
       if (b.t <= 0) {
         if (b.sy > GROUND - 30) { shake = 6; dust(b.sx, GROUND, 10); spark(b.sx, GROUND - 4, 10, EMBER, 400, .9, -PI / 2); }
         if (b.combo > 0) { b.combo--; setBoss('tele_stab', .42); }       // 熔核：拔出來馬上再刺一次
@@ -102,7 +102,7 @@ function update(dt) {
       if (b.x < 20 || b.x + b.w > VW - 20) { b.x = clamp(b.x, 20, VW - 20 - b.w); b.vx = 0; }
       if (Math.random() < .6) dust(b.x + (b.face > 0 ? 0 : b.w), GROUND, 1);
       const hb = { x: b.face > 0 ? b.x + b.w - 20 : b.x - 90, y: GROUND - 62, w: 110, h: 62 };
-      if (overlap(p, hb)) hurtPlayer(1, cx());
+      if (hitBox(p, hb)) hurtPlayer(1, cx());
       if (b.t <= 0) setBoss('recover', .6 * K());
       break;
     }
@@ -134,7 +134,7 @@ function update(dt) {
       break;
     case 'erupt': {                                        // 衝出地面：往上竄再落回來
       const q = k; b.sink = 0; b.rise = Math.sin(q * PI) * 170; claw = 1; lean = -.4;
-      if (q < .55) { const hb = { x: b.mx - 95, y: GROUND - 240, w: 190, h: 240 }; if (overlap(p, hb)) hurtPlayer(1, b.mx); }
+      if (q < .55) { const hb = { x: b.mx - 95, y: GROUND - 240, w: 190, h: 240 }; if (hitBox(p, hb)) hurtPlayer(1, b.mx); }
       if (b.t <= 0) {
         b.rise = 0; shake = 8; dust(cx(), GROUND, 16);
         if (b.combo > 0) { b.combo--; setBoss('sink', .3); }
@@ -172,7 +172,7 @@ function update(dt) {
       lean = .3; straight = .6; const q = k, a = -PI / 2 - b.face * (PI / 2 + q * PI * 1.6);   // 尾針繞著身體轉
       tipGoal = [cx() + Math.cos(a) * 190, Math.min(GROUND - 14, b.y + 40 + Math.sin(a) * 60)];
       moveTip(tipGoal[0], tipGoal[1], 1 - Math.exp(-dt * 50));
-      if (overlap(p, { x: cx() - 200, y: GROUND - 110, w: 400, h: 110 }) && Math.abs(b.tip.x - pcx()) < 70) hurtPlayer(1, cx());
+      if (hitBox(p, { x: cx() - 200, y: GROUND - 110, w: 400, h: 110 }) && Math.abs(b.tip.x - pcx()) < 70) hurtPlayer(1, cx());
       if (b.t <= 0) setBoss('recover', .55);
       break;
     }
@@ -246,7 +246,7 @@ function updateHazards(dt) {
       if (pillarH(h) === 1 && Math.random() < dt * 30) spark(h.x + rand(-18, 18), GROUND - rand(0, 120), 1, EMBER, 200, .4, -PI / 2);
     }
     const box = hzBox(h);
-    if (box && !h.dead && overlap(player, box)) { hurtPlayer(1, h.x); if (h.type === 'glob') h.dead = true; }
+    if (box && !h.dead && hitBox(player, box)) { hurtPlayer(1, h.x); if (h.type === 'glob') h.dead = true; }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -426,6 +426,7 @@ function drawPlat(pl) {                                     // 玄武岩平台�
 }
 
 BOSSES['magma-scorpion'] = {
+  deflect: dfl({ tele: ['tele_stab', 'tele_swipe'], atk: ['stab', 'swipe'], rest: b => { b.combo = 0; b.chain = 0; b.hitN = 0; setBoss('idle', .5); } }),   // 黃光彈刀（js/deflect.js）：尾刺、反擊橫掃
   name: '炎獄蠍', name2: '炎獄蠍・熔核',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, immune,
   paintBG, drawBack, drawPlat, noSnow: true, band: ['#2b1512', '#120706'],

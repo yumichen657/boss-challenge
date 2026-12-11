@@ -94,8 +94,8 @@ function updateSun(b, dt) {
       break;
     case 'dash': {
       sw = 1.4; crouch = .4; glow = 1; b.x += b.vx * dt; b.vx *= Math.exp(-dt * 3); b.x = clamp(b.x, 20, VW - 20 - b.w);
-      const hb = { x: b.face > 0 ? b.x + b.w - 10 : b.x - 80, y: b.y + 10, w: 90, h: 80 }; if (overlap(p, hb)) hurtPlayer(1, qcx(b));
-      if (overlap(p, { x: b.x, y: b.y, w: b.w, h: b.h })) hurtPlayer(1, qcx(b));
+      const hb = { x: b.face > 0 ? b.x + b.w - 10 : b.x - 80, y: b.y + 10, w: 90, h: 80 }; if (hitBox(p, hb)) hurtPlayer(1, qcx(b));
+      if (hitBox(p, { x: b.x, y: b.y, w: b.w, h: b.h })) hurtPlayer(1, qcx(b));
       if (stage() === 2 && (b.sub = (b.sub || 0) + dt) > .08) { b.sub = 0; hazards.push({ type: 'ember', x: qcx(b), t: 1.4, max: 1.4 }); }
       if (Math.random() < .7) spark(qcx(b), b.y + rand(20, 90), 1, FIRE, 200, .6, b.face > 0 ? PI : 0);
       if (b.t <= 0) setQ(b, 'recover', .55 * K(b));
@@ -123,7 +123,7 @@ function updateSun(b, dt) {
     case 'ec_cast':
       sw = 3.1; glow = 1; b.face = 1; b.waveT -= dt;
       if (b.waveT <= 0) {
-        b.waveT = stage() === 2 ? .75 : .8; b.waveN++;
+        b.waveT = stage() === 2 ? .9 : .95; b.waveN++;   // 閃避沒有無敵之後放寬（以前 .75／.8：跳一次還沒落地下一道就到）
         const high = stage() === 2 && b.waveN % 3 === 0;      // 第二階段：每三道有一道是「高的」（站在地上別跳）
         hazards.push({ type: 'wave', x: qcx(b) + 30, high, sp: stage() === 2 ? 500 : 460 });
         tone(high ? 300 : 160, .3, 'sawtooth', .06, 1.4);
@@ -184,7 +184,8 @@ function updateMoon(m, dt) {
     case 'ec_move': glow = 1; goTo(VW - 150, 360, 700); m.face = -1; if (m.t <= 0) { m.dropT = .6; setQ(m, 'ec_cast', 7); } break;
     case 'ec_cast':
       look = 1; glow = 1; m.face = -1; m.dropT -= dt;
-      if (m.dropT <= 0) { m.dropT = stage() === 2 ? .55 : .62; hazards.push({ type: 'drop', x: clamp(pcx() + player.vx * .25, 30, VW - 30), y: 230, vy: 200 });
+      if (m.dropT <= 0) { m.dropT = stage() === 2 ? .7 : .75;   // 以前 .55／.62
+        hazards.push({ type: 'drop', x: clamp(pcx() + player.vx * .25, 30, VW - 30), y: 230, vy: 200 });
         if (stage() === 2 && Math.random() < .5) hazards.push({ type: 'drop', x: clamp(pcx() + (Math.random() < .5 ? -1 : 1) * rand(110, 170), 30, VW - 30), y: 230, vy: 200 });   // 第二階段：有時候一次落兩滴
         tone(1600, .12, 'sine', .04, .6); }
       break;
@@ -272,7 +273,7 @@ function updateHazards(dt) {
       if (h.life <= 0) { h.dead = true; hazards.push({ type: 'boom', x: h.x, y: h.y, t: .3 }); flare(h.x, h.y, 160, BLUE, .25); noiseBurst(.25, .2, 1200); }
     } else if (h.type === 'boom') { h.t -= dt; if (h.t <= 0) h.dead = true; }
     const box = hzBox(h);
-    if (box && !h.dead && overlap(p, box)) { hurtPlayer(1, h.x); if (h.type === 'cres' || h.type === 'drop' || h.type === 'star') h.dead = true; }
+    if (box && !h.dead && hitBox(p, box)) { hurtPlayer(1, h.x); if (h.type === 'cres' || h.type === 'drop' || h.type === 'star') h.dead = true; }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -431,6 +432,7 @@ function drawPlat(pl) {
 }
 
 BOSSES['twin-stars'] = {
+  deflect: dfl({ tele: ['tele_dash'], atk: ['dash'], rest: b => { b.vx = 0; setQ(b, 'recover', .5); } }),   // 黃光彈刀（js/deflect.js）：日的突進
   name: '日之雙子・曦', name2: '日之雙子・曦・蝕',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, immune, targets, targetDown, onLethal,
   bar2: () => { const m = boss.moon; return { name: '月之雙子・夜', hp: Math.max(0, m.hp), max: m.maxHp, hs: m.hs, gray: !up(m) || m.st.startsWith('ec_') && m.st !== 'ec_tired' }; },

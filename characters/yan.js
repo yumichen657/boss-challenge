@@ -2,9 +2,9 @@
 // 角色：玄燕（刺客・雙匕首）　難度高：血量只有 4 格；普攻很輕，傷害靠「閃避反擊」
 // 黑紫色配銀色；特效風格「影」（js/charfx.js 的 shadow）
 //
-// 沒有普攻、也不用按攻擊（使用者：「刺客也能閃避直接造成效果，不要按普攻」）：攻擊鍵＝閃避，閃避本身就會觸發反擊
-// 閃避反擊「燕返三斬」：影分身瞬間出現在 Boss 身邊（整個畫面都夠得到，飛在空中也是），三刀連成「之」字穿過牠。會自動放的時機：
-//   ・完美閃避（攻擊擦過閃避的無敵幀）或「擦刃」（劍鬼的血線從身邊很近的地方掃過、沒被斬到）都算閃一次，閃滿兩次 → 馬上自動放一輪
+// 普攻：雙匕首四段（攻擊鍵還給普攻了）。閃避沒有無敵（全部角色都一樣）
+// 擦彈反擊「燕返三斬」：影分身瞬間出現在 Boss 身邊（整個畫面都夠得到，飛在空中也是），三刀連成「之」字穿過牠。會自動放的時機：
+//   ・「擦彈」（移動中，攻擊從身邊很近的地方過去、沒被打到；js/player.js 的 nearMiss）算一次，擦滿兩次 → 馬上自動放一輪
 //     （Boss 無敵、還在斬上一輪的時候先存著，最多 7 次，可以放的時候一輪接一輪自動放）
 //   ・有「燕返層數」時，任何一次閃避結束 → 自動放一輪、用掉 1 層
 //   三刀是「影分身」去斬的：玄燕本人留在原地、可以馬上再閃避（使用者：「讓他的分身打，自己留在原地」）
@@ -116,7 +116,6 @@ function updatePath(dt) {
     const hb = { x: clamp(p.x, t.x, t.x + t.w - 20), y: clamp(p.y, t.y, t.y + t.h - 20), w: 20, h: 20 }, big = (P.i === P.segs.length - 1 || !!(P.segs[P.i + 1] && P.segs[P.i + 1].ret));
     hitTarget(t, Math.round(s.dmg * P.mul * 10) / 10, hb, P.kind === 'star'); hitFX(hb, big, t);
   }
-  if (BD.slashHazards) BD.slashHazards(box);
   if (P.t >= s.dur) {
     // 留下一道斬痕（照路線畫，慢慢淡掉）
     const pts = []; for (let k = 0; k <= 10; k++) pts.push(bez(P.from, s.ctrl, s.to, k / 10));
@@ -184,7 +183,6 @@ function updateClone(dt) {
   C.t += dt;
   const u = EASE.out(clamp(C.t / s.dur, 0, 1)), a = abs(C.from), b = abs(s.to), pos = bez(a, abs(s.ctrl), b, u);
   C.pos = pos; C.trail.push(pos); if (C.trail.length > 5) C.trail.shift();
-  if (BD.slashHazards) BD.slashHazards({ x: pos[0] - 33, y: pos[1] - 40, w: 66, h: 80 });
   if (C.t >= s.dur) {
     const pts = []; for (let k = 0; k <= 10; k++) pts.push(bez(a, abs(s.ctrl), b, k / 10));
     p.slashes.push({ pts, life: .45, max: .45, w: big ? 7 : 4 });
@@ -275,7 +273,7 @@ function drawYanWorld() {
   }
 }
 
-// 閃兩次打一次（使用者 2026-12-11：「刺客改閃兩次打一次」）：完美閃避、擦刃都算「閃一次」，閃滿兩次才放一輪燕返
+// 擦兩次打一次（以前是「閃兩次打一次」；閃避沒有無敵之後，改成貼著攻擊躲過去＝擦彈才算）
 const DODGE_PER = 2;
 function onDodgeCount(label) {
   const p = player; p.dodgeN = (p.dodgeN || 0) + 1;
@@ -287,7 +285,7 @@ function onDodgeCount(label) {
   } else texts.push({ x, y: p.y - 34, t: .45, m: .45, s: `${label} ${p.dodgeN}/${DODGE_PER}`, col: '255,214,107' });
 }
 function onPerfectDodge() { onDodgeCount('閃'); }
-function onGraze() { onDodgeCount('擦刃'); }
+function onGraze() { onDodgeCount('擦'); }
 function updateYan(dt) {
   const p = player;
   if (p.char !== 'yan') return;
@@ -331,7 +329,7 @@ CHARACTERS.yan = {
   name: '玄燕',
   fx: 'shadow',                                                  // 特效風格（js/charfx.js）：影
   tag: '紫・刺客（難）',
-  desc: '沒有普攻：閃兩次就自動反擊，殘影一起斬',
+  desc: '貼著攻擊擦過兩次就自動反擊，殘影一起斬',
   main: MAIN, deep: DEEP,
   scarf: '#6d28d9', blade: `rgb(${SILVER})`,
   // 外觀（js/body.js）：黑紫色長外套（燕尾）、深色短髮、蒙面
@@ -348,8 +346,6 @@ CHARACTERS.yan = {
   },
   init(p) { p.path = null; p.slashes = []; p.armed = false; p.pend = 0; p.stk = 0; p.killT = 0; p.wasDash = false; p.shades = []; p.shadeHits = []; p.shadeDash = false; p.clone = null; p.dodgeN = 0; },
   onPerfectDodge, onGraze, noDodgeSlow: true,
-  noAtk: true, atkDash: true,                                    // 沒有普攻：攻擊鍵＝閃避（閃避就會自動反擊）
-  atkIcon: '<path d="M4 8h9M2 12h12M4 16h9M15 6l6 6-6 6"/>',                             // 完美閃避：不讓時間變慢（反擊要馬上接）
   update: updateYan,
   override(dt) {                                                 // 斬擊路線中由角色自己控制位置（可以穿過 Boss 的身體）
     const p = player;

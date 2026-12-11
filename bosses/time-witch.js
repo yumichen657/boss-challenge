@@ -142,7 +142,7 @@ function update(dt) {
     case 'th_go': {                                        // 刺
       staff = 0; glow = 1;
       const hb = { x: b.face > 0 ? cx() : cx() - 170, y: cy() - 30, w: 170, h: 60 };
-      if (overlap(p, hb)) hurtPlayer(1, cx());
+      if (hitBox(p, hb)) hurtPlayer(1, cx());
       if (b.t <= 0) {
         if (b.thLeft > 0) { b.thLeft--; startThrust(true); }   // 第二階段：再刺一次
         else if (b.rift) riftNext(); else setBoss('th_rec', .75 * sp());
@@ -274,7 +274,7 @@ function updateMirror(h, dt) {
       if (segHit(h.cx, h.cy - 60, h.cx, h.cy + 20, 26)) hurtPlayer(1, h.cx);
       if (k >= 1) { h.ph = 'out'; h.t = 0; boom(h.tx, GROUND - 30, 120, VIOLET); shake = 10; }
     } else if (h.kind === 'zhi') {                          // 聖域反轉：腳下的圈噴出光柱
-      if (h.t < .35) { if (overlap(p, { x: h.tx - 100, y: h.ty - 420, w: 200, h: 420 })) hurtPlayer(1, h.tx); }
+      if (h.t < .35) { if (hitBox(p, { x: h.tx - 100, y: h.ty - 420, w: 200, h: 420 })) hurtPlayer(1, h.tx); }
       else { h.ph = 'out'; h.t = 0; }
     }
     return;
@@ -287,7 +287,7 @@ function launchMirror(h) {
   else if (h.kind === 'fei') { SFX.dash(); }
   else if (h.kind === 'zhi') { flare(h.tx, h.ty - 60, 180, VIOLET, .25); SFX.slam(); }
 }
-function segHit(x0, y0, x1, y1, r) { const p = player; return [[pcx(), p.y + 8], [pcx(), pcy()], [pcx(), p.y + p.h - 8]].some(([qx, qy]) => segDist(qx, qy, x0, y0, x1, y1) < r + 10); }
+function segHit(x0, y0, x1, y1, r) { const p = player, d = Math.min(...[[pcx(), p.y + 8], [pcx(), pcy()], [pcx(), p.y + p.h - 8]].map(([qx, qy]) => segDist(qx, qy, x0, y0, x1, y1))); return nearD(d, r + 10); }   // 很近但沒打到＝擦彈
 function boom(x, y, r, c) { hazards.push({ type: 'boom', x, y, r, t: .35, c }); flare(x, y, r * 1.4, c, .25); spark(x, y, 18, c, 600, PI); noiseBurst(.3, .2, 900); }
 
 // ---- 時停 ----
@@ -351,7 +351,7 @@ function updateHazards(dt) {
       if (h.ph === 'out') { h.x += h.vx * dt; h.y += h.vy * dt; if (h.t <= 0) { h.ph = 'hold'; h.t = .4; tick(1.4); } }
       else if (h.ph === 'hold') { if (h.t <= 0) { h.ph = 'back'; h.t = 1.0; } }
       else { h.x -= h.vx * dt; h.y -= h.vy * dt; if (h.t <= 0) h.dead = true; }   // 倒轉：沿原路飛回去
-      if (overlap(p, hzBox(h))) hurtPlayer(1, h.x);
+      if (hitBox(p, hzBox(h))) hurtPlayer(1, h.x);
     } else if (h.type === 'knife') {
       if (h.placed) continue;
       if (h.wait > 0) { h.wait -= dt; h.ang = Math.atan2(pcy() - h.y, pcx() - h.x); if (h.wait <= 0) { SFX.slash(); tone(900, .15, 'sawtooth', .06, .5); } continue; }   // 射出前一直轉向你
@@ -361,8 +361,8 @@ function updateHazards(dt) {
     } else if (h.type === 'zone') {
       h.t -= dt; if (h.t <= 0) h.dead = true;
     } else if (h.type === 'mirror') { updateMirror(h, dt); }
-    else if (h.type === 'wave') { h.x += h.dir * 520 * dt; h.life -= dt; if (h.life <= 0 || h.x < -40 || h.x > VW + 40) h.dead = true; if (overlap(p, hzBox(h))) hurtPlayer(1, h.x); }
-    else if (h.type === 'boom') { h.t -= dt; if (h.t <= 0) h.dead = true; const bx = hzBox(h); if (bx && overlap(p, bx)) hurtPlayer(1, h.x); }
+    else if (h.type === 'wave') { h.x += h.dir * 520 * dt; h.life -= dt; if (h.life <= 0 || h.x < -40 || h.x > VW + 40) h.dead = true; if (hitBox(p, hzBox(h))) hurtPlayer(1, h.x); }
+    else if (h.type === 'boom') { h.t -= dt; if (h.t <= 0) h.dead = true; const bx = hzBox(h); if (bx && hitBox(p, bx)) hurtPlayer(1, h.x); }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -598,6 +598,7 @@ function drawFront() {                                     // 最上層：時停
 }
 
 BOSSES['time-witch'] = {
+  deflect: dfl({ tele: ['th_mark'], atk: ['th_go'], rest: b => { b.thLeft = 0; b.alpha = 1; setBoss('idle', .5); }, off: b => !!b.rift }),   // 黃光彈刀（js/deflect.js）：未來之刺
   name: '時之魔女・刻', name2: '時之魔女・刻・崩壞',
   create, update, updateHazards, draw, drawHazards: () => drawHazards(false), hzBox, onDamage, slashHazards, freezePlayer, immune, playerTime,
   status: b => b.rift ? `無敵・時之狹間 ${Math.max(0, b.rift.t).toFixed(1)}s` : b.st === 'spent' ? '力竭！' : b.dmgLog.length && b.dmgLog.reduce((a, q) => a + q.d, 0) > 20 ? '時鐘在倒轉……' : '',

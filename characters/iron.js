@@ -2,10 +2,10 @@
 // 角色：岩鐵（重劍士）
 // 橘色特效；武器是雙手大劍。慢、痛、硬：血量 12（其他人 8），移動速度 ×0.88
 //
-// 沒有普攻（使用者：「把普攻拿掉、角色有機制」）：傷害全部來自格擋 → 攻擊鍵和技能鍵都是「格擋」（按住舉劍）
-//   → 想打傷害就要去擋 Boss 的攻擊：躲招＝輸出
+// 普攻：大劍三段（慢、痛）。攻擊鍵還給普攻了（以前攻擊鍵也是格擋）
+// 特殊機制「彈刀震波」：Boss 的黃光招式被彈刀成功（js/deflect.js）→ 立刻放出全畫面震波（4）
 // 技能「格擋」：按住舉劍擋（最多 1.6 秒），擋住正面的攻擊（劍鬼的血線也擋得住）；
-//   按下的頭 0.22 秒內被打中＝「完美格擋」：慢動作、打碎附近的攻擊物、立刻放出全畫面震波（4），而且技能不用冷卻
+//   按下的頭 0.22 秒內被打中＝「完美格擋」：慢動作、立刻放出全畫面震波（4），而且技能不用冷卻
 //   一般格擋：擋下不扣血，但會被往後推一點；每擋一下存 1 層「震」（最多 4 層），格擋結束（放開、時間到）時
 //     放出全畫面震波：傷害＝2＋2×層數（擋 1 下 4、擋 4 下 10）；沒擋到東西就沒有震波；放開後冷卻 2.5 秒
 //   全畫面震波：從岩鐵身上往外擴散，整個畫面的敵人都打得到（飛在空中的 Boss 也是），不會打碎攻擊物
@@ -66,7 +66,6 @@ function hitAll(w, box) {                                    // 打中範圍內�
     if (w.hit.includes(t) || !overlap(box, t)) continue;
     w.hit.push(t); hitTarget(t, w.dmg, box, w.skill); hitFX(box, w.dmg >= 3, t);
   }
-  if (BD.slashHazards) BD.slashHazards(box);
 }
 function shoot(kind) {
   const p = player;
@@ -171,7 +170,6 @@ function onHurt(dmg, fromX) {
     texts.push({ x, y: p.y - 18, t: .9, m: .9, s: '完美格擋', col: LIGHT, big: true });
     pFlare(x, y, 180, MAIN, .3); pFlare(x, y, 90, WHITE, .2); pSpark(x, y, 28, LIGHT, 900, PI);
     for (let i = 0; i < 3; i++) pRing(x, y, i ? MAIN : WHITE, i * .07);
-    if (BD.slashHazards) BD.slashHazards({ x: px - 140, y: p.y - 110, w: 280, h: 220 });   // 打碎身邊的攻擊物
     shockwave(SHOCK.perfect, true);                           // 完美格擋：立刻放全畫面震波
     tone(1800, .1, 'square', .06, .6); tone(900, .25, 'triangle', .08, .5); shake = Math.max(shake, 10);
     p.charges = 1; p.mp = Math.min(100, p.mp + 15);
@@ -208,10 +206,6 @@ function updateIron(dt) {
   const p = player;
   if (p.char !== 'iron') return;
   const S = CHARACTERS.iron.skill;
-  // 攻擊鍵也是格擋：按住舉劍、放開收劍（沒有普攻）
-  if (keys.attack && !p.guard && !p.atkGuard && p.charges > 0 && state === 'play' && !cut && p.hurtT <= 0) { guardPress(); p.atkGuard = true; }
-  if (p.atkGuard && !keys.attack) { p.atkGuard = false; if (p.guard) guardEnd(); }
-  if (!p.guard && !keys.attack) p.atkGuard = false;
   if (p.guard) {
     p.guard.t += dt;
     if (p.atk) guardEnd();                                   // 出手攻擊就收起格擋
@@ -237,21 +231,20 @@ CHARACTERS.iron = {
   name: '岩鐵',
   fx: 'stone',                                                     // 特效風格（js/charfx.js）
   tag: '橘・重劍格擋',
-  desc: '沒有普攻：擋下攻擊放出全畫面震波',
+  desc: '彈刀或格擋成功，放出全畫面震波',
   main: MAIN, deep: '124,45,18',
   scarf: '#c2410c', blade: '#e7e5e4',
   look: { hair: '#2b211b', hairStyle: 'short', coat: '#7c2d12', coat2: '#fb923c', trim: '#fde68a', pants: '#292524', boots: '#1c1917', belt: '#57534e', eye: '#9a3412', tails: 6 },
   maxHp: 12, speed: .88, swLen: 62,
   atks: IATKS, atkSfx, shoot, drawWeapon: drawGreatsword, weaponGlow, guardPose: 'gsGuard', onHurt,
-  noAtk: true,                                                     // 沒有普攻：攻擊鍵＝格擋
-  atkIcon: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 7v10"/>',
+  onDeflect() { shockwave(SHOCK.perfect, true); },                  // 彈刀成功：全畫面震波
   burstColor: LIGHT, burstIn: [MAIN, '124,45,18'],
   skill: {
     hold: true, cap: 1, cd: GUARD.cd, range: 0, ahead: 0,
     icon: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M12 7v10"/>',
     press: guardPress, release: guardEnd, cast() {}
   },
-  init(p) { p.waves = []; p.guard = null; p.atkGuard = false; },
+  init(p) { p.waves = []; p.guard = null; },
   update: updateIron,
   drawWorld,
   burst: ironBurst

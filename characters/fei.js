@@ -66,7 +66,6 @@ function hitAll(w, box) {
     if (w.hit.includes(t) || !overlap(box, t)) continue;
     w.hit.push(t); hitTarget(t, w.dmg, box, w.skill); hitFX(box, w.dmg >= 3, t);
   }
-  if (BD.slashHazards) BD.slashHazards(box);
 }
 function shoot(kind) {
   const p = player;
@@ -95,7 +94,6 @@ function skillCast(mx, my) {
   const x1 = clamp(mx - p.w / 2, 8, VW - 8 - p.w), y1 = Math.min(my - p.h * .5, GROUND - p.h);
   p.leap = { x0: p.x, y0: p.y, x1, y1, t: 0, ph: 'arc', hit: [] };
   p.face = x1 >= p.x ? 1 : -1;
-  skillInv(FSK.dur + .15);
   SFX.jump(); tone(500, .15, 'triangle', .06, 2); dust(p.x + p.w / 2, p.y + p.h, 8); pRing(p.x + p.w / 2, p.y + p.h, LIGHT);
 }
 function leapBox(p) { return { x: p.x - 8, y: p.y + 10, w: p.w + 16, h: p.h + 30 }; }   // 槍尖朝下：腳底下也算
@@ -118,7 +116,6 @@ function updateLeap(dt) {
     p.leap = null; p.vy = -460; p.vx = -p.face * 120; p.ground = false; p.jumps = Math.max(p.jumps, 1); p.airLift = true;
     return;
   }
-  if (BD.slashHazards) BD.slashHazards(box);
   const fy = floorBelow(p.x + p.w / 2, p.y + p.h - 30);
   if (L.ph === 'dive' && p.y + p.h >= fy) {                 // 落地：周圍的敵人受傷、地面震一下
     p.y = fy - p.h; p.vy = 0; p.vx = 0; p.ground = true; p.jumps = 1; p.leap = null;

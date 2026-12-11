@@ -134,7 +134,7 @@ function update(dt) {
     // ---- 點睛 ----
     case 'tele_dot': ba = 0; pull = 1; crouch = .5; if (b.t <= 0) { b.hit = false; setBoss('dot', .3); noiseBurst(.12, .12, 1800); } break;
     case 'dot': ba = 0; pull = -.5; crouch = .35; b.x += b.face * 1150 * dt;
-      { const [hx, hy] = handPos(b), [tx, ty] = tipPos(b); if (!b.hit && segRectDist(hx, hy, tx + brushDir(b)[0] * 40, ty, p) <= 18) { b.hit = true; hurtPlayer(1, tx); } }
+      { const [hx, hy] = handPos(b), [tx, ty] = tipPos(b); if (!b.hit && nearD(segRectDist(hx, hy, tx + brushDir(b)[0] * 40, ty, p), 18)) { b.hit = true; hurtPlayer(1, tx); } }
       if (Math.random() < dt * 40) { const [tx, ty] = tipPos(b); parts.push({ x: tx, y: ty + rand(-4, 4), vx: -b.face * 60, vy: rand(-20, 20), life: .5, max: .5, c: INK, r: rand(2, 5) }); }
       if (b.t <= 0) afterAttack(.55); break;
     // ---- 印章 ----
@@ -224,7 +224,7 @@ function updateHazards(dt) {
     else if (h.type === 'wave') { const v = 620 * dt; h.x += h.dir * v; h.travel += v; if (h.travel > 560 || h.x < -40 || h.x > VW + 40) h.dead = true; }
     else if (h.type === 'dragon') { updateDragon(h, dt); continue; }
     const box = hzBox(h);
-    if (box && !h.dead && !h.hit && overlap(player, box)) { h.hit = true; hurtPlayer(1, box.x + box.w / 2); if (h.type === 'blob') h.dead = true; }
+    if (box && !h.dead && !h.hit && hitBox(player, box)) { h.hit = true; hurtPlayer(1, box.x + box.w / 2); if (h.type === 'blob') h.dead = true; }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -455,6 +455,7 @@ function drawBack() {                                           // 空中慢慢�
 }
 
 BOSSES['ink-sage'] = {
+  deflect: dfl({ tele: ['tele_sweep', 'tele_sweepHi', 'tele_dot'], atk: ['sweep', 'sweep2', 'dot'] }),   // 黃光彈刀（js/deflect.js）：橫掃、點墨
   name: '墨仙・玄筆', name2: '墨仙・潑天',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, targets, targetDown, playerTime,
   paintBG, drawBack, noSnow: true, band: ['#8d8577', '#4b463f'],

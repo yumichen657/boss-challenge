@@ -123,8 +123,9 @@ function stick(J, col, back, lw) {
 }
 
 const GRAV = 1900, RUN = 270, JUMP = 816, JUMP2 = 714, DASH = 720;   // 跳躍高度 ∝ 速度²：再高 ×1.25 → 速度 ×√1.25（約 1.118）
-const DODGE_INV = .3, SKILL_INV = .35, BURST_INV = 1, BURST_END_INV = .4;   // BURST_END_INV：奧義動畫結束後再給 0.4 秒無敵（動畫中動不了，結束那一刻不能剛好被打）   // 無敵幀：閃避 0.3 秒（衝刺 0.2 秒＋0.1 緩衝）、技能 0.35 秒、奧義 1 秒（所有角色共用）
-// 技能／奧義的無敵幀：跟閃避用同一個計時器（身體一樣會變半透明淡藍），但不會觸發完美閃避
+const BURST_INV = 1, BURST_END_INV = .4;   // 閃避、技能都沒有無敵了（要靠走位躲）；只有奧義有無敵
+//   // BURST_END_INV：奧義動畫結束後再給 0.4 秒無敵（動畫中動不了，結束那一刻不能剛好被打）   // 無敵幀：閃避 0.3 秒（衝刺 0.2 秒＋0.1 緩衝）、技能 0.35 秒、奧義 1 秒（所有角色共用）
+// 奧義的無敵幀（身體會變半透明淡藍）
 function skillInv(t) { const p = player; if (p.dodgeT <= 0) p.dodged = true; p.dodgeT = Math.max(p.dodgeT, t); p.dodgeSrc = 'skill'; }   // dodgeSrc：無敵幀是閃避給的還是技能／奧義給的（劍鬼的血線只有閃避擋不掉）
 const JUMP_CUT = 331, JUMP_MIN = .12;   // 放開跳鍵後速度上限；起跳後至少維持 0.12 秒才看放開（手機輕點也有正常高度）
 function updatePlayer(dt) {
@@ -132,14 +133,15 @@ function updatePlayer(dt) {
   p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt; p.jumpHold -= dt; p.dodgeT -= dt;
   if (pressed.jump) p.jumpBuf = .12;
   const C = TH();
-  if (C.atkDash && pressed.attack) pressed.dash = true;   // 攻擊鍵當閃避用的角色（玄燕：沒有普攻，閃避就會反擊）
+  deflectTick(p, dt); if (pressed.attack) deflectPress(p);   // 黃光彈刀：按普攻的時間（js/deflect.js）
+  grazeTick(p, dt);                                          // 擦彈：貼著攻擊邊緣躲過去
   if (C.update) C.update(dt);                            // 角色自己的每格更新（例如技能回充）
   const ov = !!(C.override && C.override(dt));
   if (p.burstLock && !ov && !(typeof cut !== 'undefined' && cut)) { skillInv(BURST_END_INV); p.burstLock = false; }   // 奧義的動畫（角色接管移動）結束了 → 再 0.4 秒無敵
   if (ov) { playerVisuals(dt); return; }   // 角色接管移動中（例如瞬移）：不受重力和操作影響
 
   if (p.dashT > 0 && p.jumpBuf > 0 && (p.ground || p.coyote > 0 || p.jumps > 0)) p.dashT = 0;   // 衝刺中按跳：直接取消衝刺起跳（以前會被吃掉）
-  if (p.dashT > 0) {                                    // 衝刺中：直線移動、不受重力、無敵
+  if (p.dashT > 0) {                                    // 衝刺中：直線移動、不受重力（沒有無敵：被打到一樣會痛）
     p.dashT -= dt; p.vx = p.face * DASH; p.vy = 0; p.atk = null;
     if (Math.random() < .7) parts.push({ x: p.x + p.w / 2, y: p.y + rand(8, p.h - 6), vx: -p.face * rand(40, 120), vy: rand(-20, 20), life: .3, max: .3, c: '170,210,255', r: rand(1.5, 3) });
   } else {
@@ -156,7 +158,7 @@ function updatePlayer(dt) {
     if (!keys.jump && p.jumpHold <= 0 && p.vy < -JUMP_CUT) p.vy = -JUMP_CUT;   // 放開跳鍵就跳比較低（但起跳那 0.12 秒內不算）
     if (airHang(p)) p.vy = 0; else p.vy += GRAV * dt;   // 空戰關卡：空中揮劍的一瞬間停在空中
     updateAir(p, dt);                                    // 空戰關卡：上升氣流
-    if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; p.dodgeT = DODGE_INV; p.dodgeSrc = 'dash'; p.dodged = false; SFX.dash(); }
+    if (pressed.dash && p.dashCd <= 0) { p.atk = null; p.dashT = .2; p.dashCd = .55; SFX.dash(); }   // 閃避＝快速位移，沒有無敵（使用者：閃避不要無敵）
     if (pressed.skill && p.mp >= 100 && !['dead', 'intro'].includes(boss.st)) { skillInv(BURST_INV); p.burstLock = true; if (TH().burst() === 'cut') return; }   // 奧義：每個角色在自己的檔案裡定義
     if (!p.atk && pressed.attack && p.atkCd <= 0 && !C.noAtk) startAtk(p.ground ? 'n1' : 'air');   // 地面從第一段開始；空中是空中斬（noAtk：沒有普攻的角色，攻擊鍵由角色自己處理）
   }
@@ -264,19 +266,38 @@ function playerVisuals(dt) {
   for (const tr of p.trails) tr.age += dt; p.trails = p.trails.filter(tr => tr.age < .17);
 }
 
-// 完美閃避：攻擊在無敵幀裡擦過去 → 子彈時間 + 衝刺冷卻立即重置（每次衝刺只觸發一次）
-function perfectDodge() {
-  const p = player, x = p.x + p.w / 2, y = p.y + p.h / 2;
-  p.dodged = true; p.dodgeT = Math.max(p.dodgeT, .35); p.dashCd = 0; if (!TH().noDodgeSlow) dodgeSlow = .45;   // noDodgeSlow：角色可以關掉慢動作（玄燕）
-  if (TH().onPerfectDodge) TH().onPerfectDodge();
-  texts.push({ x, y: p.y - 16, t: .8, m: .8, s: '閃避', col: '150,230,255' });
-  ring(x, y, '150,230,255'); ring(x, y, '220,245,255', .08); for (let i = 0; i < 6; i++) glint(x + rand(-24, 24), y + rand(-30, 20), '200,240,255');
-  tone(1500, .08, 'sine', .05); tone(2200, .12, 'sine', .03);
+// ---- 擦彈：攻擊從身邊很近的地方過去、但沒打到 ----
+// Boss 檔案判定打到主角時用 hitBox()／nearD()：沒打到、但只差 GRAZE.pad 以內 → 記下來；0.22 秒內沒被打到才算擦彈成功
+// 要在移動中（跑、跳、閃避）才算：站著不動貼著攻擊不算。成功後 0.7 秒內不會再算一次
+const GRAZE = { pad: 36, wait: .22, cd: .7 };
+function nearMiss() {
+  const p = player;
+  if (!p || state !== 'play' || p.inv > 0 || p.grazeT > 0 || p.grazeCd > 0) return;
+  if (p.ground && Math.abs(p.vx) < 80 && p.dashT <= 0) return;
+  p.grazeT = GRAZE.wait; p.grazeH = hitsTaken;
 }
+function grazeTick(p, dt) {
+  p.grazeCd = (p.grazeCd || 0) - dt;
+  if (p.grazeT > 0) { p.grazeT -= dt; if (p.grazeT <= 0 && hitsTaken === p.grazeH) grazeHit(); }
+}
+function grazeHit() {                                       // 擦彈成功（劍鬼的血線也會直接呼叫）
+  const p = player; if (!p || p.grazeCd > 0) return;
+  p.grazeCd = GRAZE.cd;
+  if (TH().onGraze && state === 'play') TH().onGraze();
+}
+// 判定主角有沒有被打到（方框）：沒打到但很近 → 擦彈
+function hitBox(a, b) {
+  if (overlap(a, b)) return true;
+  if (a === player && a.x < b.x + b.w + GRAZE.pad && a.x + a.w > b.x - GRAZE.pad && a.y < b.y + b.h + GRAZE.pad && a.y + a.h > b.y - GRAZE.pad) nearMiss();
+  return false;
+}
+// 判定主角有沒有被打到（距離 d、半徑 r）：沒打到但很近 → 擦彈
+function nearD(d, r) { if (d <= r) return true; if (d <= r + GRAZE.pad) nearMiss(); return false; }
 function hurtPlayer(dmg, fromX) {
   const p = player;
   if (state !== 'play') return;
-  if (p.dodgeT > 0) { if (!p.dodged) perfectDodge(); return; }   // 閃避無敵幀中：不受傷
+  if (tryDeflect(dmg, fromX)) return;                    // 黃光彈刀成功：不扣血（js/deflect.js）
+  if (p.dodgeT > 0) return;                              // 奧義的無敵中：不受傷
   if (p.inv > 0) return;
   if (TH().onHurt && TH().onHurt(dmg, fromX)) return;   // 角色自己擋下來了（例如重劍士的格擋）
   const armor = p.atk && AT(p.atk.id).armor;            // 霸體：出招中被打到照樣扣血，但招式不會被打斷、不會被擊退

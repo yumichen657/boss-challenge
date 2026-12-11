@@ -127,7 +127,7 @@ function update(dt) {
       wp = { a1: PI + .2, a2: PI + .05, head: .3, legs: 1, glow: 1 };
       tilt = Math.atan2(b.dvy, Math.abs(b.dvx)) * .8 * b.face;
       if ((b.afT = (b.afT || 0) - dt) <= 0) { b.afT = .03; fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt, max: .2 }); }   // 殘影每 0.03 秒一個
-      if (overlap(p, b)) hurtPlayer(1, cx());
+      if (hitBox(p, b)) hurtPlayer(1, cx());
       const fy = floorBelow(cx(), b.y + b.h - 30);
       if (b.y + b.h >= fy) {                                // 落地：震波、裂痕
         b.y = fy - b.h;
@@ -206,7 +206,7 @@ function update(dt) {
       b.x += b.dvx * spd; b.y += b.dvy * spd; b.x = clamp(b.x, 0, VW - b.w);
       wp = { a1: PI + .2, a2: PI + .05, head: .3, legs: 1, glow: 1 }; tilt = Math.atan2(b.dvy, Math.abs(b.dvx)) * .8 * b.face;
       fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt, max: .22 });
-      if (overlap(p, b)) hurtPlayer(1, cx());
+      if (hitBox(p, b)) hurtPlayer(1, cx());
       if (b.y + b.h >= GROUND) {
         b.y = GROUND - b.h; shake = Math.max(shake, 14); SFX.slam(); thunderSound(false);
         spark(cx(), GROUND, 24, CYAN, 900, .9, -PI / 2); dust(cx(), GROUND, 14); makeCrack(cx(), GROUND);
@@ -224,10 +224,16 @@ function update(dt) {
       if (b.t <= 0) {
         if (b.cast === 'chase') { hazards.push({ type: 'chaser', n: DOMAIN.chase + (b.domain && b.domain.rage ? 1 : 0), t: 0, every: .24 }); thunderSound(false); }
         else { for (const dir of [1, -1]) hazards.push({ type: 'gwave', x: dir > 0 ? -30 : VW + 30, dir, life: 4 }); SFX.slam(); shake = Math.max(shake, 8); for (let i = 0; i < 3; i++) ring(cx(), cy(), CYAN, i * .08); }
-        nextDomainMove();
+        setBoss('dm_hold', 1.6);
       }
       break;
     }
+    // 追蹤落雷、地走雷還在場上：等它們結束（最多 1.6 秒）才出下一招
+    // （閃避沒有無敵之後，「跳過地走雷的同時被衝撞」這種疊在一起的組合躲不掉）
+    case 'dm_hold':
+      flyTo(b.hx, b.hy, dt, 4); faceP(); wp = { a1: PI + .6, a2: PI + .3, head: 0, legs: .3, glow: .6 };
+      if (b.t <= 0 || !hazards.some(h => h.type === 'chaser' || h.type === 'gwave')) nextDomainMove();
+      break;
     // ---- 雷環彈幕 ----
     case 'dm_ring_aim':                                    // 正上方：身體周圍聚出一顆大雷球
       flyTo(b.hx, b.hy, dt, 5); faceP();
@@ -253,7 +259,7 @@ function update(dt) {
       wp = { a1: PI + .15, a2: PI, head: .2, legs: .3, glow: 1 }; tilt = 0;
       fx({ type: 'after', x: cx(), y: cy(), face: b.face, tilt: 0, max: .2 });
       if (Math.random() < .6) spark(cx() - b.swDir * 50, GROUND, 1, CYAN, 400, .5, -PI / 2 - b.swDir * .6);
-      if (overlap(p, b)) hurtPlayer(1, cx());
+      if (hitBox(p, b)) hurtPlayer(1, cx());
       if ((b.swDir > 0 && cx() >= VW - 80) || (b.swDir < 0 && cx() <= 80)) {
         if (!b.swBack && Math.random() < .45) { b.swBack = true; b.swDir *= -1; b.face = b.swDir; setBoss('dm_sw_turn', .32 * rs()); }   // 折返再掃一次
         else { b.swBack = false; nextDomainMove(); }
@@ -460,7 +466,7 @@ function updateHazards(dt) {
       h.x += h.dir * DOMAIN.waveSpd * dt; h.life -= dt;
       if (Math.random() < dt * 40) spark(h.x, GROUND - rand(0, 40), 1, CYAN, 250, .6, -PI / 2 - h.dir * .5);
       if (h.life <= 0 || h.x < -60 || h.x > VW + 60) h.dead = true;
-      if (overlap(player, { x: h.x - 14, y: GROUND - 48, w: 28, h: 48 })) hurtPlayer(1, h.x);
+      if (hitBox(player, { x: h.x - 14, y: GROUND - 48, w: 28, h: 48 })) hurtPlayer(1, h.x);
       continue;
     }
     if (h.type === 'ball') {                                 // 雷環的小雷彈
@@ -511,11 +517,11 @@ function updateHazards(dt) {
       continue;
     } else if (h.type === 'trail') {
       h.life -= dt; h.act -= dt; if (h.life <= 0) h.dead = true;
-      if (h.act > 0 && segDist(pcx(), pcy(), h.x0, h.y0, h.x1, h.y1) < 26) hurtPlayer(1, h.x1);
+      if (h.act > 0 && nearD(segDist(pcx(), pcy(), h.x0, h.y0, h.x1, h.y1), 26)) hurtPlayer(1, h.x1);
       continue;
     }
     const box = hzBox(h);
-    if (box && overlap(player, box)) { hurtPlayer(1, h.x ?? cx()); if (h.type === 'feather') h.dead = true; }
+    if (box && hitBox(player, box)) { hurtPlayer(1, h.x ?? cx()); if (h.type === 'feather') h.dead = true; }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -822,6 +828,11 @@ function drawPlat(pl) {                                    // 石板平台：上
 }
 
 BOSSES['thunder-hawk'] = {
+  deflect: {                                                      // 黃光彈刀（js/deflect.js）：俯衝；雷霆領域裡的衝撞
+    tele: b => (b.st === 'windup' && b.next === 'dive') || b.st === 'dm_ram_aim' ? b : null,
+    atk: b => b.st === 'dive_go' || b.st === 'dm_ram' ? b : null,
+    rest: b => setBoss(b.domain ? 'dm_land' : 'hover', b.domain ? .3 : .5)
+  },
   name: '雷鷹・霹靂', name2: '雷鷹・霹靂・雷暴',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards,
   status: b => b.domain ? `雷霆領域${b.domain.rage ? '・狂怒' : ''} ${Math.max(0, b.domain.t).toFixed(1)}s` : (b.st === 'landed' || b.st === 'dm_land') ? '落地！' : b.st === 'spent' || b.st === 'dm_out' ? '力竭！' : '',

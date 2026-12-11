@@ -160,7 +160,7 @@ function updateHazards(dt) {
       if (h.x < -40 || h.x > VW + 40 || h.y < -40) h.dead = true;
     }
     const box = hzBox(h);
-    if (box && box.h > 0 && (h.type !== 'icicle' || h.active) && overlap(player, box)) { hurtPlayer(1, h.x); if (h.type === 'shard') h.dead = true; }
+    if (box && box.h > 0 && (h.type !== 'icicle' || h.active) && hitBox(player, box)) { hurtPlayer(1, h.x); if (h.type === 'shard') h.dead = true; }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -280,6 +280,7 @@ function create() {
 }
 
 BOSSES['frost-golem'] = {
+  deflect: dfl({ tele: ['tele_charge'], atk: ['charge'] }),     // 黃光彈刀（js/deflect.js）：衝撞
   name: '霜之巨像', name2: '霜之巨像・暴走',      // 第二階段的名字
   create, update: updateBoss, updateHazards, draw: drawBoss, drawHazards, hzBox, onDamage, slashHazards,
   hint: b => b.phase === 2 ? '提示：冰刺會一根接一根冒出來，往反方向跑或用衝刺穿過去' : '提示：衝撞可以二段跳越過，或用衝刺從它身上穿過去'

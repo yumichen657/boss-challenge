@@ -208,7 +208,7 @@ function updateAttack(dt) {
       if ((atk.hit[i] || []).includes(t) || !overlap(hb, t)) continue;
       (atk.hit[i] = atk.hit[i] || []).push(t); hitTarget(t, dmg, hb); hitFX(hb, A.heavy, t); airBounce(atk);   // 空戰關卡：空中砍中會彈起來
     }
-    if (BD.slashHazards) BD.slashHazards(hb);           // 打碎 Boss 丟出來的東西（由 Boss 檔案決定哪些打得碎）
+    // 攻擊打不碎 Boss 丟出來的東西（使用者：攻擊不再能打碎彈幕）→ 只能躲；Boss 檔案裡的 slashHazards 不再呼叫
   });
   // 射擊（弓箭手）：shots＝[時間, 種類]，時間到就叫角色檔案裡的 shoot() 射出去
   if (A.shots) A.shots.forEach(([ts, kind], i) => { if (atk.t >= ts && !atk.shot[i]) { atk.shot[i] = true; TH().shoot(kind, atk); } });
@@ -261,9 +261,9 @@ function aimTarget() {
 function beginAim(src) {
   const p = player, S = p && TH().skill;
   if (state !== 'play' || cut || !S || (S.busy && S.busy())) return false;
-  if (S.armed && S.armed()) { S.recast(); skillInv(SKILL_INV); return false; }   // 已經放好了：直接觸發第二段
+  if (S.armed && S.armed()) { S.recast(); return false; }   // 已經放好了：直接觸發第二段
   if (p.charges <= 0) { tone(200, .08, 'square', .04); return false; }
-  if (S.instant) { S.cast(); skillInv(SKILL_INV); return false; }   // 不用瞄準的技能（玄燕的燕羽）：一按就放
+  if (S.instant) { S.cast(); return false; }   // 不用瞄準的技能（玄燕的燕羽）：一按就放
   if (S.hold) { aim = { src, hold: true, dx: 0, dy: 0 }; S.press(); return true; }   // 按住型的技能（例如格擋）：按下開始、放開結束，不用瞄準
   aim = { src, dx: 0, dy: 0, moved: false };
   return true;
@@ -273,7 +273,7 @@ function releaseAim() {
   if (aim.hold) { aim = null; const S = TH().skill; if (S && S.release) S.release(); return; }
   const t = aimTarget(); aim = null;
   const S = TH().skill;
-  if (state === 'play' && S && player.charges > 0 && !(S.armed && S.armed())) { S.cast(t[0], t[1]); skillInv(SKILL_INV); }
+  if (state === 'play' && S && player.charges > 0 && !(S.armed && S.armed())) { S.cast(t[0], t[1]); }
 }
 addEventListener('mousemove', e => { if (aim && aim.src !== 'touch') { aim.src = 'mouse'; aim.wx = e.clientX / scale - offX; aim.wy = e.clientY / scale - offY; aim.moved = true; } });
 function drawAim() {

@@ -20,7 +20,7 @@ function startGame() {
   if (TRACK && window.Progress && (state === 'lose' || state === 'play')) Progress.addRetry(LEVEL_ID);   // 輸了再打、或中途重新開始：記一次重開（管理員統計用）
   qualityReset();
   enemySlowT = 0; cut = null; aim = null; for (const k in pressed) pressed[k] = false;
-  state = 'play'; dodgeSlow = 0; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
+  state = 'play'; dodgeSlow = 0; yelE = null; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
   player = { x: 240, y: GROUND - 56, w: 30, h: 56, vx: 0, vy: 0, face: 1, ground: true, jumps: 1, coyote: 0, jumpBuf: 0, jumpHold: 0, airLift: true, dodgeT: 0, dodged: false,
     dashT: 0, dashCd: 0, atkT: 0, atkCd: 0, atkHit: false, inv: 0, hp: 8, maxHp: 8, hurtT: 0, scarf: [], mp: 0, dropT: 0, onPlat: null,
     pose: Object.assign({}, IDLE), J: null, atk: null, trails: [], ghosts: [], ghostT: 0, runPh: 0,
@@ -308,7 +308,7 @@ function draw() {
   }
   if (BD.drawBack) BD.drawBack();
   drawPlats();
-  if (state !== 'title') { BD.drawHazards(); drawTeleBack(); if (!drawBossTele()) BD.draw(); drawTeleFront(); drawLock(); drawAir(); if (TH().drawWorld) TH().drawWorld(); drawAim(); updatePlayerFade(); drawPlayerFaded(); drawTeleRelease(); drawParts(); if (BD.drawFront) BD.drawFront(); }   // drawFront：Boss 蓋在最上面的畫面效果（例如領域的暗角）
+  if (state !== 'title') { BD.drawHazards(); drawTeleBack(); if (!drawBossTele()) BD.draw(); drawTeleFront(); drawDeflect(); drawLock(); drawAir(); if (TH().drawWorld) TH().drawWorld(); drawAim(); updatePlayerFade(); drawPlayerFaded(); drawTeleRelease(); drawParts(); if (BD.drawFront) BD.drawFront(); }   // drawFront：Boss 蓋在最上面的畫面效果（例如領域的暗角）
   g.restore();
   drawGlowLayer(sx, sy);                                 // 發光層疊上去
   g.setTransform(dpr, 0, 0, dpr, 0, 0);                 // 以下是介面：用螢幕座標畫
@@ -449,7 +449,7 @@ function frame(now) {
     acc += dt * (state === 'play' ? k : slowmo);
     while (acc >= STEP) {
       acc -= STEP;
-      if (state === 'play') { timer += STEP; if (!(BD.freezePlayer && BD.freezePlayer())) updatePlayer(STEP * (BD.playerTime ? BD.playerTime() : 1)); const es = enemySlowT > 0 ? enemySlowK : 1; enemySlowT = Math.max(0, enemySlowT - STEP); BD.update(STEP * es); BD.updateHazards(STEP * es); }   // es：敵人變慢（玄燕撿第 2 把匕首）   // freezePlayer：時停中主角不能動；playerTime：主角的時間倍率（時緩）
+      if (state === 'play') { timer += STEP; if (!(BD.freezePlayer && BD.freezePlayer())) updatePlayer(STEP * (BD.playerTime ? BD.playerTime() : 1)); const es = enemySlowT > 0 ? enemySlowK : 1; enemySlowT = Math.max(0, enemySlowT - STEP); if (boss.exhaust > 0) { boss.exhaust -= STEP * es; boss.flash = Math.max(0, (boss.flash || 0) - STEP); } else BD.update(STEP * es); BD.updateHazards(STEP * es); updateDeflect(STEP); }   // 力竭（彈刀成功）：Boss 停住 3 秒，丟出去的東西照樣飛（js/deflect.js）   // es：敵人變慢（玄燕撿第 2 把匕首）   // freezePlayer：時停中主角不能動；playerTime：主角的時間倍率（時緩）
       else if (state === 'win') { BD.update(STEP); boss.t -= STEP; }
       updateParts(STEP);
       for (const k in pressed) pressed[k] = false;

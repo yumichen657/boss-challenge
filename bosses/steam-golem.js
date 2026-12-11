@@ -160,7 +160,7 @@ function update(dt) {
       break;
     case 'vent':
       crouch = -.1;
-      if (overlap(p, { x: cx() - 165, y: b.y - 20, w: 330, h: b.h + 20 })) hurtPlayer(1, cx());
+      if (hitBox(p, { x: cx() - 165, y: b.y - 20, w: 330, h: b.h + 20 })) hurtPlayer(1, cx());
       if (b.t <= 0) setBoss('recover', .5);
       break;
     case 'recover':
@@ -242,7 +242,7 @@ function updateHazards(dt) {
       }
     } else if (h.type === 'boom') { h.t -= dt; if (h.t <= 0) h.dead = true; }
     const box = hzBox(h);
-    if (box && !h.dead && overlap(player, box)) { hurtPlayer(1, h.x); if (h.type === 'drop') { h.dead = true; hazards.push({ type: 'boom', x: h.x, y: h.y, t: .4 }); } }
+    if (box && !h.dead && hitBox(player, box)) { hurtPlayer(1, h.x); if (h.type === 'drop') { h.dead = true; hazards.push({ type: 'boom', x: h.x, y: h.y, t: .4 }); } }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -409,6 +409,7 @@ function drawPlat(pl) {                                     // 鐵格子走道
 }
 
 BOSSES['steam-golem'] = {
+  deflect: dfl({ tele: ['tele_charge'], atk: ['charge'], rest: b => { b.chain = 0; setBoss('idle', .5); } }),   // 黃光彈刀（js/deflect.js）：衝撞
   name: '齒輪機兵', name2: '齒輪機兵・過載',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards,
   status: b => b.st === 'overheat' ? '過熱！' : '',

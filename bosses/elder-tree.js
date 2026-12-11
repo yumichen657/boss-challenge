@@ -63,7 +63,7 @@ function update(dt) {
     case 'sweep': {
       A.a = 0; A.out = Math.sin(k * PI); lift = .3;
       const L = A.out * 1200, e = edge(), hb = { x: b.face < 0 ? e - L : e, y: A.y - 22, w: L, h: 44 };
-      if (L > 30 && overlap(p, hb)) hurtPlayer(1, e + b.face * L);
+      if (L > 30 && hitBox(p, hb)) hurtPlayer(1, e + b.face * L);
       if (Math.random() < .6) parts.push({ x: e + b.face * L, y: A.y + rand(-14, 14), vx: rand(-40, 40), vy: rand(-60, 20), life: .5, max: .5, c: LC(), r: rand(2, 4) });
       if (b.t <= 0) {
         b.sweeps.shift(); A.out = 0;
@@ -107,7 +107,7 @@ function update(dt) {
       break;
     case 'burst': {
       sink = -.2; const hb = { x: b.x - 230, y: GROUND - 120, w: b.w + 460, h: 120 };   // 樹幹兩邊都會炸
-      if (overlap(p, hb)) hurtPlayer(1, tcx());
+      if (hitBox(p, hb)) hurtPlayer(1, tcx());
       if (b.t <= 0) endAttack(.6);
       break;
     }
@@ -189,7 +189,7 @@ function updateHazards(dt) {
       if (p.x + p.w > h.x - 18 && p.x < h.x + 18 && !(p.y >= g0 - 6 && p.y + p.h <= g1 + 6) && p.y + p.h > GROUND - 470) hurtPlayer(1, h.x);
     }
     const box = hzBox(h);
-    if (box && !h.dead && overlap(p, box)) { hurtPlayer(1, h.x); if (h.type !== 'root') h.dead = true; }
+    if (box && !h.dead && hitBox(p, box)) { hurtPlayer(1, h.x); if (h.type !== 'root') h.dead = true; }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -313,6 +313,7 @@ function drawPlat(pl) {                                     // 長青苔的橫�
 }
 
 BOSSES['elder-tree'] = {
+  deflect: dfl({ tele: ['tele_sweep'], atk: ['sweep'], rest: b => { b.sweeps = []; setBoss('idle', .5); } }),   // 黃光彈刀（js/deflect.js）：橫掃
   name: '森之古樹', name2: '森之古樹・枯朽',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, targets, targetDown,
   paintBG, drawBack, drawPlat, noSnow: true, band: ['#3e5a2c', '#141e10'],

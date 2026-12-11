@@ -30,7 +30,7 @@ function startSkillDash() {
   const dist = Math.hypot(x1 - p.x, y1 - p.y);
   p.sdash = { x0: p.x, y0: p.y, x1, y1, t: 0, dur: clamp(dist / 3200, .06, .14), hit: [] };
   p.face = x1 >= p.x ? 1 : -1;
-  p.atk = null; p.dashT = 0; p.vx = p.vy = 0;   // 無敵幀由共用的 skillInv 給
+  p.atk = null; p.dashT = 0; p.vx = p.vy = 0;   // 技能沒有無敵（要自己躲）
   p.mark = null; SFX.blink();
 }
 function updateSkillDash(dt) {

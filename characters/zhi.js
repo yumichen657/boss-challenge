@@ -51,7 +51,6 @@ function hitAll(w, box) {
     w.hit.push(t); hitTarget(t, w.dmg, box, w.skill); hitFX(box, w.dmg >= 3, t);
     if (!w.pierce) { w.life = 0; break; }                      // 一般光球打中就消失；光槍會穿透
   }
-  if (BD.slashHazards) BD.slashHazards(box);
 }
 function shoot(kind) {
   const p = player, x = p.x + p.w / 2 + p.face * 30, y = p.y + p.h / 2 - 10;

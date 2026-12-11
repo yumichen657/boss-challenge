@@ -128,10 +128,10 @@ function segRectDist(x0, y0, x1, y1, r) {                       // 線段到方�
 function checkStrikes() {
   const b = boss, p = player, S = strikes(); if (!S.length) return;
   for (const [x0, y0, x1, y1, r] of S) {
-    if (!b.hitR && segRectDist(x0, y0, x1, y1, p) <= r) { b.hitR = true; hurtPlayer(1, (x0 + x1) / 2); }
+    if (!b.hitR && nearD(segRectDist(x0, y0, x1, y1, p), r)) { b.hitR = true; hurtPlayer(1, (x0 + x1) / 2); }
     if (mirOn() && !b.hitM) {                                   // 鏡子投影過去的那一劍
       const [a0, a1] = reflect(x0, y0), [c0, c1] = reflect(x1, y1);
-      if (segRectDist(a0, a1, c0, c1, p) <= r) { b.hitM = true; hurtPlayer(1, (a0 + c0) / 2); }
+      if (nearD(segRectDist(a0, a1, c0, c1, p), r)) { b.hitM = true; hurtPlayer(1, (a0 + c0) / 2); }
     }
   }
 }
@@ -297,7 +297,7 @@ function updateHazards(dt) {
       if (h.life <= 0) { h.dead = true; spark(h.x, h.y, 10, VIO, 300, PI); }
     }
     const box = hzBox(h);
-    if (box && !h.dead && !h.hit && overlap(player, box)) { hurtPlayer(1, h.x); if (h.type === 'spire' || h.type === 'blade') { h.hit = true; continue; } h.dead = true; spark(h.x, h.y, 10, h.type === 'orb' ? VIO : GLASS, 400, PI); }
+    if (box && !h.dead && !h.hit && hitBox(player, box)) { hurtPlayer(1, h.x); if (h.type === 'spire' || h.type === 'blade') { h.hit = true; continue; } h.dead = true; spark(h.x, h.y, 10, h.type === 'orb' ? VIO : GLASS, 400, PI); }
   }
   hazards = hazards.filter(h => !h.dead);
 }
@@ -506,6 +506,7 @@ function drawBack() {                                           // 空中慢慢�
 }
 
 BOSSES['mirror-duke'] = {
+  deflect: dfl({ tele: ['tele_slash', 'tele_lunge'], atk: ['slash', 'slash2', 'lunge'] }),   // 黃光彈刀（js/deflect.js）：斬擊、突刺
   name: '鏡淵公爵', name2: '鏡淵公爵・逆光',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards,
   paintBG, drawBack, noSnow: true, band: ['#3a3168', '#151129'],
