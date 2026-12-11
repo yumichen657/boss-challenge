@@ -332,7 +332,7 @@ CHARACTERS.yan = {
   scarf: '#6d28d9', blade: `rgb(${SILVER})`,
   // 外觀（js/body.js）：黑紫色長外套（燕尾）、深色短髮、蒙面
   look: { hair: '#17131f', hairStyle: 'short', tie: '#a78bfa', coat: '#1f1b2e', coat2: '#7c3aed', trim: '#c4b5fd', pants: '#100e18', boots: '#191522', belt: '#4c1d95', eye: '#a78bfa', tails: 17, mask: '#2a2440' },
-  maxHp: 1000, speed: 1.25, swLen: 28,
+  maxHp: 12, speed: 1.25, swLen: 28,
   atks: YATKS, atkSfx, drawWeapon: drawDaggers, weaponGlow,
   burstColor: LIGHT, burstIn: [MAIN, DEEP],
   skill: {
