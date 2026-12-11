@@ -15,6 +15,7 @@
 <meta name="apple-mobile-web-app-title" content="Boss 挑戰">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="css/account.css">
 <style>
   :root { --bg: #060b1f; --card: rgba(16,24,52,.82); --line: rgba(160,200,255,.25); --fg: #eaf0ff; --dim: #9fb0d6; --gold: #ffd98a; }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -51,35 +52,80 @@
   @keyframes hellPulse { 0%, 100% { box-shadow: 0 0 10px rgba(255,20,20,.35), inset 0 -18px 30px rgba(255,30,0,.25); } 50% { box-shadow: 0 0 24px rgba(255,30,30,.75), inset 0 -26px 40px rgba(255,60,0,.4); } }
   @keyframes hellFlick { 0%, 100% { opacity: 1; } 47% { opacity: .55; } 50% { opacity: 1; } 83% { opacity: .75; } 85% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { a.lv.extreme, a.lv.extreme .tier { animation: none; } }
+  /* 進度：已通關打勾＋最好成績；還沒解鎖的關卡變暗、上鎖、不能點（js/progress.js） */
+  a.lv .rec { display: block; margin-top: 6px; font-size: 13px; color: var(--dim); min-height: 1.2em; }
+  a.lv .rec b { color: #8fe0b0; font-weight: 700; }
+  a.lv .rec .nohit { color: var(--gold); }
+  a.lv.locked { opacity: .45; filter: grayscale(.8); cursor: not-allowed; }
+  a.lv.locked:hover, a.lv.locked:active { transform: none; box-shadow: none; border-color: var(--line); }
+  a.lv.locked.extreme { animation: none; }
+  a.lv .lock { width: 13px; height: 13px; vertical-align: -1px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+  .notice { margin: 0 0 16px; padding: 10px 14px; border-radius: 12px; background: rgba(255,90,90,.12); border: 1.5px solid rgba(255,120,120,.45); font-size: 14px; }
+  .notice[hidden] { display: none; }
 </style>
 </head>
 <body>
 <main>
+  <!-- 帳號列：內容由 js/cloud.js 產生（跟溢彩畫同一套帳號） -->
+  <div id="account" class="account-bar" aria-live="polite"></div>
   <h1>Boss Challenge</h1>
   <p class="sub">橫向動作 Boss 戰・選一關開始（進去後再選角色）</p>
   <div class="tip" id="iosTip" hidden><span><b style="color:var(--gold)">iPhone 玩家：</b>Safari 不能直接全螢幕。點下方的「分享」<svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg>→「加入主畫面」，之後從主畫面的圖示打開，就是全螢幕、沒有網址列。<br>記得把手機的靜音開關關掉，才聽得到音效。</span><button aria-label="關閉">✕</button></div>
   <a class="lv gal" href="game.html?view"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c.8-4.5 3.5-7 7-7s6.2 2.5 7 7"/><path d="M3 4l2 2M21 4l-2 2"/></svg></span>
     <span><span class="id">GALLERY</span><span class="name">角色欣賞</span><small>看每個角色的介紹、3D 模型，在練習木樁上試招</small></span></a>
+  <div class="notice" id="lockedMsg" role="alert" hidden></div>
   <div class="grid" id="list"></div>
   <footer>手機請轉橫向遊玩。電腦：別用電腦</footer>
 </main>
 <!-- 關卡清單直接讀 levels.js：新增關卡後這裡會自動多一格 -->
 <script src="levels.js"></script>
+<script src="js/progress.js"></script>
 <script>
+  // 關卡卡片：已通關打勾＋最好成績；前一關還沒過的關卡上鎖（第一關永遠開放，js/progress.js）
   const list = document.getElementById('list');
-  for (const lv of LEVELS) {
-    const a = document.createElement('a');
-    a.className = 'lv'; a.href = `game.html?id=${lv.id}`;
-    a.innerHTML = '<div class="id"></div><div class="name"></div>';
-    a.querySelector('.id').textContent = `LEVEL ${String(lv.id).padStart(2, '0')}`;
-    a.querySelector('.name').textContent = lv.name;
-    if (lv.tier === 'extreme') {                               // 極難：加上「極難」標籤和會燒的火
-      a.classList.add('extreme');
-      const t = document.createElement('span'); t.className = 'tier'; t.textContent = '極難'; a.querySelector('.id').appendChild(t);
-      const c = document.createElement('canvas'); a.prepend(c); hellFire(c);
+  const LOCK = '<svg class="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  const fmt = t => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0')}`;
+  function renderLevels() {
+    for (const lv of LEVELS) {
+      let a = list.querySelector(`[data-id="${lv.id}"]`);
+      if (!a) {
+        a = document.createElement('a');
+        a.className = 'lv'; a.dataset.id = lv.id;
+        a.innerHTML = '<div class="id"></div><div class="name"></div><span class="rec"></span>';
+        a.querySelector('.name').textContent = lv.name;
+        if (lv.tier === 'extreme') {                               // 極難：加上「極難」標籤和會燒的火
+          a.classList.add('extreme');
+          const c = document.createElement('canvas'); a.prepend(c); hellFire(c);
+        }
+        a.addEventListener('click', e => {                         // 上鎖的關卡點了不會進去，只說明原因
+          if (!a.classList.contains('locked')) return;
+          e.preventDefault(); showLocked(lv.id);
+        });
+        list.appendChild(a);
+      }
+      const open = Progress.isUnlocked(lv.id), done = Progress.isCleared(lv.id), b = Progress.best(lv.id);
+      a.classList.toggle('locked', !open);
+      a.href = open ? `game.html?id=${lv.id}` : '#';
+      a.setAttribute('aria-disabled', open ? 'false' : 'true');
+      const idEl = a.querySelector('.id');
+      idEl.innerHTML = (open ? '' : LOCK) + `LEVEL ${String(lv.id).padStart(2, '0')}` + (lv.tier === 'extreme' ? '<span class="tier">極難</span>' : '');
+      const rec = a.querySelector('.rec');
+      if (!open) rec.textContent = '先打倒前一關的 Boss 才會解鎖';
+      else if (b) rec.innerHTML = `<b>✓ 已通關</b>　${b.hits === 0 ? '<span class="nohit">★ 無傷</span>' : `受傷 ${b.hits} 次`}・${fmt(b.t)}`;
+      else rec.innerHTML = done ? '<b>✓ 已通關</b>' : '';
     }
-    list.appendChild(a);
   }
+  function showLocked(id) {
+    const i = LEVELS.findIndex(l => l.id === id), prev = LEVELS[i - 1];
+    const m = document.getElementById('lockedMsg');
+    m.textContent = `第 ${id} 關還沒解鎖：先打倒第 ${prev ? prev.id : 1} 關「${prev ? prev.name : ''}」的 Boss。`;
+    m.hidden = false;
+  }
+  renderLevels();
+  Progress.onChange(renderLevels);
+  // 直接輸入網址進鎖住的關卡，會被送回這裡（game.html 加上 ?locked=關卡）
+  const lockedId = +new URLSearchParams(location.search).get('locked');
+  if (lockedId) showLocked(lockedId);
   // ---- 血紅色的火：從卡片底部往上竄、閃爍，還有往上飄的火星（一個小畫布，一秒約 30 張，切到別的分頁就停） ----
   function hellFire(c) {
     const g = c.getContext('2d'), F = [], E = [];
@@ -126,5 +172,6 @@
   if (ios && !standalone && !closed) tip.hidden = false;
   tip.querySelector('button').onclick = () => { tip.hidden = true; try { localStorage.setItem('fg-iostip', '1'); } catch (e) {} };
 </script>
+<script type="module" src="js/cloud.js"></script>
 </body>
 </html>

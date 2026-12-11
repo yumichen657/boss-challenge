@@ -14,7 +14,10 @@ try { if (CHARACTERS[localStorage.getItem('fg-char')]) charId = localStorage.get
 const eIcon = document.querySelector('#eBtn .i1'), eIconDefault = eIcon.innerHTML;
 const aIcon = document.querySelector('.b.atk svg'), aIconDefault = aIcon ? aIcon.innerHTML : '';
 var enemySlowT = 0, enemySlowK = 1;                     // 敵人（Boss 和牠的攻擊）變慢：剩幾秒、速度倍率（var：角色檔案用 window.enemySlowT 設定）
+const TRACK = !VIEW && !/[?&]bench/.test(location.search) && !navigator.webdriver;   // 要不要記進度（角色欣賞、效能測試、測試工具不記）
+function recordWin() { if (TRACK && window.Progress) Progress.markCleared(LEVEL_ID, { t: timer, hits: hitsTaken, char: charId }); }   // 過關：解鎖下一關、記最好成績（js/progress.js；Boss 檔案自己結束戰鬥時也要呼叫）
 function startGame() {
+  if (TRACK && window.Progress && (state === 'lose' || state === 'play')) Progress.addRetry(LEVEL_ID);   // 輸了再打、或中途重新開始：記一次重開（管理員統計用）
   qualityReset();
   enemySlowT = 0; cut = null; aim = null; for (const k in pressed) pressed[k] = false;
   state = 'play'; dodgeSlow = 0; timer = 0; hitsTaken = 0; shake = 0; hitstop = 0; slowmo = 1; flash = 0;
@@ -58,6 +61,7 @@ function damageBoss(dmg, hb, fromSkill) {
   if (BD.onDamage) BD.onDamage(b);                       // Boss 自己決定被打時要不要換階段
   if (b.hp <= 0 && BD.onLethal && BD.onLethal(b)) { b.hp = 0; return; }   // Boss 檔案可以擋下「死亡」（例如雙子：另一隻還活著就只是倒下）
   if (b.hp <= 0) { b.hp = 0; setBoss('dead', 3); state = 'win'; slowmo = .25; endAt = performance.now(); shake = 18; SFX.win();
+    recordWin();
     for (let i = 0; i < 60; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1); }
 }
 // 所有打得到的目標：Boss 本體＋Boss 檔案的 targets()（例如劍鬼的分身）

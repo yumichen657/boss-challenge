@@ -96,6 +96,12 @@
   <script src="bosses/dummy.js"></script>                   <!-- 練習木樁：只在角色欣賞（?view）用 -->
   <script src="js/sprites.js"></script>
   <script src="levels.js"></script>
+  <script src="js/progress.js"></script>
+  <script>
+    // 前一關還沒過就直接輸入網址進來：送回選關頁並說明原因（測試工具開的瀏覽器不擋）
+    (() => { const q = new URLSearchParams(location.search), id = +q.get('id') || 1;
+      if (!q.has('view') && !q.has('bench') && !navigator.webdriver && !Progress.isUnlocked(id)) location.replace(`index.html?locked=${id}`); })();
+  </script>
   <script src="js/fx3d.js"></script>
   <script src="js/charfx.js"></script>                     <!-- 角色特效風格：雷、風、岩、炎、光 -->
   <script src="js/telegraph.js"></script>                  <!-- 前搖：所有 Boss 出招前的預備動作（拉長＋光） -->
@@ -107,5 +113,6 @@
     { "imports": { "three": "./lib/three/three.module.js", "three/addons/": "./lib/three/addons/", "@pixiv/three-vrm": "./lib/three-vrm.module.min.js" } }
   </script>
   <script type="module" src="js/model3d.js"></script>
+  <script type="module" src="js/cloud.js"></script>   <!-- 帳號：有登入的話，過關會自動存到雲端（登入、登出在選關頁） -->
 </body>
 </html>

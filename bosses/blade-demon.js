@@ -815,7 +815,7 @@ function onLethal(b, skip) {
 function rageEnd() {
   const b = boss; b.rage.over = true;
   hazards = hazards.filter(h => h.fx);
-  setBoss('dead', 3); state = 'win'; slowmo = .25; endAt = performance.now(); shake = 18; SFX.win();
+  setBoss('dead', 3); state = 'win'; slowmo = .25; endAt = performance.now(); shake = 18; SFX.win(); if (window.recordWin) recordWin();
   for (let i = 0; i < 60; i++) shatter(b.x + rand(0, b.w), b.y + rand(0, b.h), 1);
 }
 // 25 秒的劇本：終結式・領域（照血影的終結式：巨大斬擊貫穿畫面 → 巨型斬擊撕裂空間 → 領域展開、無數劍氣切割 → 領域閉合、終結一斬）
