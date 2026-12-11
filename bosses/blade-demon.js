@@ -476,10 +476,12 @@ function drawLiteBatch() {
   if (waves.length) {
     const F = new Path2D(), H = 46, Lc = 42, W = 20, GAP = 34;
     for (const [hx, hy, dx, dy, back] of waves) {
-      const nx = -dy, ny = dx, n = Math.max(1, Math.min(4, Math.round(back / GAP)));
+      // 「＞」不疊在線中間（使用者：「線上有月牙，讓他在線上方或下方，不要在中間」）：整疊往線的上方（直線就往左）推，線在「＞」的邊上，像影片裡貼著線衝
+      let nx = -dy, ny = dx; if (ny > .05 || (Math.abs(ny) <= .05 && nx > 0)) { nx = -nx; ny = -ny; }
+      const n = Math.max(1, Math.min(4, Math.round(back / GAP))), sh = H - 4;
       const P = (u, v, x0, y0) => [x0 + dx * u + nx * v, y0 + dy * u + ny * v];
       for (let k = 0; k < n; k++) {
-        const ox = hx - dx * k * GAP, oy = hy - dy * k * GAP, pts = [[0, 0], [-Lc, H], [-Lc - W, H], [-W, 0], [-Lc - W, -H], [-Lc, -H]].map(([u, v]) => P(u, v, ox, oy));
+        const ox = hx - dx * k * GAP + nx * sh, oy = hy - dy * k * GAP + ny * sh, pts = [[0, 0], [-Lc, H], [-Lc - W, H], [-W, 0], [-Lc - W, -H], [-Lc, -H]].map(([u, v]) => P(u, v, ox, oy));
         F.moveTo(pts[0][0], pts[0][1]); for (let q = 1; q < 6; q++) F.lineTo(pts[q][0], pts[q][1]); F.closePath();
       }
     }
