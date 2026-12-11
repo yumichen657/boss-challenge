@@ -4,7 +4,7 @@
 //
 // 沒有普攻、也不用按攻擊（使用者：「刺客也能閃避直接造成效果，不要按普攻」）：攻擊鍵＝閃避，閃避本身就會觸發反擊
 // 閃避反擊「燕返三斬」：影分身瞬間出現在 Boss 身邊（整個畫面都夠得到，飛在空中也是），三刀連成「之」字穿過牠。會自動放的時機：
-//   ・完美閃避（攻擊擦過閃避的無敵幀）或「擦刃」兩次（劍鬼的血線從身邊很近的地方掃過、沒被斬到）→ 馬上自動放一輪
+//   ・完美閃避（攻擊擦過閃避的無敵幀）或「擦刃」（劍鬼的血線從身邊很近的地方掃過、沒被斬到）都算閃一次，閃滿兩次 → 馬上自動放一輪
 //     （Boss 無敵、還在斬上一輪的時候先存著，最多 7 次，可以放的時候一輪接一輪自動放）
 //   ・有「燕返層數」時，任何一次閃避結束 → 自動放一輪、用掉 1 層
 //   三刀是「影分身」去斬的：玄燕本人留在原地、可以馬上再閃避（使用者：「讓他的分身打，自己留在原地」）
@@ -275,15 +275,19 @@ function drawYanWorld() {
   }
 }
 
-function onPerfectDodge(label = '反擊') {                         // 完美閃避（或擦刃）：存 1 次反擊（沒有時間限制，按攻擊時用掉）
-  const p = player; p.pend = Math.min(PEND.max, p.pend + 1);
-  pRing(p.x + p.w / 2, p.y + p.h / 2, '255,214,107');
-  texts.push({ x: p.x + p.w / 2, y: p.y - 34, t: .6, m: .6, s: `${label} ×${p.pend}`, col: '255,214,107' });
+// 閃兩次打一次（使用者 2026-12-11：「刺客改閃兩次打一次」）：完美閃避、擦刃都算「閃一次」，閃滿兩次才放一輪燕返
+const DODGE_PER = 2;
+function onDodgeCount(label) {
+  const p = player; p.dodgeN = (p.dodgeN || 0) + 1;
+  const x = p.x + p.w / 2;
+  if (p.dodgeN >= DODGE_PER) {
+    p.dodgeN = 0; p.pend = Math.min(PEND.max, p.pend + 1);
+    pRing(x, p.y + p.h / 2, '255,214,107');
+    texts.push({ x, y: p.y - 34, t: .6, m: .6, s: `${label} → 燕返`, col: '255,214,107' });
+  } else texts.push({ x, y: p.y - 34, t: .45, m: .45, s: `${label} ${p.dodgeN}/${DODGE_PER}`, col: '255,214,107' });
 }
-function onGraze() {                                              // 擦刃：兩次才算一次反擊（血線很多，一次就算的話太強）
-  const p = player; p.graze = (p.graze || 0) + 1;
-  if (p.graze >= 2) { p.graze = 0; onPerfectDodge('擦刃'); } else texts.push({ x: p.x + p.w / 2, y: p.y - 34, t: .4, m: .4, s: '擦刃 ½', col: '255,214,107' });
-}
+function onPerfectDodge() { onDodgeCount('閃'); }
+function onGraze() { onDodgeCount('擦刃'); }
 function updateYan(dt) {
   const p = player;
   if (p.char !== 'yan') return;
@@ -327,7 +331,7 @@ CHARACTERS.yan = {
   name: '玄燕',
   fx: 'shadow',                                                  // 特效風格（js/charfx.js）：影
   tag: '紫・刺客（難）',
-  desc: '沒有普攻：完美閃避／擦刃就自動反擊，殘影一起斬',
+  desc: '沒有普攻：閃兩次就自動反擊，殘影一起斬',
   main: MAIN, deep: DEEP,
   scarf: '#6d28d9', blade: `rgb(${SILVER})`,
   // 外觀（js/body.js）：黑紫色長外套（燕尾）、深色短髮、蒙面
@@ -342,8 +346,8 @@ CHARACTERS.yan = {
     busy: () => !!player.path,
     cast: killCast
   },
-  init(p) { p.path = null; p.slashes = []; p.armed = false; p.pend = 0; p.stk = 0; p.killT = 0; p.wasDash = false; p.shades = []; p.shadeHits = []; p.shadeDash = false; p.clone = null; },
-  onPerfectDodge: () => onPerfectDodge(), onGraze, noDodgeSlow: true,
+  init(p) { p.path = null; p.slashes = []; p.armed = false; p.pend = 0; p.stk = 0; p.killT = 0; p.wasDash = false; p.shades = []; p.shadeHits = []; p.shadeDash = false; p.clone = null; p.dodgeN = 0; },
+  onPerfectDodge, onGraze, noDodgeSlow: true,
   noAtk: true, atkDash: true,                                    // 沒有普攻：攻擊鍵＝閃避（閃避就會自動反擊）
   atkIcon: '<path d="M4 8h9M2 12h12M4 16h9M15 6l6 6-6 6"/>',                             // 完美閃避：不讓時間變慢（反擊要馬上接）
   update: updateYan,
