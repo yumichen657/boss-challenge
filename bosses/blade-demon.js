@@ -91,6 +91,8 @@ function moveTo(x, footY) { boss.x = clamp(x - boss.w / 2, 10, VW - 10 - boss.w)
 function pickAttack() {
   // 近身招式（瞬影、連突、居合、見切）和血影的三招（狂刃血網、輪斬、無外居合）穿插
   const list = (P2() ? ['tele', 'dash', 'iai', 'guard', 'web', 'ring', 'omni', 'dash', 'tele', 'domain', 'ring', 'domain'] : ['tele', 'dash', 'iai', 'guard', 'web', 'ring', 'dash', 'omni']).filter(a => a !== boss.last);
+  const F = window.__forceAtk;                            // 測試用：自動遊玩可以指定前幾招（進度存在 boss 裡，讀檔也對得上）
+  if (F && (boss.fI || 0) < F.length) { boss.fI = (boss.fI || 0) + 1; return boss.last = F[boss.fI - 1]; }
   const a = list[Math.floor(Math.random() * list.length)]; boss.last = a; return a;
 }
 function windup(a) { boss.next = a; boss.glint = false; setBoss('windup', WINDUP[a] * sp()); }
@@ -126,18 +128,18 @@ function update(dt) {
     }
 
     // ---- 波刃：原地連射，月牙沿波浪飛 ----
-    case 'wave_go': {
-      const v = b.wv; faceP();
+    case 'wave_go': {                                     // 劍鬼往前射；背後站一個背對背的影分身往另一邊射（使用者 2026-12-12：「每一招都要從敵人的身體或分身出來，不要從後面」）
+      const v = b.wv;
       v.t += dt; v.ph += v.w * dt;
       if (v.flip && v.t >= WAVE.dur / 2 && !v.flipped) { v.flipped = true; v.w = -v.w; tone(900, .2, 'triangle', .05, -.4); }   // 第二階段：一半的時候波浪改往另一邊移動
-      target = v.n % 2 ? BP.slash : BP.teleA;              // 左右來回揮刀
+      target = v.n % 2 ? BP.slash : BP.teleA;              // 來回揮刀（面向不變：開招時面向你）
       if ((b.wvT = (b.wvT || 0) - dt) <= 0) {
         b.wvT = WAVE.every; v.n++;
-        for (const dir of [1, -1]) {
-          const x0 = cx(), y = waveY(x0, x0, v.ph);
-          hazards.push({ type: 'qi', small: true, wave: { x0, ph: v.ph }, x: x0, y, vx: dir * WAVE.v, vy: 0, ang: dir > 0 ? 0 : PI, life: 4, age: .06 });
+        for (const dir of [b.face, -b.face]) {             // 本體往前、分身往後：月牙都從刀前面出來
+          const x0 = waveOrigin(dir), y0 = GROUND - WAVE.hb;
+          hazards.push({ type: 'qi', small: true, wave: { x0, ph: v.ph }, x: x0, y: y0, vx: dir * WAVE.v, vy: 0, ang: dir > 0 ? 0 : PI, life: 4, age: .06 });
         }
-        if (v.n % 5 === 0) { SFX.slash(); flare(cx(), cy(), 70, RED, .12); }
+        if (v.n % 4 === 0) { SFX.slash(); flare(waveOrigin(b.face), GROUND - WAVE.hb, 60, RED, .12); flare(waveOrigin(-b.face), GROUND - WAVE.hb, 60, RED, .12); }
       }
       if (b.t <= 0) { b.wv = null; recover('tele'); }
       break;
@@ -321,7 +323,7 @@ function startAttack(a) {
   if (a === 'tele') {                                     // 波刃：站在原地 4 秒（使用者 2026-12-12：「圓弧形擴散的月牙換成劍鬼在原地四秒連續射出月牙，軌跡呈現波形」）
     const p2 = P2(), w = (p2 ? WAVE.vp[1] : WAVE.vp[0]) * WAVE.k;
     b.wv = { ph: rand(0, TAU), w: pcx() > VW / 2 ? -w : w, flip: p2, t: 0, n: 0 };   // 波浪往離你比較遠的那面牆移動（不會把你逼到牆角）
-    faceP(); setBoss('wave_go', WAVE.dur);
+    faceP(); setBoss('wave_go', WAVE.dur); burst(cx() - b.face * WAVE.back, cy(), 12); SFX.blink();   // 背後冒出背對背的影分身
   }
   else if (a === 'dash') { b.left = P2() ? 7 : 6; nextDash(true); b.shadeAfter = 0; }   // 影子在連突最後一段衝完才出現（不然你閃本體的同時影子也衝過來，躲不掉）
   else if (a === 'iai') { iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy()); spawnShades('dive', .25); }   // 在它身體的高度橫斬；影子在居合之後從頭上俯衝
@@ -1038,7 +1040,10 @@ const status = b => b.rage ? (b.rage.over ? '' : `狂暴・撐過 ${Math.max(0, 
 const QR = 64;
 // 波刃：月牙的高度沿波浪走（離地 H0 ± A，波長 2π/k），整串波浪每秒移動 vp 像素（第一階段／第二階段）
 //   站在波峰下面（月牙從頭上過）就安全，波谷貼地會打到人 → 跟著波峰走、別跳（跳起來會撞到波峰）
-const WAVE = { dur: 4, every: .07, v: 500, H0: 150, A: 140, k: TAU / 520, vp: [85, 110] };
+// 2026-12-12 第二版（使用者：「空隙大一點、比較好躲」）：波峰更高（離地 175±130）、波長 640、移動慢一點（60／80）、月牙間隔 0.09
+//   月牙從刀前面（離地 hb＝劍鬼揮刀的高度）射出，飛 ramp 像素之內慢慢展開成波浪（不會憑空出現在劍鬼頭上）
+const WAVE = { dur: 4, every: .09, v: 500, H0: 175, A: 130, k: TAU / 640, vp: [60, 80], hb: 80, ramp: 260, back: 90, front: 50 };
+function waveOrigin(dir) { return boss.face === dir ? cx() + dir * WAVE.front : cx() - boss.face * WAVE.back + dir * WAVE.front; }   // 本體刀前／背後分身的刀前
 // 波刃的月牙一次三十幾個：全部合成兩條路徑（紅色本體、白色刀芯）一次畫完
 function qiPath2(P, x, y, a, R, k, sc) {
   const c = Math.cos(a) * sc, s = Math.sin(a) * sc, T = (u, v) => [x + (u * c - v * s) * R, y + (u * s + v * c) * R], back = -.42 + .3 * (1 - k);
@@ -1047,6 +1052,11 @@ function qiPath2(P, x, y, a, R, k, sc) {
   P.quadraticCurveTo(q3[0], q3[1], e3[0], e3[1]); P.quadraticCurveTo(q4[0], q4[1], m[0], m[1]); P.closePath();
 }
 function drawWaveBatch() {
+  if (boss && boss.st === 'wave_go') {                    // 背對背的影分身（跟一般影分身一樣：外圈紅光＋暗紅身體）
+    const fx0 = cx() - boss.face * WAVE.back, fy = boss.y + boss.h;
+    drawFigure(fx0, fy, -boss.face, boss.pose, `rgba(${RED},.5)`, `rgba(${RED},.32)`, 7, 1, false);
+    drawFigure(fx0, fy, -boss.face, boss.pose, '#2a0a14', '#3a1020', 4.6, .9, true);
+  }
   let any = false; for (const h of hazards) if (h.type === 'qi' && h.wave) { any = true; break; }
   if (!any) return;
   const B = new Path2D(), C = new Path2D();   // 沒有外圈紅光（一次三十幾個，大片半透明很耗）
@@ -1057,7 +1067,7 @@ function drawWaveBatch() {
   }
   g.fillStyle = `rgb(${RED})`; g.fill(B); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill(C);
 }
-function waveY(x, x0, ph) { return GROUND - (WAVE.H0 + WAVE.A * Math.sin(WAVE.k * (x - x0) - ph)); }
+function waveY(x, x0, ph) { const r = Math.min(1, Math.abs(x - x0) / WAVE.ramp), e = r * (2 - r); return GROUND - (WAVE.hb + (WAVE.H0 - WAVE.hb) * e + WAVE.A * e * Math.sin(WAVE.k * (x - x0) - ph)); }
 function qiScale(h) { return (.45 + .55 * EASE.out(Math.min(1, h.age / .14))) * (h.small ? .75 : h.big ? 1.4 : h.mini ? .5 : 1); }   // 剛射出時從小變大；分身的比較小；地裂斬的六連刀氣最小
 // 刀氣外緣（自己的座標：往 +x 飛）：上尖角 → 前尖 → 下尖角，中間各取一點（邊緣往外鼓一點）
 const QI_SHAPE = [[-.42, -1], [-.05, -.62], [.22, -.3], [.5, 0], [.22, .3], [-.05, .62], [-.42, 1]];
@@ -1106,7 +1116,7 @@ function updateHazards(dt) {
     if (h.type === 'qi' && h.wave) {                       // 波刃的月牙：沿波浪飛（穿過平台、不噴火花：一次二十幾個）
       h.x += h.vx * dt; h.life -= dt; h.age += dt;
       const W = h.wave, th = WAVE.k * (h.x - W.x0) - W.ph, d = Math.sign(h.vx);
-      h.y = waveY(h.x, W.x0, W.ph); h.ang = Math.atan2(-WAVE.A * WAVE.k * Math.cos(th) * d * .45, d);   // 只跟著坡度斜一半：整串看起來像一條緞帶
+      const y1 = waveY(h.x + d * 6, W.x0, W.ph); h.y = waveY(h.x, W.x0, W.ph); h.ang = Math.atan2((y1 - h.y) * .45, d * 6);   // 只跟著坡度斜一半：整串看起來像一條緞帶
       if (h.x < -60 || h.x > VW + 60 || h.life <= 0) h.dead = true;
     } else if (h.type === 'qi') {
       h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt; h.age += dt;
