@@ -318,7 +318,7 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 
 function startAttack(a) {
   const b = boss; b.alpha = 1;
-  if (a === 'tele') {                                     // 波刃：瞬移到離你比較遠的場邊，站著 4 秒往場中連射（使用者 2026-12-12：「劍鬼從邊緣發射」）
+  if (a === 'tele') {                                     // 波刃：瞬移到離你比較遠的場邊，往場中連射一串貼地月牙（使用者 2026-12-12：「劍鬼從邊緣發射」；二段跳躲）
     const p2 = P2(), ex = pcx() > VW / 2 ? WAVE.edge : VW - WAVE.edge;
     burst(cx(), cy(), 10); moveTo(ex, GROUND); b.face = ex < VW / 2 ? 1 : -1; burst(cx(), cy(), 14); SFX.blink();
     b.wv = { ph: WAVE.k * (pcx() - (cx() + b.face * WAVE.front)) - PI / 2, mv: pcx() > VW / 2 ? -1 : 1, vs: p2 ? WAVE.vp[1] : WAVE.vp[0], flipT: p2 ? WAVE.flip[1] : WAVE.flip[0], t: 0, n: 0 };   // 先往離你比較遠的那面牆移動，之後每隔一段時間換方向
@@ -1039,11 +1039,11 @@ const status = b => b.rage ? (b.rage.over ? '' : `狂暴・撐過 ${Math.max(0, 
 const QR = 64;
 // 波刃：月牙的高度沿波浪走（離地 H0 ± A，波長 2π/k），整串波浪每秒移動 vp 像素（第一階段／第二階段）
 //   站在波峰下面（月牙從頭上過）就安全，波谷貼地會打到人 → 跟著波峰走、別跳（跳起來會撞到波峰）
-// 2026-12-12 第三版（使用者：「背後那個不用了，改為劍鬼從邊緣發射，這個太好躲了」）：
-//   劍鬼在場邊往場中射一串；波浪移動快很多（第一階段每秒 110、第二階段 140），而且每 2 秒（第二階段 1.33 秒）換方向
-//   波峰下面能站的地方約 6 成波長；月牙從刀前面（離地 hb）射出，飛 ramp 之內展開成波浪
-// 開頭的相位：串頭飛到你那裡時，你剛好在波峰下面（不然串頭一到、波谷剛好在你腳下就躲不掉＝要猜）
-const WAVE = { dur: 4, delay: .35, every: .08, v: 600, H0: 145, A: 135, k: TAU / 560, vp: [110, 140], flip: [2, 1.33], hb: 80, ramp: 220, front: 50, edge: 90 };
+// 2026-12-12 第四版（使用者：「波的振幅變得很小，技能持續時間變成角色兩段跳（先挑一下，等到快掉下來時再挑一下）的時間」）：
+//   劍鬼在場邊往場中射一串貼地的月牙（離地 30、上下只晃 12），站著會被打到 → 要用二段跳整個跳過去
+//   二段跳的時間：一段跳 816、重力 1900，快掉下來時（起跳後約 0.6～0.7 秒）再跳 714 → 腳離地超過 93（月牙最高點）大約 1.3 秒
+//   連射 1.05 秒＋月牙本身長度 → 每個地方被掃過約 1.13 秒，留 0.2 秒給起跳時機（太早第二跳會不夠高、不夠久）
+const WAVE = { dur: 1.05, delay: .35, every: .06, v: 600, H0: 30, A: 12, k: TAU / 220, vp: [110, 140], flip: [99, 99], hb: 80, ramp: 160, front: 50, edge: 90 };
 // 波浪看起來移動的速度＝vs：月牙還在飛的時候相位已經變了，往劍鬼那邊移動會看起來比較快、往外移動比較慢 → 依方向修正
 function waveSpeed(v) { const toward = v.mv === -boss.face; v.w = v.mv * v.vs * WAVE.k / (toward ? 1 + v.vs / WAVE.v : 1 - v.vs / WAVE.v); }
 function waveOrigin() { return cx() + boss.face * WAVE.front; }   // 刀前面
