@@ -4,7 +4,7 @@
 // 也沒有紅線、紅圈這些輔助線 —— 要看它的「前搖動作」判斷接下來是哪一招
 //
 // 招式和前搖（出招前的準備動作）／後搖（出完招的破綻）：
-//   瞬影・五連劍氣   前搖：刀舉過頭、紅霧往身上捲、身體開始閃爍 → 消失、瞬移、射出扇形五道劍氣
+//   波刃（2026-12-12 取代瞬影・五連劍氣）  前搖：刀舉過頭、紅霧往身上捲 → 站在原地 4 秒連續往兩邊射月牙，月牙沿波浪形軌跡飛，整串像一條會移動的波浪
 //                    後搖：單膝跪地、刀插在地上
 //   疾風連突         前搖：壓低身體、刀往後拉、腳底冒火花 → 連續衝刺好幾段（每段停頓時看它面向哪裡）
 //                    後搖：往前滑一段停下，彎腰喘氣、刀拖在身後
@@ -125,7 +125,24 @@ function update(dt) {
       break;
     }
 
-    // ---- 瞬影・五連劍氣 ----
+    // ---- 波刃：原地連射，月牙沿波浪飛 ----
+    case 'wave_go': {
+      const v = b.wv; faceP();
+      v.t += dt; v.ph += v.w * dt;
+      if (v.flip && v.t >= WAVE.dur / 2 && !v.flipped) { v.flipped = true; v.w = -v.w; tone(900, .2, 'triangle', .05, -.4); }   // 第二階段：一半的時候波浪改往另一邊移動
+      target = v.n % 2 ? BP.slash : BP.teleA;              // 左右來回揮刀
+      if ((b.wvT = (b.wvT || 0) - dt) <= 0) {
+        b.wvT = WAVE.every; v.n++;
+        for (const dir of [1, -1]) {
+          const x0 = cx(), y = waveY(x0, x0, v.ph);
+          hazards.push({ type: 'qi', small: true, wave: { x0, ph: v.ph }, x: x0, y, vx: dir * WAVE.v, vy: 0, ang: dir > 0 ? 0 : PI, life: 4, age: .06 });
+        }
+        if (v.n % 5 === 0) { SFX.slash(); flare(cx(), cy(), 70, RED, .12); }
+      }
+      if (b.t <= 0) { b.wv = null; recover('tele'); }
+      break;
+    }
+    // ---- 瞬影・五連劍氣（2026-12-12 起不用了，換成波刃）----
     case 'tele_out':                                        // 化成紅霧消失
       target = BP.teleA; b.alpha = Math.max(0, b.t / b.tMax);
       if (b.t <= 0) { pickSpot(); moveTo(b.tx, b.ty); faceP(); burst(cx(), cy(), 12); SFX.blink(); b.alpha = 1; setBoss('tele_aim', .4 * sp()); b.aimA = null; }
@@ -301,7 +318,11 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 
 function startAttack(a) {
   const b = boss; b.alpha = 1;
-  if (a === 'tele') { b.left = P2() ? 6 : 5; setBoss('tele_out', .14); spawnShades('qi', .3); }
+  if (a === 'tele') {                                     // 波刃：站在原地 4 秒（使用者 2026-12-12：「圓弧形擴散的月牙換成劍鬼在原地四秒連續射出月牙，軌跡呈現波形」）
+    const p2 = P2(), w = (p2 ? WAVE.vp[1] : WAVE.vp[0]) * WAVE.k;
+    b.wv = { ph: rand(0, TAU), w: pcx() > VW / 2 ? -w : w, flip: p2, t: 0, n: 0 };   // 波浪往離你比較遠的那面牆移動（不會把你逼到牆角）
+    faceP(); setBoss('wave_go', WAVE.dur);
+  }
   else if (a === 'dash') { b.left = P2() ? 7 : 6; nextDash(true); b.shadeAfter = 0; }   // 影子在連突最後一段衝完才出現（不然你閃本體的同時影子也衝過來，躲不掉）
   else if (a === 'iai') { iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy()); spawnShades('dive', .25); }   // 在它身體的高度橫斬；影子在居合之後從頭上俯衝
   else if (a === 'guard') setBoss('guard', 1.0 * sp());
@@ -1015,6 +1036,28 @@ const status = b => b.rage ? (b.rage.over ? '' : `狂暴・撐過 ${Math.max(0, 
 // 劍氣的形狀（極難版）：尖的「＞」形刀氣——前端一個尖、上下兩個尖角，邊緣微微往外鼓；比以前的圓弧月牙大、壓迫感強
 //   QR＝大小（中心到上下尖角的距離）；在飛行方向的前面（+x）
 const QR = 64;
+// 波刃：月牙的高度沿波浪走（離地 H0 ± A，波長 2π/k），整串波浪每秒移動 vp 像素（第一階段／第二階段）
+//   站在波峰下面（月牙從頭上過）就安全，波谷貼地會打到人 → 跟著波峰走、別跳（跳起來會撞到波峰）
+const WAVE = { dur: 4, every: .07, v: 500, H0: 150, A: 140, k: TAU / 520, vp: [85, 110] };
+// 波刃的月牙一次三十幾個：全部合成兩條路徑（紅色本體、白色刀芯）一次畫完
+function qiPath2(P, x, y, a, R, k, sc) {
+  const c = Math.cos(a) * sc, s = Math.sin(a) * sc, T = (u, v) => [x + (u * c - v * s) * R, y + (u * s + v * c) * R], back = -.42 + .3 * (1 - k);
+  const m = T(-.42, -1), q1 = T(.18, -.55), e1 = T(.5, 0), q2 = T(.18, .55), e2 = T(-.42, 1), q3 = T(back + .2, .35), e3 = T(back + .38, 0), q4 = T(back + .2, -.35);
+  P.moveTo(m[0], m[1]); P.quadraticCurveTo(q1[0], q1[1], e1[0], e1[1]); P.quadraticCurveTo(q2[0], q2[1], e2[0], e2[1]);
+  P.quadraticCurveTo(q3[0], q3[1], e3[0], e3[1]); P.quadraticCurveTo(q4[0], q4[1], m[0], m[1]); P.closePath();
+}
+function drawWaveBatch() {
+  let any = false; for (const h of hazards) if (h.type === 'qi' && h.wave) { any = true; break; }
+  if (!any) return;
+  const B = new Path2D(), C = new Path2D();   // 沒有外圈紅光（一次三十幾個，大片半透明很耗）
+  for (const h of hazards) {
+    if (h.type !== 'qi' || !h.wave) continue;
+    const R = QR * qiScale(h), fx2 = h.x + Math.cos(h.ang) * R * .05, fy2 = h.y + Math.sin(h.ang) * R * .05;
+    qiPath2(B, h.x, h.y, h.ang, R, .62, 1); qiPath2(C, fx2, fy2, h.ang, R * .74, .35, 1);
+  }
+  g.fillStyle = `rgb(${RED})`; g.fill(B); g.fillStyle = 'rgba(255,255,255,.92)'; g.fill(C);
+}
+function waveY(x, x0, ph) { return GROUND - (WAVE.H0 + WAVE.A * Math.sin(WAVE.k * (x - x0) - ph)); }
 function qiScale(h) { return (.45 + .55 * EASE.out(Math.min(1, h.age / .14))) * (h.small ? .75 : h.big ? 1.4 : h.mini ? .5 : 1); }   // 剛射出時從小變大；分身的比較小；地裂斬的六連刀氣最小
 // 刀氣外緣（自己的座標：往 +x 飛）：上尖角 → 前尖 → 下尖角，中間各取一點（邊緣往外鼓一點）
 const QI_SHAPE = [[-.42, -1], [-.05, -.62], [.22, -.3], [.5, 0], [.22, .3], [-.05, .62], [-.42, 1]];
@@ -1060,7 +1103,12 @@ function updateHazards(dt) {
       continue;
     }
     if (h.type === 'shadeQ') { h.wait += dt; if (shadeFair(h)) { h.dead = true; spawnShadesNow(h.kind, h.delay); } continue; }   // 等著出現的影子（看不到）
-    if (h.type === 'qi') {
+    if (h.type === 'qi' && h.wave) {                       // 波刃的月牙：沿波浪飛（穿過平台、不噴火花：一次二十幾個）
+      h.x += h.vx * dt; h.life -= dt; h.age += dt;
+      const W = h.wave, th = WAVE.k * (h.x - W.x0) - W.ph, d = Math.sign(h.vx);
+      h.y = waveY(h.x, W.x0, W.ph); h.ang = Math.atan2(-WAVE.A * WAVE.k * Math.cos(th) * d * .45, d);   // 只跟著坡度斜一半：整串看起來像一條緞帶
+      if (h.x < -60 || h.x > VW + 60 || h.life <= 0) h.dead = true;
+    } else if (h.type === 'qi') {
       h.x += h.vx * dt; h.y += h.vy * dt; h.life -= dt; h.age += dt;
       if (Math.random() < dt * 40) { const [px, py] = qiPoints(h)[Math.floor(rand(0, 7))]; parts.push({ spark: true, x: px, y: py, vx: -h.vx * .25 + rand(-40, 40), vy: -h.vy * .25 + rand(-40, 40), drag: 5, gv: 0, life: .25, max: .25, c: RED, w: 1.4 }); }
       if (h.x < -60 || h.x > VW + 60 || h.y < -60 || h.y > GROUND + 10 || h.life <= 0) h.dead = true;
@@ -1151,7 +1199,7 @@ function draw() {
   if (b.st === 'tele_aim') { const [tx, ty] = tipPos(), k = clamp(1 - b.t / b.tMax, 0, 1), gr = g.createRadialGradient(tx, ty, 0, tx, ty, 14 + 26 * k); gr.addColorStop(0, `rgba(255,255,255,${k})`); gr.addColorStop(.4, `rgba(${RED},${.8 * k})`); gr.addColorStop(1, `rgba(${RED},0)`); g.fillStyle = gr; g.fillRect(tx - 45, ty - 45, 90, 90); }
 }
 function drawHazards() {
-  drawLiteBatch();
+  drawLiteBatch(); drawWaveBatch();
   for (const h of hazards) {
     const k = h.life !== undefined && h.max ? clamp(h.life / h.max, 0, 1) : 1;
     if (h.type === 'bline') continue;   // 血線另外一次畫完（drawLiteBatch）
@@ -1171,12 +1219,15 @@ function drawHazards() {
       continue;
     }
     if (h.type === 'orb') { if (h.wait > 0) continue; glowDot(h.x, h.y, h.r * 1.7, [[0, '255,255,255', 1], [.4, RED, .95], [1, RED, 0]]); continue; }
+    if (h.type === 'qi' && h.wave) continue;            // 波刃的月牙在 drawWaveBatch 一次畫完
     if (h.type === 'qi') {                              // 刀氣：尖的「＞」形，後面拖著殘影和速度線
       const R = QR * qiScale(h), fl = .85 + .15 * Math.sin(timer * 50 + h.x);
       g.save(); g.translate(h.x, h.y); g.rotate(h.ang);
-      for (let j = 3; j >= 1; j--) { g.save(); g.translate(-j * R * .32, 0); g.fillStyle = `rgba(${RED},${.18 / j * fl})`; qiPath(R, .55); g.fill(); g.restore(); }
-      g.strokeStyle = `rgba(255,255,255,${.35 * fl})`; g.lineWidth = 1.5;
-      for (let i = -2; i <= 2; i++) { const yy = i * R * .3, len = R * (1.1 - Math.abs(i) * .15); g.beginPath(); g.moveTo(-R * .2 - len, yy); g.lineTo(-R * .2 - len * .3, yy); g.stroke(); }
+      if (!h.wave) {                                    // 波刃的月牙一次很多 → 不畫殘影和速度線
+        for (let j = 3; j >= 1; j--) { g.save(); g.translate(-j * R * .32, 0); g.fillStyle = `rgba(${RED},${.18 / j * fl})`; qiPath(R, .55); g.fill(); g.restore(); }
+        g.strokeStyle = `rgba(255,255,255,${.35 * fl})`; g.lineWidth = 1.5;
+        for (let i = -2; i <= 2; i++) { const yy = i * R * .3, len = R * (1.1 - Math.abs(i) * .15); g.beginPath(); g.moveTo(-R * .2 - len, yy); g.lineTo(-R * .2 - len * .3, yy); g.stroke(); }
+      }
       g.save(); g.scale(1.12, 1.12); g.fillStyle = `rgba(${RED},${.35 * fl})`; qiPath(R, .7); g.fill(); g.restore();
       g.fillStyle = `rgb(${RED})`; qiPath(R, .62); g.fill();
       g.fillStyle = `rgba(255,255,255,${fl})`; g.save(); g.translate(R * .05, 0); g.scale(.78, .7); qiPath(R, .35); g.fill(); g.restore();
