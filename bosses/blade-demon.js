@@ -459,7 +459,7 @@ function drawLiteBatch() {
       // 刀痕只畫刀鋒後面 420 這一段（整條長線每幀畫很耗；斬完就不畫）
       const head = clamp((h.c - h.tS) / h.sd, 0, 1) * h.len, tail = Math.max(0, head - 420), Q = h.lite ? P.lcut : P.cut;
       Q.moveTo(h.x0 + dx * tail, h.y0 + dy * tail); Q.lineTo(h.x0 + dx * head, h.y0 + dy * head);
-      if (h.c <= h.tS + h.sd + .06) waves.push([h.x0 + dx * head, h.y0 + dy * head, dx, dy, Math.min(head, BL.act)]);
+      if (h.c <= h.tS + h.sd + .06) waves.push([h, head, dx, dy]);
     }
   }
   g.lineCap = 'butt';
@@ -472,25 +472,55 @@ function drawLiteBatch() {
   g.strokeStyle = `rgba(${RED},.75)`; g.lineWidth = 6; g.stroke(P.cut); g.strokeStyle = 'rgba(255,225,230,.95)'; g.lineWidth = 2.4; g.stroke(P.cut);
   g.lineCap = 'round';
   for (const [x, y] of tips) glowDot(x, y, 14, [[0, '255,255,255', 1], [.4, RED, .8], [1, RED, 0]]);
-  // 斬浪（使用者 2026-12-11 給的血影影片）：刀光是一疊沿線衝過去的粗「＞」（暗紅底、亮紅邊），全部合成兩條路徑一次畫
+  // 分身斬（使用者 2026-12-12：「月牙太多了，一開始全部沒有月牙，劍鬼的分身沿著線釋放月牙」）
+  //   線畫出來的時候只有紅線、沒有月牙；開斬時一個劍鬼影分身（跟一般影分身一樣：暗紅身體＋外圈紅光）從線的起點沿線衝過去（就在刀鋒＝會痛的地方），
+  //   一路每 CL.sp 留下一道月牙（貼在線的上方，直線在左邊），月牙在分身後面 CL.fade 內淡掉 → 月牙只出現在分身剛經過的地方
+  //   只是畫面：會不會痛還是看刀鋒（從刀鋒往後 BL.act、寬 ±BL.hw）
   if (waves.length) {
-    const F = new Path2D(), H = 46, Lc = 42, W = 20, GAP = 34;
-    for (const [hx, hy, dx, dy, back] of waves) {
-      // 「＞」不疊在線中間（使用者：「線上有月牙，讓他在線上方或下方，不要在中間」）：整疊往線的上方（直線就往左）推，線在「＞」的邊上，像影片裡貼著線衝
+    const F = [new Path2D(), new Path2D(), new Path2D()];   // 月牙依新舊分三種濃度，一種一次畫完
+    for (const [h, head, dx, dy] of waves) {
       let nx = -dy, ny = dx; if (ny > .05 || (Math.abs(ny) <= .05 && nx > 0)) { nx = -nx; ny = -ny; }
-      const n = Math.max(1, Math.min(4, Math.round(back / GAP))), sh = H - 4;
-      const P = (u, v, x0, y0) => [x0 + dx * u + nx * v, y0 + dy * u + ny * v];
-      for (let k = 0; k < n; k++) {
-        const ox = hx - dx * k * GAP + nx * sh, oy = hy - dy * k * GAP + ny * sh, pts = [[0, 0], [-Lc, H], [-Lc - W, H], [-W, 0], [-Lc - W, -H], [-Lc, -H]].map(([u, v]) => P(u, v, ox, oy));
-        F.moveTo(pts[0][0], pts[0][1]); for (let q = 1; q < 6; q++) F.lineTo(pts[q][0], pts[q][1]); F.closePath();
+      for (let sk = Math.max(CL.sp * .5, Math.ceil((head - CL.fade) / CL.sp) * CL.sp + CL.sp * .5); sk <= head; sk += CL.sp) {
+        const age = (head - sk) / CL.fade, cx0 = h.x0 + dx * sk + nx * CL.off, cy0 = h.y0 + dy * sk + ny * CL.off;
+        const R = CL.r * (age < .12 ? .6 + age * 3.3 : 1), a0 = Math.atan2(dy, dx), Q = F[Math.min(2, age * 3 | 0)];
+        // 月牙：凸的那邊朝前（分身衝的方向），兩個圓弧夾出來
+        Q.moveTo(cx0 + Math.cos(a0 - 1.25) * R, cy0 + Math.sin(a0 - 1.25) * R);
+        Q.arc(cx0, cy0, R, a0 - 1.25, a0 + 1.25);
+        Q.arc(cx0 - dx * R * .45, cy0 - dy * R * .45, R * .82, a0 + 1.05, a0 - 1.05, true);
+        Q.closePath();
       }
     }
-    g.fillStyle = 'rgba(70,0,10,.92)'; g.fill(F);
-    g.lineJoin = 'miter'; g.strokeStyle = 'rgba(255,45,70,.95)'; g.lineWidth = 3; g.stroke(F);
-    for (const [hx, hy] of waves) glowDot(hx, hy, 34, [[0, '255,255,255', 1], [.35, RED, .8], [1, RED, 0]]);
+    const A = [.95, .6, .28];
+    for (let i = 0; i < 3; i++) { g.fillStyle = `rgba(255,${200 - i * 50},${210 - i * 50},${A[i]})`; g.fill(F[i]); }
+    g.strokeStyle = 'rgba(255,40,70,.7)'; g.lineWidth = 2; g.stroke(F[0]);
+    // 分身：刀鋒上的紅色劍鬼（衝刺的姿勢），出現、消失時淡入淡出
+    for (const [h, head, dx, dy] of waves) {
+      const hx = h.x0 + dx * head, hy = h.y0 + dy * head, u = (h.c - h.tS) / h.sd;
+      const al = Math.min(1, u / .12, (h.tS + h.sd + .06 - h.c) / .1);
+      if (al <= 0) continue;
+      const fc = Math.abs(dx) < .1 ? 1 : Math.sign(dx);
+      glowDot(hx, hy, 42, [[0, '255,255,255', .7], [.3, RED, .6], [1, RED, 0]], al);
+      const sp = cloneSpr(fc), ga = g.globalAlpha;                                                   // 分身的樣子是固定的 → 畫一次存成小圖，之後每幀直接貼（一次十幾個分身也不會頓）
+      g.globalAlpha = ga * al; g.drawImage(sp.cv, hx - CSP.ox, hy + 62 - CSP.oy, CSP.w, CSP.h); g.globalAlpha = ga;
+    }
   }
 
 }
+const CL = { sp: 120, fade: 220, r: 34, off: 30 };
+// 分身小圖：跟影分身一樣（外面一圈紅光＋裡面暗紅的身體），衝刺姿勢；朝左、朝右各一張，畫面縮放變了才重畫
+const CSP = { w: 520, h: 260, ox: 260, oy: 190 }, cloneCache = {};
+function cloneSpr(fc) {
+  const T = g.getTransform(), k = Math.min(3, Math.hypot(T.a, T.b) || 1), key = fc + ':' + k.toFixed(2);
+  let c = cloneCache[key]; if (c) return c;
+  for (const q in cloneCache) if (q.endsWith(':' + k.toFixed(2)) === false) delete cloneCache[q];
+  const cv = document.createElement('canvas'); cv.width = Math.ceil(CSP.w * k); cv.height = Math.ceil(CSP.h * k);
+  const G = cv.getContext('2d'), main = g; G.setTransform(k, 0, 0, k, 0, 0); g = G;
+  try {
+    drawFigure(CSP.ox, CSP.oy, fc, BP.dashB, `rgba(${RED},.5)`, `rgba(${RED},.32)`, 7, 1, false);
+    drawFigure(CSP.ox, CSP.oy, fc, BP.dashB, '#2a0a14', '#3a1020', 4.6, .9, true);
+  } finally { g = main; }
+  return (cloneCache[key] = { cv });
+}        // 分身留下的月牙：間隔、在分身後面多遠淡掉、大小、往線旁邊推多少
 // 刀鋒：一段跟傷害一樣寬（±BL.hw）的刀光，前粗後細（以前是一疊「＞」箭頭，使用者要拿掉）
 function drawStreak(hx, hy, dx, dy, back) {
   const tx = hx - dx * back, ty = hy - dy * back;
