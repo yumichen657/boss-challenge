@@ -128,18 +128,16 @@ function update(dt) {
     }
 
     // ---- 波刃：原地連射，月牙沿波浪飛 ----
-    case 'wave_go': {                                     // 劍鬼往前射；背後站一個背對背的影分身往另一邊射（使用者 2026-12-12：「每一招都要從敵人的身體或分身出來，不要從後面」）
+    case 'wave_go': {                                     // 站在場邊往場中射，月牙從刀前面出來
       const v = b.wv;
       v.t += dt; v.ph += v.w * dt;
-      if (v.flip && v.t >= WAVE.dur / 2 && !v.flipped) { v.flipped = true; v.w = -v.w; tone(900, .2, 'triangle', .05, -.4); }   // 第二階段：一半的時候波浪改往另一邊移動
-      target = v.n % 2 ? BP.slash : BP.teleA;              // 來回揮刀（面向不變：開招時面向你）
-      if ((b.wvT = (b.wvT || 0) - dt) <= 0) {
+      if (v.t >= WAVE.delay + v.flipT * (1 + (v.flips || 0))) { v.flips = (v.flips || 0) + 1; v.mv = -v.mv; waveSpeed(v); tone(900, .2, 'triangle', .05, -.4); }   // 波浪換方向移動
+      target = v.n % 2 ? BP.slash : BP.teleA;              // 來回揮刀
+      if ((b.wvT -= dt) <= 0) {
         b.wvT = WAVE.every; v.n++;
-        for (const dir of [b.face, -b.face]) {             // 本體往前、分身往後：月牙都從刀前面出來
-          const x0 = waveOrigin(dir), y0 = GROUND - WAVE.hb;
-          hazards.push({ type: 'qi', small: true, wave: { x0, ph: v.ph }, x: x0, y: y0, vx: dir * WAVE.v, vy: 0, ang: dir > 0 ? 0 : PI, life: 4, age: .06 });
-        }
-        if (v.n % 4 === 0) { SFX.slash(); flare(waveOrigin(b.face), GROUND - WAVE.hb, 60, RED, .12); flare(waveOrigin(-b.face), GROUND - WAVE.hb, 60, RED, .12); }
+        const x0 = waveOrigin(), y0 = GROUND - WAVE.hb;
+        hazards.push({ type: 'qi', small: true, wave: { x0, ph: v.ph }, x: x0, y: y0, vx: b.face * WAVE.v, vy: 0, ang: b.face > 0 ? 0 : PI, life: 4, age: .06 });
+        if (v.n % 4 === 0) { SFX.slash(); flare(x0, y0, 60, RED, .12); }
       }
       if (b.t <= 0) { b.wv = null; recover('tele'); }
       break;
@@ -320,10 +318,11 @@ function tipPos() { const J = skeleton({ x: -15, y: -56, w: 30, h: 56, face: bos
 
 function startAttack(a) {
   const b = boss; b.alpha = 1;
-  if (a === 'tele') {                                     // 波刃：站在原地 4 秒（使用者 2026-12-12：「圓弧形擴散的月牙換成劍鬼在原地四秒連續射出月牙，軌跡呈現波形」）
-    const p2 = P2(), w = (p2 ? WAVE.vp[1] : WAVE.vp[0]) * WAVE.k;
-    b.wv = { ph: rand(0, TAU), w: pcx() > VW / 2 ? -w : w, flip: p2, t: 0, n: 0 };   // 波浪往離你比較遠的那面牆移動（不會把你逼到牆角）
-    faceP(); setBoss('wave_go', WAVE.dur); burst(cx() - b.face * WAVE.back, cy(), 12); SFX.blink();   // 背後冒出背對背的影分身
+  if (a === 'tele') {                                     // 波刃：瞬移到離你比較遠的場邊，站著 4 秒往場中連射（使用者 2026-12-12：「劍鬼從邊緣發射」）
+    const p2 = P2(), ex = pcx() > VW / 2 ? WAVE.edge : VW - WAVE.edge;
+    burst(cx(), cy(), 10); moveTo(ex, GROUND); b.face = ex < VW / 2 ? 1 : -1; burst(cx(), cy(), 14); SFX.blink();
+    b.wv = { ph: WAVE.k * (pcx() - (cx() + b.face * WAVE.front)) - PI / 2, mv: pcx() > VW / 2 ? -1 : 1, vs: p2 ? WAVE.vp[1] : WAVE.vp[0], flipT: p2 ? WAVE.flip[1] : WAVE.flip[0], t: 0, n: 0 };   // 先往離你比較遠的那面牆移動，之後每隔一段時間換方向
+    waveSpeed(b.wv); b.wvT = WAVE.delay; setBoss('wave_go', WAVE.dur + WAVE.delay);
   }
   else if (a === 'dash') { b.left = P2() ? 7 : 6; nextDash(true); b.shadeAfter = 0; }   // 影子在連突最後一段衝完才出現（不然你閃本體的同時影子也衝過來，躲不掉）
   else if (a === 'iai') { iaiStrike(b.y + b.h > GROUND - 5 ? GROUND - 26 : cy()); spawnShades('dive', .25); }   // 在它身體的高度橫斬；影子在居合之後從頭上俯衝
@@ -1040,10 +1039,14 @@ const status = b => b.rage ? (b.rage.over ? '' : `狂暴・撐過 ${Math.max(0, 
 const QR = 64;
 // 波刃：月牙的高度沿波浪走（離地 H0 ± A，波長 2π/k），整串波浪每秒移動 vp 像素（第一階段／第二階段）
 //   站在波峰下面（月牙從頭上過）就安全，波谷貼地會打到人 → 跟著波峰走、別跳（跳起來會撞到波峰）
-// 2026-12-12 第二版（使用者：「空隙大一點、比較好躲」）：波峰更高（離地 175±130）、波長 640、移動慢一點（60／80）、月牙間隔 0.09
-//   月牙從刀前面（離地 hb＝劍鬼揮刀的高度）射出，飛 ramp 像素之內慢慢展開成波浪（不會憑空出現在劍鬼頭上）
-const WAVE = { dur: 4, every: .09, v: 500, H0: 175, A: 130, k: TAU / 640, vp: [60, 80], hb: 80, ramp: 260, back: 90, front: 50 };
-function waveOrigin(dir) { return boss.face === dir ? cx() + dir * WAVE.front : cx() - boss.face * WAVE.back + dir * WAVE.front; }   // 本體刀前／背後分身的刀前
+// 2026-12-12 第三版（使用者：「背後那個不用了，改為劍鬼從邊緣發射，這個太好躲了」）：
+//   劍鬼在場邊往場中射一串；波浪移動快很多（第一階段每秒 110、第二階段 140），而且每 2 秒（第二階段 1.33 秒）換方向
+//   波峰下面能站的地方約 6 成波長；月牙從刀前面（離地 hb）射出，飛 ramp 之內展開成波浪
+// 開頭的相位：串頭飛到你那裡時，你剛好在波峰下面（不然串頭一到、波谷剛好在你腳下就躲不掉＝要猜）
+const WAVE = { dur: 4, delay: .35, every: .08, v: 600, H0: 145, A: 135, k: TAU / 560, vp: [110, 140], flip: [2, 1.33], hb: 80, ramp: 220, front: 50, edge: 90 };
+// 波浪看起來移動的速度＝vs：月牙還在飛的時候相位已經變了，往劍鬼那邊移動會看起來比較快、往外移動比較慢 → 依方向修正
+function waveSpeed(v) { const toward = v.mv === -boss.face; v.w = v.mv * v.vs * WAVE.k / (toward ? 1 + v.vs / WAVE.v : 1 - v.vs / WAVE.v); }
+function waveOrigin() { return cx() + boss.face * WAVE.front; }   // 刀前面
 // 波刃的月牙一次三十幾個：全部合成兩條路徑（紅色本體、白色刀芯）一次畫完
 function qiPath2(P, x, y, a, R, k, sc) {
   const c = Math.cos(a) * sc, s = Math.sin(a) * sc, T = (u, v) => [x + (u * c - v * s) * R, y + (u * s + v * c) * R], back = -.42 + .3 * (1 - k);
@@ -1052,11 +1055,6 @@ function qiPath2(P, x, y, a, R, k, sc) {
   P.quadraticCurveTo(q3[0], q3[1], e3[0], e3[1]); P.quadraticCurveTo(q4[0], q4[1], m[0], m[1]); P.closePath();
 }
 function drawWaveBatch() {
-  if (boss && boss.st === 'wave_go') {                    // 背對背的影分身（跟一般影分身一樣：外圈紅光＋暗紅身體）
-    const fx0 = cx() - boss.face * WAVE.back, fy = boss.y + boss.h;
-    drawFigure(fx0, fy, -boss.face, boss.pose, `rgba(${RED},.5)`, `rgba(${RED},.32)`, 7, 1, false);
-    drawFigure(fx0, fy, -boss.face, boss.pose, '#2a0a14', '#3a1020', 4.6, .9, true);
-  }
   let any = false; for (const h of hazards) if (h.type === 'qi' && h.wave) { any = true; break; }
   if (!any) return;
   const B = new Path2D(), C = new Path2D();   // 沒有外圈紅光（一次三十幾個，大片半透明很耗）
@@ -1499,7 +1497,7 @@ BOSSES['blade-demon'] = {
   name: '劍鬼・朧月', name2: '劍鬼・朧月・覺醒',
   create, update, updateHazards, draw, drawHazards, hzBox, onDamage, onLethal, slashHazards, parry, immune, status, qiHits, drawBack, drawFront, camera,
   // 半血以後：地面延伸變紅、不下雪、平台變紅；狂暴：全黑
-  _test: { startLines, onLethal, startAttack, skyAttack, webLines, WEB, domainLines },
+  _test: { startLines, onLethal, startAttack, skyAttack, webLines, WEB, domainLines, waveY, WAVE },
   // 效能測試：開始 1 秒後直接進第二階段（紅色背景＋血線），量測的後半段直接跳進狂暴最後的血珠彈幕＋千刃
   benchHook(el, warm) {
     const b = boss; if (el < 1000 || b.rage) return;
