@@ -81,5 +81,9 @@ const LEVELS = [
   {
     id: 12, name: '狐之夜', boss: 'nine-tails',
     plats: []                                                      // 沒有平台：重點是尾數（尾巴用光＝力竭）
+  },
+  {
+    id: 13, name: '燃燒的城下町', boss: 'oni-samurai',
+    plats: []                                                      // 沒有平台：重點是破甲（鎧甲打光＝跪下、12 秒沒有甲）
   }
 ];
