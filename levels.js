@@ -117,5 +117,9 @@ const LEVELS = [
   {
     id: 21, name: '千絲神社', boss: 'spider-bride',
     plats: []                                                      // 沒有平台：重點是蛛網（踩到變慢、絲引把人拉過去）
+  },
+  {
+    id: 22, name: '觀星台', boss: 'star-seer',
+    plats: []                                                      // 沒有平台：重點是星圖（星星依序連線、連完化成流星）
   }
 ];
