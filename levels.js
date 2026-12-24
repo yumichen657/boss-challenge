@@ -121,5 +121,9 @@ const LEVELS = [
   {
     id: 22, name: '觀星台', boss: 'star-seer',
     plats: []                                                      // 沒有平台：重點是星圖（星星依序連線、連完化成流星）
+  },
+  {
+    id: 23, name: '蜃氣樓', boss: 'mirage-clam',
+    plats: []                                                      // 沒有平台：重點是幻影（半透明、沒有影子的是假的）
   }
 ];
