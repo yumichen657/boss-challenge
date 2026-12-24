@@ -93,5 +93,9 @@ const LEVELS = [
   {
     id: 15, name: '流沙之海', boss: 'sand-queen',
     plats: []                                                      // 沒有平台：重點是流沙（沙地一直往女王那邊流、鑽沙留下流沙坑）
+  },
+  {
+    id: 16, name: '冥河渡口', boss: 'styx-ferryman',
+    plats: []                                                      // 沒有平台：重點是潮汐（滿潮坐船、退潮擱淺）
   }
 ];
