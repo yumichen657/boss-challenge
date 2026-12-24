@@ -112,6 +112,10 @@ const LEVELS = [
   },
   {
     id: 20, name: '極光冰原', boss: 'ice-phoenix',
-    plats: []                                                      // 沒有平台：重點是寒氣（站著不動會凍住）
+    plats: []                                                      // 沒有平台：重點是寒氣（站著不動會凍僵）
+  },
+  {
+    id: 21, name: '千絲神社', boss: 'spider-bride',
+    plats: []                                                      // 沒有平台：重點是蛛網（踩到變慢、絲引把人拉過去）
   }
 ];
