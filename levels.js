@@ -129,5 +129,9 @@ const LEVELS = [
   {
     id: 24, name: '阿修羅道', boss: 'six-arm-asura', tier: 'extreme',
     plats: []                                                      // 沒有平台：重點是斷臂（彈刀打斷那隻手、那招不會再出）
+  },
+  {
+    id: 25, name: '鞍馬山頂', boss: 'tengu-king',
+    plats: []                                                      // 沒有平台：最終關，重點是羽盾（天狗羽越多牠越硬、羽刃出去時是破綻）
   }
 ];
