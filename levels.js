@@ -109,5 +109,9 @@ const LEVELS = [
   {
     id: 19, name: '白虎嶺', boss: 'white-bone', tier: 'extreme',
     plats: []                                                      // 沒有平台：重點是骨堆重組（碎骨後打碎爬回去的骨堆）
+  },
+  {
+    id: 20, name: '極光冰原', boss: 'ice-phoenix',
+    plats: []                                                      // 沒有平台：重點是寒氣（站著不動會凍住）
   }
 ];
