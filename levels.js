@@ -77,5 +77,9 @@ const LEVELS = [
   {
     id: 11, name: '水墨畫卷', boss: 'ink-sage',
     plats: []                                                      // 沒有平台：重點是墨量和硯台
+  },
+  {
+    id: 12, name: '狐之夜', boss: 'nine-tails',
+    plats: []                                                      // 沒有平台：重點是尾數（尾巴用光＝力竭）
   }
 ];
