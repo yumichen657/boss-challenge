@@ -339,7 +339,7 @@ function draw() {
       [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義・左上角 暫停' : 'A D 移動　空白 跳　左鍵 攻擊　右鍵 閃避　E 技能　Q 奧義　Esc 暫停', 14, '#c9d6f5', 244]]);
   } else {
     drawUI();
-    if (state === 'win' && boss.t < 2) drawCenterText([['討伐成功！', 56, '#ffe7a8', 130], [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 175],
+    if (state === 'win' && boss.t < 2) drawCenterText([[LEVEL_ID === Math.max(...LEVELS.map(l => l.id)) ? `全部 ${LEVELS.length} 關通關！` : '討伐成功！', LEVEL_ID === Math.max(...LEVELS.map(l => l.id)) ? 44 : 56, '#ffe7a8', 130],   // 最後一關：全部通關 [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 175],
       [hitsTaken === 0 ? '★ 無傷通關！' : hitsTaken <= 2 ? '★ 幾乎沒受傷，很厲害' : '再挑戰一次，試試看少受點傷', 18, '#9fd0ff', 207], ['點一下再玩一次（下面的按鈕可以換角色）', 18, '#c9d6f5', 240]]);
     if (state === 'lose' && slowmo > .9) drawCenterText([['你倒下了……', 52, '#ff9fb0', 130], [`${BD.name}剩下 ${Math.ceil(boss.hp / boss.maxHp * 100)}% 血量`, 22, '#e8f0ff', 175],
       [BD.hint ? BD.hint(boss) : '', 16, '#9fd0ff', 207], ['點一下再試一次（下面的按鈕可以換角色）', 18, '#c9d6f5', 240]]);
