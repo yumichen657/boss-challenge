@@ -85,5 +85,9 @@ const LEVELS = [
   {
     id: 13, name: '燃燒的城下町', boss: 'oni-samurai',
     plats: []                                                      // 沒有平台：重點是破甲（鎧甲打光＝跪下、12 秒沒有甲）
+  },
+  {
+    id: 14, name: '雷鳴的山頂', boss: 'thunder-drum', tier: 'extreme',
+    plats: []                                                      // 沒有平台：重點是節奏（每一招都落在鼓點上）
   }
 ];
