@@ -101,5 +101,9 @@ const LEVELS = [
   {
     id: 17, name: '無燈的庭院', boss: 'shadow-ninja',
     plats: []                                                      // 沒有平台：重點是光與影（燈籠的光裡傷害 ×1.4）
+  },
+  {
+    id: 18, name: '燭照之北', boss: 'candle-dragon',
+    plats: []                                                      // 沒有平台：重點是晝夜（睜眼目光追人、閉眼龍頭垂下）
   }
 ];
