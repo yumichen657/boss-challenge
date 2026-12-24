@@ -125,5 +125,9 @@ const LEVELS = [
   {
     id: 23, name: '蜃氣樓', boss: 'mirage-clam',
     plats: []                                                      // 沒有平台：重點是幻影（半透明、沒有影子的是假的）
+  },
+  {
+    id: 24, name: '阿修羅道', boss: 'six-arm-asura', tier: 'extreme',
+    plats: []                                                      // 沒有平台：重點是斷臂（彈刀打斷那隻手、那招不會再出）
   }
 ];
