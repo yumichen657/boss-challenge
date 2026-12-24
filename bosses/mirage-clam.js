@@ -160,12 +160,12 @@ function drawClam(x, y, w, h, open, fake, wf) {               // 蛤蜊：下殼
   g.save(); g.globalAlpha *= a;
   if (!fake) { g.fillStyle = 'rgba(10,20,30,.35)'; g.beginPath(); g.ellipse(x, GROUND - 2, w * .55, 12, 0, 0, TAU); g.fill(); }
   const base = fake ? `rgb(${MIRA})` : (wf || '#d8b8a0'), top = fake ? `rgb(${MIRA})` : (wf || '#e8cdb8');
-  g.fillStyle = base; g.beginPath(); g.moveTo(x - w / 2, y); g.quadraticCurveTo(x, y + h * .55, x + w / 2, y); g.closePath(); g.fill();
-  if (!fake) { g.strokeStyle = 'rgba(120,80,60,.5)'; g.lineWidth = 3; for (let i = -3; i <= 3; i++) { g.beginPath(); g.moveTo(x, y + h * .4); g.lineTo(x + i * w / 7, y + 4); g.stroke(); } }
-  if (open > .2) { glowDot(x, y - 10, 46, [[0, PEARL, .8], [1, PEARL, 0]]); g.fillStyle = fake ? `rgba(${PEARL},.6)` : `rgb(${PEARL})`; g.beginPath(); g.arc(x, y - 12, 18, 0, TAU); g.fill(); }
-  g.save(); g.translate(x + w / 2, y); g.rotate(-open * 1.1);
-  g.fillStyle = top; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(-w / 2, -h * .7, -w, 0); g.closePath(); g.fill();
-  if (!fake) { g.strokeStyle = 'rgba(120,80,60,.5)'; g.lineWidth = 3; for (let i = 1; i < 7; i++) { g.beginPath(); g.moveTo(-w / 2, -h * .05); g.lineTo(-i * w / 7, -h * .3 * Math.sin(i / 7 * PI)); g.stroke(); } }
+  g.fillStyle = base; g.beginPath(); g.ellipse(x, y, w / 2, h * .42, 0, 0, PI); g.closePath(); g.fill();          // 下殼（碗狀）
+  if (!fake) { g.strokeStyle = 'rgba(120,80,60,.45)'; g.lineWidth = 3; for (let i = 1; i < 8; i++) { const a = i / 8 * PI; g.beginPath(); g.moveTo(x + w / 2, y); g.lineTo(x + Math.cos(a) * w / 2, y + Math.sin(a) * h * .42); g.stroke(); } }
+  if (open > .2) { glowDot(x, y - 10, 46, [[0, PEARL, .8], [1, PEARL, 0]]); g.fillStyle = fake ? `rgba(${PEARL},.6)` : `rgb(${PEARL})`; g.beginPath(); g.arc(x, y - 14, 18, 0, TAU); g.fill(); }
+  g.save(); g.translate(x + w / 2, y); g.rotate(open * .9);                                   // 上殼：以後面的鉸鏈為軸往上掀
+  g.fillStyle = top; g.beginPath(); g.ellipse(-w / 2, 0, w / 2, h * .5, 0, PI, TAU); g.closePath(); g.fill();
+  if (!fake) { g.strokeStyle = 'rgba(120,80,60,.5)'; g.lineWidth = 3; for (let i = 1; i < 8; i++) { const a = PI + i / 8 * PI; g.beginPath(); g.moveTo(0, 0); g.lineTo(-w / 2 + Math.cos(a) * w / 2, Math.sin(a) * h * .5); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,.35)'; g.lineWidth = 2; g.beginPath(); g.ellipse(-w / 2, 0, w / 2 - 6, h * .5 - 6, 0, PI * 1.15, PI * 1.6); g.stroke(); }
   g.restore();
   g.restore();
 }
