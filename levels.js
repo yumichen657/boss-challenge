@@ -89,5 +89,9 @@ const LEVELS = [
   {
     id: 14, name: '雷鳴的山頂', boss: 'thunder-drum', tier: 'extreme',
     plats: []                                                      // 沒有平台：重點是節奏（每一招都落在鼓點上）
+  },
+  {
+    id: 15, name: '流沙之海', boss: 'sand-queen',
+    plats: []                                                      // 沒有平台：重點是流沙（沙地一直往女王那邊流、鑽沙留下流沙坑）
   }
 ];
