@@ -105,5 +105,9 @@ const LEVELS = [
   {
     id: 18, name: '燭照之北', boss: 'candle-dragon',
     plats: []                                                      // 沒有平台：重點是晝夜（睜眼目光追人、閉眼龍頭垂下）
+  },
+  {
+    id: 19, name: '白虎嶺', boss: 'white-bone', tier: 'extreme',
+    plats: []                                                      // 沒有平台：重點是骨堆重組（碎骨後打碎爬回去的骨堆）
   }
 ];
