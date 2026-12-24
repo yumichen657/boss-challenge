@@ -97,5 +97,9 @@ const LEVELS = [
   {
     id: 16, name: '冥河渡口', boss: 'styx-ferryman',
     plats: []                                                      // 沒有平台：重點是潮汐（滿潮坐船、退潮擱淺）
+  },
+  {
+    id: 17, name: '無燈的庭院', boss: 'shadow-ninja',
+    plats: []                                                      // 沒有平台：重點是光與影（燈籠的光裡傷害 ×1.4）
   }
 ];
