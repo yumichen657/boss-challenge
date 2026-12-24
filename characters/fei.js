@@ -223,3 +223,34 @@ CHARACTERS.fei = {
   burst: feiBurst
 };
 })();
+
+// ---- 特殊機制「火痕」（2026-12-25 加；躲了就有效果、不用另外按鍵）----
+// 擦彈 → 2.5 秒內走過、衝過的地方留下火痕（黃光彈刀 → 4 秒）；火痕燒 2.5 秒，Boss 踩在上面每 0.5 秒 1 點
+(() => {
+const C = CHARACTERS.fei, up = C.update, dw = C.drawWorld, R = '239,68,68', Y = '254,202,202';
+function charge(t) { const p = player; if (p.char !== 'fei' || state !== 'play') return; p.blaze = Math.max(p.blaze || 0, t); p.lastFx = p.x; tone(400, .12, 'sawtooth', .05, 1.6); }
+C.onGraze = () => charge(2.5);
+C.onDeflect = () => charge(4);
+C.update = dt => {
+  up && up(dt);
+  const p = player; if (p.char !== 'fei') return;
+  p.fireTrail = p.fireTrail || [];
+  if (p.blaze > 0) {
+    p.blaze -= dt;
+    if (p.y + p.h > GROUND - 40 && Math.abs(p.x - (p.lastFx ?? p.x)) >= 40) { p.lastFx = p.x; p.fireTrail.push({ x: p.x + p.w / 2, life: 2.5 }); if (p.fireTrail.length > 24) p.fireTrail.shift(); }
+  }
+  p.fireTick = (p.fireTick || 0) - dt;
+  const b = boss;
+  if (p.fireTick <= 0 && b && b.st !== 'dead' && b.y + b.h > GROUND - 30 && p.fireTrail.some(t => t.x > b.x && t.x < b.x + b.w)) {
+    p.fireTick = .5; if (!(BD.immune && BD.immune(b))) { const hs = hitstop; hitTarget(b, 1, { x: b.x + b.w / 2 - 20, y: GROUND - 40, w: 40, h: 40 }, true); hitstop = hs; }
+  }
+  for (const t of p.fireTrail) t.life -= dt;
+  p.fireTrail = p.fireTrail.filter(t => t.life > 0);
+};
+C.drawWorld = () => {
+  dw && dw();
+  const p = player; if (!p.fireTrail) return;
+  for (const t of p.fireTrail) { const a = Math.min(1, t.life / .5); for (let i = 0; i < 2; i++) { const h = 18 + Math.sin(timer * 18 + t.x + i) * 6; g.fillStyle = `rgba(${i ? Y : R},${.75 * a})`; g.beginPath(); g.moveTo(t.x - 16 + i * 8, GROUND); g.quadraticCurveTo(t.x - 6 + i * 4, GROUND - h, t.x + i * 2, GROUND - h - 8); g.quadraticCurveTo(t.x + 6, GROUND - h * .5, t.x + 16 - i * 8, GROUND); g.fill(); } }
+};
+C.desc = '擦彈後走過的地方留下火痕，Boss 踩到會被燒';
+})();

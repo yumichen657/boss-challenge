@@ -135,3 +135,32 @@ CHARACTERS.yuan = {
   drawWorld: drawMark,                                   // 在場景裡畫額外的東西（印記）
   burst: yuanBurst
 };
+
+// ---- 特殊機制「迅雷」（2026-12-25 加；躲了就有效果、不用另外按鍵）----
+// 擦彈 → 2 秒「迅雷」（黃光彈刀 → 3 秒）：這段時間用閃避穿過 Boss，閃電劈牠 3 點（每次閃避算一次）
+(() => {
+const C = CHARACTERS.yuan, up = C.update, dw = C.drawWorld, PINK = '244,114,182', LT = '251,207,232';
+const RAIJIN = { t: 2, deflect: 3, dmg: 3 };
+function charge(t) { const p = player; if (p.char !== 'yuan' || state !== 'play') return; p.raijin = Math.max(p.raijin || 0, t); tone(1100, .08, 'square', .04); pRing(p.x + p.w / 2, p.y + p.h / 2, PINK); }
+C.onGraze = () => charge(RAIJIN.t);
+C.onDeflect = () => charge(RAIJIN.deflect);
+C.update = dt => {
+  up && up(dt);
+  const p = player; if (p.char !== 'yuan') return;
+  if (p.raijin > 0) {
+    p.raijin -= dt;
+    if (p.dashT > 0 && !p.rjHit && boss && boss.st !== 'dead' && overlap(p, boss) && !(BD.immune && BD.immune(boss))) {   // 閃避穿過 Boss：劈下一道雷
+      p.rjHit = true; const x = boss.x + boss.w / 2;
+      hitTarget(boss, RAIJIN.dmg, { x: x - 30, y: boss.y, w: 60, h: boss.h }, true);
+      bolt(x, -20, x, boss.y + boss.h, PINK, 5, .3, 3); pFlare(x, boss.y + boss.h / 2, 200, PINK, .3); shake = Math.max(shake, 8); SFX.slam();
+    }
+  }
+  if (p.dashT <= 0) p.rjHit = false;
+};
+C.drawWorld = () => {
+  dw && dw();
+  const p = player; if (!(p.raijin > 0)) return;
+  for (let i = 0; i < 3; i++) { const a = timer * 9 + i * TAU / 3; bolt(p.x + p.w / 2, p.y + p.h / 2, p.x + p.w / 2 + Math.cos(a) * 26, p.y + p.h / 2 + Math.sin(a) * 30, LT, 1.5, .05, 0); }
+};
+C.desc = '擦彈後 2 秒內，閃避穿過 Boss 會劈下閃電';
+})();

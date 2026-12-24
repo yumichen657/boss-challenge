@@ -211,3 +211,21 @@ CHARACTERS.zhi = {
   burst: zhiBurst
 };
 })();
+
+// ---- 特殊機制「祈光」（2026-12-25 加；躲了就有效果、不用另外按鍵）----
+// 擦彈 → 回復 1/3 格血（每 4 秒最多一次）；黃光彈刀 → 回復 1 格
+(() => {
+const C = CHARACTERS.zhi, up = C.update, GOLD = '253,224,71';
+function heal(n, cdOk) {
+  const p = player; if (p.char !== 'zhi' || state !== 'play') return;
+  if (cdOk && (p.prayCd || 0) > 0) return;
+  if (cdOk) p.prayCd = 4;
+  p.hp = Math.min(p.maxHp, p.hp + n);
+  texts.push({ x: p.x + p.w / 2, y: p.y - 18, t: .8, m: .8, s: '+' + (n < 1 ? '⅓' : n), col: '160,255,170' });
+  pRing(p.x + p.w / 2, p.y + p.h / 2, GOLD); tone(1320, .1, 'sine', .05, 1.5);
+}
+C.onGraze = () => heal(1 / 3, true);
+C.onDeflect = () => heal(1, false);
+C.update = dt => { up && up(dt); const p = player; if (p.char === 'zhi' && p.prayCd > 0) p.prayCd -= dt; };
+C.desc = '擦彈會回復 1/3 格血（每 4 秒一次），彈刀回 1 格';
+})();

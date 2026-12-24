@@ -247,3 +247,29 @@ CHARACTERS.lan = {
   burst: lanBurst
 };
 })();
+
+// ---- 特殊機制「順風」（2026-12-25 加；躲了就有效果、不用另外按鍵）----
+// 擦彈 → 接下來 3 支箭變成順風箭（會轉彎追 Boss、傷害 2）；黃光彈刀 → 5 支
+(() => {
+const C = CHARACTERS.lan, up = C.update, dw = C.drawWorld, G = '52,211,153', GL = '167,243,208';
+function charge(n) { const p = player; if (p.char !== 'lan' || state !== 'play') return; p.windN = Math.min(6, (p.windN || 0) + n); tone(900, .08, 'triangle', .04, 1.5); texts.push({ x: p.x + p.w / 2, y: p.y - 18, t: .7, m: .7, s: `順風 ${p.windN}`, col: GL }); }
+C.onGraze = () => charge(3);
+C.onDeflect = () => charge(5);
+C.update = dt => {
+  const p = player, before = p.char === 'lan' ? p.arrows.length : 0;
+  up && up(dt);
+  if (p.char !== 'lan') return;
+  for (const ar of p.arrows) {                                 // 新射出去的普通箭：變成順風箭
+    if (ar.seen) continue; ar.seen = true;
+    if (p.windN > 0 && ar.dmg > 0 && !ar.rain && !ar.bomb && !ar.noHit) { ar.wind = true; ar.dmg = Math.max(ar.dmg, 2); ar.life += .3; p.windN--; }
+  }
+  const b = boss;
+  if (b && b.st !== 'dead') for (const ar of p.arrows) if (ar.wind && !ar.stuck) {   // 轉彎追 Boss
+    const tx = b.x + b.w / 2, ty = b.y + b.h / 2, sp = Math.hypot(ar.vx, ar.vy) || 1, want = Math.atan2(ty - ar.y, tx - ar.x), cur = Math.atan2(ar.vy, ar.vx);
+    const na = cur + clamp(wrapA(want - cur), -6 * dt, 6 * dt); ar.vx = Math.cos(na) * sp; ar.vy = Math.sin(na) * sp; ar.ang = na;
+    if (Math.random() < .5) leaf(ar.x, ar.y, G, -ar.vx * .05, -ar.vy * .05);
+  }
+};
+C.drawWorld = () => { dw && dw(); const p = player; if (p.windN > 0) for (let i = 0; i < p.windN; i++) { const a = timer * 4 + i * TAU / p.windN; g.fillStyle = `rgb(${GL})`; g.beginPath(); g.ellipse(p.x + p.w / 2 + Math.cos(a) * 28, p.y + p.h / 2 + Math.sin(a) * 12, 5, 2, a, 0, TAU); g.fill(); } };
+C.desc = '擦彈後接下來 3 支箭會轉彎追 Boss、傷害 2';
+})();
