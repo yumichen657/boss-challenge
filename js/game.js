@@ -52,6 +52,7 @@ function damageBoss(dmg, hb, fromSkill) {
   }
   if (!fromSkill && BD.parry && BD.parry(b, dmg, hb)) return;   // Boss 可以擋下這一擊（例如劍鬼的「見切」）
   if (player && player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;   // 紫鳶奧義：傷害 ×1.5
+  if (TH().dmgMul) dmg = Math.round(dmg * TH().dmgMul(fromSkill) * 10) / 10;   // 角色自己的傷害倍率（例如楓的風勢：每層普攻 +10%）
   if (BD.dmgMul) dmg = Math.round(dmg * BD.dmgMul(b, fromSkill) * 10) / 10;   // Boss 自己的傷害倍率（例如九尾力竭 ×1.5、鬼武者破甲前 ×0.5）
   if (!fromSkill) player.mp = Math.min(100, player.mp + (7 + 4 * (dmg - 1)) * mpRate());   // 打中累積能量（角色可以用 mpRate 調快慢）   // 打中累積能量
   b.hp -= dmg; b.flash = .1; shake = Math.max(shake, 3); SFX.hit();
