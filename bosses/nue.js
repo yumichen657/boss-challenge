@@ -251,6 +251,12 @@ function update(dt) {
   }
   b.vxv = vx;
   if (b.form === 'beast') b.y = GROUND - b.h - (b.air || 0);
+  {                                                               // 過動的殘影：移動很快時（衝刺、飛撲、壁蹴、雷走）每 0.035 秒留一個影子
+    const sp = Math.hypot(b.x - (b.px ?? b.x), b.y - (b.py ?? b.y)) / Math.max(dt, 1e-4); b.px = b.x; b.py = b.y;
+    b.trail = b.trail || []; b.trT = (b.trT || 0) - dt;
+    if (b.form === 'beast' && sp > 420 && b.trT <= 0) { b.trT = .035; b.trail.push({ x: b.x, y: b.y, air: b.air || 0, face: b.face, t: .22 }); if (b.trail.length > 5) b.trail.shift(); }
+    for (const q of b.trail) q.t -= dt; while (b.trail.length && b.trail[0].t <= 0) b.trail.shift();
+  }
   if (b.form === 'cloud') { b.x = cloudX() - b.w / 2; b.y = CLOUD.y - b.h / 2; }
 
   const body = { x: b.x + 14, y: b.y + 20, w: b.w - 28, h: b.h - 20 };
@@ -452,6 +458,11 @@ function draw() {
       const gr = g.createLinearGradient(b.face > 0 ? x0 : x1, 0, b.face > 0 ? x1 : x0, 0); gr.addColorStop(0, 'rgba(120,255,160,.05)'); gr.addColorStop(1, 'rgba(160,255,190,.75)');
       g.fillStyle = gr; g.beginPath(); g.ellipse((x0 + x1) / 2, y, (x1 - x0) / 2, b.sw.hi ? 52 : 38, 0, 0, TAU); g.fill(); g.restore();
     }
+    if (b.trail && b.trail.length) {                              // 殘影：用一層淡紫（暴走時淡紅）的剪影畫在後面
+      const sx = b.x, sy0 = b.y, sa = b.air, sf = b.face, col = BERSERK() || b.rage ? '#ff6a50' : '#9a80ff';
+      for (const q of b.trail) { b.x = q.x; b.y = q.y; b.air = q.air; b.face = q.face; g.globalAlpha = q.t / .22 * .22; drawBeast(col); }
+      b.x = sx; b.y = sy0; b.air = sa; b.face = sf; g.globalAlpha = 1;
+    }
     drawBeast(null);                                              // 被打到：整隻疊一層半透明的白（不再整隻變全白，暴走的紅色才看得到）
     if (wf) { g.globalAlpha = .22; drawBeast(wf); g.globalAlpha = 1; }
   }
@@ -522,14 +533,18 @@ function drawHazards() {
       const y = GROUND - 36 - Math.abs(Math.sin(h.ph * 8)) * 8;
       glowDot(h.x, y, 54, [[0, BOLT, .7], [1, VIO, 0]]); g.fillStyle = '#f4f0ff'; g.beginPath(); g.arc(h.x, y, 24, 0, TAU); g.fill();
       g.strokeStyle = `rgba(${VIO},.9)`; g.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = timer * 20 + i * 2.1; boltPath(h.x, y, h.x + Math.cos(a) * 40, y + Math.sin(a) * 40, Math.floor(timer * 30) + i, 3, 8); g.stroke(); }
-    } else if (h.type === 'pylon') {
-      const k = Math.min(1, h.t / h.fly), x = h.sx + (h.x - h.sx) * k, y = h.sy + (GROUND - 50 - h.sy) * k - 160 * 4 * k * (1 - k);
-      g.fillStyle = '#3a2a50'; if (k >= 1) g.fillRect(h.x - 6, GROUND - 60, 12, 60);
-      glowDot(x, y, 26, [[0, BOLT, .8], [1, VIO, 0]]); g.fillStyle = '#f0eaff'; g.beginPath(); g.arc(x, y, 8, 0, TAU); g.fill();
+    } else if (h.type === 'pylon') {                              // 雷樁：從背上甩出去、插在地上的雷晶柱（頂端一顆跳動的電球）
+      const k = Math.min(1, h.t / h.fly), x = h.sx + (h.x - h.sx) * k, y = h.sy + (GROUND - 66 - h.sy) * k - 160 * 4 * k * (1 - k);
+      if (k >= 1) {
+        g.fillStyle = '#0b0612'; g.beginPath(); g.moveTo(h.x - 11, GROUND); g.lineTo(h.x - 5, GROUND - 64); g.lineTo(h.x, GROUND - 74); g.lineTo(h.x + 5, GROUND - 64); g.lineTo(h.x + 11, GROUND); g.closePath(); g.fill();
+        g.fillStyle = '#4a3470'; g.beginPath(); g.moveTo(h.x - 7, GROUND); g.lineTo(h.x - 3, GROUND - 62); g.lineTo(h.x, GROUND - 70); g.lineTo(h.x + 3, GROUND - 62); g.lineTo(h.x + 7, GROUND); g.closePath(); g.fill();
+        g.strokeStyle = `rgba(${VIO},.8)`; g.lineWidth = 1.5; boltPath(h.x, GROUND - 4, h.x, GROUND - 66, Math.floor(timer * 18 + h.x), 4, 3); g.stroke();
+      }
+      glowDot(x, y, 30, [[0, BOLT, .85], [1, VIO, 0]]); g.fillStyle = '#f4f0ff'; g.beginPath(); g.arc(x, y, 7 + Math.sin(timer * 40 + h.x) * 1.5, 0, TAU); g.fill();
     } else if (h.type === 'cage' && h.t > .35 && h.k < 3) {
       const x0 = h.xs[h.k], x1 = h.xs[h.k + 1];
       if (h.fire > 0) { g.save(); g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(${BOLT},.95)`; g.lineWidth = 10; for (const yy of [GROUND - 20, GROUND - 42]) { boltPath(x0, yy, x1, yy, Math.floor(timer * 30), 10, 10); g.stroke(); } g.restore(); }
-      else { g.strokeStyle = `rgba(${VIO},${.25 + .6 * (h.warnK || 0)})`; g.lineWidth = 1.5 + 2 * (h.warnK || 0); g.setLineDash([8, 6]); g.beginPath(); g.moveTo(x0, GROUND - 30); g.lineTo(x1, GROUND - 30); g.stroke(); g.setLineDash([]); }
+      else { const w = h.warnK || 0; if (Math.sin(timer * (30 + 40 * w)) > -.3) { g.strokeStyle = `rgba(${VIO},${.25 + .6 * w})`; g.lineWidth = 1 + 2 * w; boltPath(x0, GROUND - 30, x1, GROUND - 30, Math.floor(timer * 16), 8, 4 + 6 * w); g.stroke(); } }   // 兩根雷樁之間先閃細細的電弧（越來越粗、越閃越快），再放電
     }
   }
 }
