@@ -128,7 +128,7 @@ function spawnGhost(a) {
   const mode = GHOST_DASH_OK.includes(a) && Math.random() < .5 ? 'dash' : 'drop';
   const edge = pcx() < VW / 2 ? VW - 90 : 90;
   hazards.push({ type: 'ghost', mode, ph: 'leave', t: 0, x0: cx(), a0: b.air || 0, x: cx(), air: b.air || 0, face: b.face,
-    x1: mode === 'drop' ? clamp(pcx(), 90, VW - 90) : edge, a1: mode === 'drop' ? 300 : 0, sp: BERSERK() ? .85 : 1 });
+    x1: mode === 'drop' ? clamp(pcx(), 90, VW - 90) : edge, a1: mode === 'drop' ? 230 : 0, sp: BERSERK() ? .85 : 1 });
   SFX.blink();
 }
 function recover(a) { const b = boss; if (BERSERK() || Math.random() < CHAIN[P2() ? 1 : 0]) setBoss('recover', RECOVER[a] * PK()); else setBoss('recover', (RECOVER[a] + .15) * PK()); }
@@ -271,9 +271,9 @@ function update(dt) {
   b.vxv = vx;
   if (b.form === 'beast') b.y = GROUND - b.h - (b.air || 0);
   {                                                               // 過動的殘影：移動很快時（衝刺、飛撲、壁蹴、雷走）每 0.035 秒留一個影子
-    const sp = Math.abs(b.x - (b.px ?? b.x)) / Math.max(dt, 1e-4); b.px = b.x;   // 只看水平速度（百雷撲一直上下跳，算進去會變成一整串往上疊的影子）
+    const sp = Math.abs(b.x - (b.px ?? b.x)) / Math.max(dt, 1e-4), vy = Math.abs(b.y - (b.py ?? b.y)) / Math.max(dt, 1e-4); b.px = b.x; b.py = b.y;   // 只看水平速度（百雷撲一直上下跳，算進去會變成一整串往上疊的影子）
     b.trail = b.trail || []; b.trT = (b.trT || 0) - dt;
-    if (b.form === 'beast' && sp > 480 && b.trT <= 0) { b.trT = .035; b.trail.push({ x: b.x, y: b.y, air: b.air || 0, face: b.face, t: .22 }); if (b.trail.length > 5) b.trail.shift(); }
+    if (b.form === 'beast' && sp > 480 && vy < sp * .5 && b.trT <= 0) { b.trT = .035; b.trail.push({ x: b.x, y: b.y, air: b.air || 0, face: b.face, t: .22 }); if (b.trail.length > 5) b.trail.shift(); }
     for (const q of b.trail) q.t -= dt; while (b.trail.length && b.trail[0].t <= 0) b.trail.shift();
   }
   if (b.form === 'cloud') { b.x = cloudX() - b.w / 2; b.y = CLOUD.y - b.h / 2; }
@@ -340,7 +340,7 @@ function updateHazards(dt) {
         } else { h.face = h.x < VW / 2 ? 1 : -1; h.crouch = .6; if (h.t >= .6 * k) { h.ph = 'act'; h.t = 0; h.dir = h.face; SFX.dash(); } }
       } else if (h.ph === 'act') {
         if (h.mode === 'drop') {
-          h.crouch = -.2; h.air = Math.max(0, 300 * (1 - h.t / .2));
+          h.crouch = -.2; h.air = Math.max(0, 230 * (1 - h.t / .17));
           if (h.air <= 0 && !h.landed) { h.landed = 1; h.lt = .12; shake = Math.max(shake, 9); SFX.heavy(); dust(h.x, GROUND, 12); spark(h.x, GROUND - 10, 10, BOLT, 500, .8, -PI / 2); }
           if (h.landed) { h.lt -= dt; if (h.lt <= 0) { h.ph = 'fade'; h.t = 0; } }
         } else { h.crouch = 0; h.run = (h.run || 0) + dt * 16; h.x += h.dir * 1150 * dt; if (h.x < -100 || h.x > VW + 100) h.dead = true; }
@@ -589,7 +589,7 @@ function drawHazards() {
       g.strokeStyle = `rgba(${VIO},.9)`; g.lineWidth = 2; for (let i = 0; i < 3; i++) { const a = timer * 20 + i * 2.1; boltPath(h.x, y, h.x + Math.cos(a) * 40, y + Math.sin(a) * 40, Math.floor(timer * 30) + i, 3, 8); g.stroke(); }
     } else if (h.type === 'pylon') {                              // 雷樁：從背上甩出去、插在地上的雷晶柱（頂端一顆跳動的電球）
       const k = Math.min(1, h.t / h.fly), x = h.sx + (h.x - h.sx) * k, y = h.sy + (GROUND - 66 - h.sy) * k - 160 * 4 * k * (1 - k);
-      if (k >= 1) {
+      if (k >= 1 && !EMIT()) {
         g.fillStyle = '#0b0612'; g.beginPath(); g.moveTo(h.x - 11, GROUND); g.lineTo(h.x - 5, GROUND - 64); g.lineTo(h.x, GROUND - 74); g.lineTo(h.x + 5, GROUND - 64); g.lineTo(h.x + 11, GROUND); g.closePath(); g.fill();
         g.fillStyle = '#4a3470'; g.beginPath(); g.moveTo(h.x - 7, GROUND); g.lineTo(h.x - 3, GROUND - 62); g.lineTo(h.x, GROUND - 70); g.lineTo(h.x + 3, GROUND - 62); g.lineTo(h.x + 7, GROUND); g.closePath(); g.fill();
         g.strokeStyle = `rgba(${VIO},.8)`; g.lineWidth = 1.5; boltPath(h.x, GROUND - 4, h.x, GROUND - 66, Math.floor(timer * 18 + h.x), 4, 3); g.stroke();
