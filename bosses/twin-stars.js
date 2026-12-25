@@ -231,6 +231,13 @@ function targetDown(m) {                                     // 夜被打倒
 const immune = b => b.fallen || b.dead || ['ec_move', 'ec_cast', 'revive', 'intro'].includes(b.st);
 const targets = () => { const m = boss.moon; return up(m) && !['ec_move', 'ec_cast', 'revive', 'intro'].includes(m.st) && m.alpha > .3 ? [m] : []; };
 function onDamage() {}
+// 躲避模式（js/dodge.js）：兩隻一起照時間減血，都到 0 才贏（不會倒下、也不會復活）
+function drain(b, frac) {
+  const m = b.moon;
+  b.hp = Math.max(0, b.hp - b.maxHp * frac); m.hp = Math.max(0, m.hp - m.maxHp * frac);
+  if (b.hp <= 0 && m.hp <= 0) { m.dead = true; return true; }
+  return false;
+}
 
 // ---------------------------------------------------------------------
 // 攻擊物
@@ -434,7 +441,7 @@ function drawPlat(pl) {
 BOSSES['twin-stars'] = {
   deflect: dfl({ tele: ['tele_dash'], atk: ['dash'], rest: b => { b.vx = 0; setQ(b, 'recover', .5); } }),   // 黃光彈刀（js/deflect.js）：日的突進
   name: '日之雙子・曦', name2: '日之雙子・曦・蝕',
-  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, immune, targets, targetDown, onLethal,
+  create, update, updateHazards, draw, drawHazards, hzBox, onDamage, slashHazards, immune, targets, targetDown, onLethal, drain,
   bar2: () => { const m = boss.moon; return { name: '月之雙子・夜', hp: Math.max(0, m.hp), max: m.maxHp, hs: m.hs, gray: !up(m) || m.st.startsWith('ec_') && m.st !== 'ec_tired' }; },
   status: b => { const m = b.moon; if (b.fallen && !b.dead) return `曦 倒下：${Math.max(0, b.revT).toFixed(1)} 秒後被救起來`; if (m.fallen && !m.dead) return `夜 倒下：${Math.max(0, m.revT).toFixed(1)} 秒後被救起來`; if (b.st === 'ec_tired') return '破綻！'; return ''; },
   paintBG, drawBack, drawFront, drawPlat, noSnow: true, band: ['#4a4258', '#141020'],

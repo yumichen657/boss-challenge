@@ -27,7 +27,7 @@ function dfl(o) {
     rest: o.rest === undefined ? (b => setBoss('idle', .5)) : typeof o.rest === 'function' ? o.rest : (b => setBoss(o.rest, .5))
   };
 }
-const dfOn = () => !!(BD && BD.deflect && boss && state === 'play' && !(BD.deflect.off && BD.deflect.off(boss)));
+const dfOn = () => !(typeof DODGE !== 'undefined' && DODGE) && !!(BD && BD.deflect && boss && state === 'play' && !(BD.deflect.off && BD.deflect.off(boss)));
 
 // 每一格：看要不要亮黃光
 function updateDeflect(dt) {

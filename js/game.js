@@ -31,6 +31,7 @@ function startGame() {
   if (C.init) C.init(player);
   // 介面：有技能的角色才顯示技能鍵；奧義按鈕的顏色跟著角色
   document.body.classList.toggle('has-skill', !!C.skill);
+  document.body.classList.toggle('dodge', typeof DODGE !== 'undefined' && DODGE);   // 躲避模式：藏起攻擊鍵
   if (window.M3D) M3D.onCharChange(charId);
   if (window.SPR && SPR.ready()) SPR.onCharChange(charId);   // 精靈圖角色：骨架長度跟著模型                     // 3D 模型：2D 骨架長度跟著換
   BONE.sw = C.swLen || 48;                                       // 武器長度（重劍比較長）
@@ -45,6 +46,7 @@ function startGame() {
 
 function damageBoss(dmg, hb, fromSkill) {
   const b = boss;
+  if (typeof DODGE !== 'undefined' && DODGE) return;     // 躲避模式：Boss 只照時間減血（js/dodge.js）
   if (BD.immune && BD.immune(b)) {                       // Boss 無敵中：所有傷害（包含奧義）都無效
     const x = clamp(hb.x + hb.w / 2, b.x, b.x + b.w), y = hb.y + hb.h / 2;
     if (!b.immT || timer - b.immT > .25) { b.immT = timer; texts.push({ x, y: y - 10, t: .6, m: .6, s: '無效', col: '190,200,220' }); spark(x, y, 6, '220,230,255', 300, PI); tone(1200, .06, 'square', .03); }
@@ -76,6 +78,7 @@ function allTargets() {
 }
 // 打中某個目標：本體走 damageBoss；分身等小怪直接扣它自己的血，倒了交給 Boss 檔案的 targetDown()
 function hitTarget(t, dmg, hb, fromSkill) {
+  if (typeof DODGE !== 'undefined' && DODGE) return;     // 躲避模式：可以打的東西改成用閃避穿過去打（js/dodge.js）
   if (t === boss) return damageBoss(dmg, hb, fromSkill);
   if (player.buffT > 0) dmg = Math.round(dmg * 1.5 * 10) / 10;
   if (!fromSkill) player.mp = Math.min(100, player.mp + (7 + 4 * (dmg - 1)) * mpRate());   // 打中累積能量（角色可以用 mpRate 調快慢）
@@ -172,6 +175,9 @@ function drawUI() {
   g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `700 ${16 * u}px ${UIF}`;
   g.fillText(BD.barFill && BD.barFill(b) <= 0 ? '？？？' : b.phase === 2 && BD.name2 ? BD.name2 : BD.name, SW / 2, by - 10 * u);
   g.textAlign = 'left'; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#ffd98a'; g.fillText('Lv.90', bx, by - 10 * u);
+  if (typeof DODGE !== 'undefined' && DODGE && b.hp > 0 && !(BD.barFill && BD.barFill(b) < 1)) {   // 躲避模式：右邊顯示大約還要撐幾秒
+    const L = Math.ceil(survLeft()); g.textAlign = 'right'; g.fillStyle = '#cfe0ff'; g.fillText(`撐 ${Math.floor(L / 60)}:${String(L % 60).padStart(2, '0')}`, bx + bw, by - 10 * u);
+  }
   g.shadowBlur = 0;
   const imm = BD.immune && BD.immune(b);
   const fill = BD.barFill ? BD.barFill(b) : 1;              // Boss 可以先藏住血條（例如鵺：開場撐過試煉才亮血條；0＝全黑，0～1＝正在亮起來）
@@ -210,7 +216,7 @@ function drawUI() {
     g.shadowBlur = 4; g.shadowColor = 'rgba(0,0,0,.65)';
     g.textAlign = 'center'; g.fillStyle = full ? '#fff' : 'rgba(255,255,255,.45)'; g.font = `900 ${20 * u}px ${UIF}`; g.fillText('L', cx, cy + 7 * u);
     g.font = `500 ${12 * u}px ${UIF}`; g.fillStyle = 'rgba(235,242,255,.7)'; g.textAlign = 'right';
-    g.fillText('←→ 移動　空白 跳　J 攻擊　K 衝刺' + (TH().skill ? (TH().skill.hold ? '　E 技能（按住）' : '　E 技能（按住＋滑鼠瞄準）') : '') + '　Esc 暫停', SW - 110 * u, SH - 22 * u);
+    g.fillText((typeof DODGE !== 'undefined' && DODGE ? '←→ 移動　空白 跳　K 閃避' : '←→ 移動　空白 跳　J 攻擊　K 衝刺') + (TH().skill ? (TH().skill.hold ? '　E 技能（按住）' : '　E 技能（按住＋滑鼠瞄準）') : '') + '　Esc 暫停', SW - 110 * u, SH - 22 * u);
     if (TH().skill) {                             // 技能 E：層數小圓點、冷卻圈、印記存在時發亮
       const S = TH().skill, ex = cx - 78 * u, ey = cy + 6 * u, er = 22 * u, armed = !!(S.armed && S.armed());
       g.shadowBlur = armed ? 16 : 0; g.shadowColor = `rgb(${TH().burstIn[0]})`;   // 印記放好了：用角色的顏色發亮
@@ -338,7 +344,7 @@ function draw() {
   if (state === 'title') {
     drawCenterText([[LEVEL.name, 64, '#eef4ff', 130], [VIEW ? '練習木樁・不會反擊，可以盡情試招' : `第 ${LEVEL.id} 關・橫向動作 Boss 戰`, 20, '#9fb6e8', 170],
       [isTouch ? '點一下畫面開始・下面的按鈕可以換角色' : `點一下畫面或按任意鍵開始・下面的按鈕（或 1～${Object.keys(CHARACTERS).length}）換角色`, 20, '#ffe7a8', 214],
-      [isTouch ? '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義・左上角 暫停' : 'A D 移動　空白 跳　左鍵 攻擊　右鍵 閃避　E 技能　Q 奧義　Esc 暫停', 14, '#c9d6f5', 244]]);
+      [isTouch ? (typeof DODGE !== 'undefined' && DODGE ? '左邊搖桿 移動・右邊 跳／閃避／技能／奧義・左上角 暫停' : '左邊搖桿 移動・右邊 攻擊／跳／衝刺／技能／奧義・左上角 暫停') : (typeof DODGE !== 'undefined' && DODGE ? 'A D 移動　空白 跳　右鍵 閃避　E 技能　Q 奧義　Esc 暫停　撐到 Boss 倒下就贏' : 'A D 移動　空白 跳　左鍵 攻擊　右鍵 閃避　E 技能　Q 奧義　Esc 暫停'), 14, '#c9d6f5', 244]]);
   } else {
     drawUI();
     if (state === 'win' && boss.t < 2) drawCenterText([[LEVEL_ID === Math.max(...LEVELS.map(l => l.id)) ? `全部 ${LEVELS.length} 關通關！` : '討伐成功！', LEVEL_ID === Math.max(...LEVELS.map(l => l.id)) ? 44 : 56, '#ffe7a8', 130],   // 最後一關：全部通關 [`時間 ${formatTime(timer)}　受傷 ${hitsTaken} 次`, 22, '#e8f0ff', 175],
@@ -453,7 +459,7 @@ function frame(now) {
     acc += dt * (state === 'play' ? k : slowmo);
     while (acc >= STEP) {
       acc -= STEP;
-      if (state === 'play') { timer += STEP; if (!(BD.freezePlayer && BD.freezePlayer())) updatePlayer(STEP * (BD.playerTime ? BD.playerTime() : 1)); const es = enemySlowT > 0 ? enemySlowK : 1; enemySlowT = Math.max(0, enemySlowT - STEP); if (boss.exhaust > 0) { boss.exhaust -= STEP * es; boss.flash = Math.max(0, (boss.flash || 0) - STEP); } else BD.update(STEP * es); BD.updateHazards(STEP * es); updateDeflect(STEP); }   // 力竭（彈刀成功）：Boss 停住 3 秒，丟出去的東西照樣飛（js/deflect.js）   // es：敵人變慢（玄燕撿第 2 把匕首）   // freezePlayer：時停中主角不能動；playerTime：主角的時間倍率（時緩）
+      if (state === 'play') { timer += STEP; if (!(BD.freezePlayer && BD.freezePlayer())) updatePlayer(STEP * (BD.playerTime ? BD.playerTime() : 1)); const es = enemySlowT > 0 ? enemySlowK : 1; enemySlowT = Math.max(0, enemySlowT - STEP); if (boss.exhaust > 0) { boss.exhaust -= STEP * es; boss.flash = Math.max(0, (boss.flash || 0) - STEP); } else BD.update(STEP * es); BD.updateHazards(STEP * es); updateDeflect(STEP); if (typeof DODGE !== 'undefined' && DODGE) dodgeTick(STEP); }   // 力竭（彈刀成功）：Boss 停住 3 秒，丟出去的東西照樣飛（js/deflect.js）   // es：敵人變慢（玄燕撿第 2 把匕首）   // freezePlayer：時停中主角不能動；playerTime：主角的時間倍率（時緩）
       else if (state === 'win') { BD.update(STEP); boss.t -= STEP; }
       updateParts(STEP);
       for (const k in pressed) pressed[k] = false;

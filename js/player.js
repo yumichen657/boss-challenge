@@ -133,6 +133,7 @@ function updatePlayer(dt) {
   p.dashCd -= dt; p.atkCd -= dt; p.inv -= dt; p.hurtT -= dt; p.coyote -= dt; p.jumpBuf -= dt; p.dropT -= dt; p.jumpHold -= dt; p.dodgeT -= dt;
   if (pressed.jump) p.jumpBuf = .12;
   const C = TH();
+  if (typeof DODGE !== 'undefined' && DODGE) { pressed.attack = false; keys.attack = false; }   // 躲避模式：沒有普攻（js/dodge.js）
   deflectTick(p, dt); if (pressed.attack) deflectPress(p);   // 黃光彈刀：按普攻的時間（js/deflect.js）
   grazeTick(p, dt);                                          // 擦彈：貼著攻擊邊緣躲過去
   if (C.update) C.update(dt);                            // 角色自己的每格更新（例如技能回充）
@@ -149,7 +150,7 @@ function updatePlayer(dt) {
     if (stickId !== null && Math.abs(stickX) > .22) { dir = Math.sign(stickX); mag = Math.min(1, .35 + (Math.abs(stickX) - .22) / .5); }   // 搖桿推越多跑越快
     if ((p.atk || p.guard) && p.ground) { p.vx *= Math.exp(-dt * 16); if (p.guard && dir) p.face = dir; }   // 地面普攻（或格擋）時站穩，不能邊跑邊砍（往前踏步另外算）；格擋時可以轉身（擋另一邊來的攻擊）
     else if (p.hurtT <= 0) {
-      p.vx += (dir * RUN * (TH().speed || 1) * mag - p.vx) * Math.min(1, dt * (p.ground ? 22 : 10));   // 加速、減速有一點慣性；speed＝角色的移動速度倍率（重劍士比較慢）
+      p.vx += (dir * RUN * (TH().speed || 1) * (p.dFast > 0 ? 1.6 : 1) * mag - p.vx) * Math.min(1, dt * (p.ground ? 22 : 10));   // 加速、減速有一點慣性；speed＝角色的移動速度倍率（重劍士比較慢）
       if (dir && !p.atk) p.face = dir;
     }
     // 跳躍：離開地面後 0.1 秒內還能跳（土狼時間），提早按也會記住 0.12 秒（緩衝）
@@ -283,6 +284,7 @@ function grazeTick(p, dt) {
 function grazeHit() {                                       // 擦彈成功（劍鬼的血線也會直接呼叫）
   const p = player; if (!p || p.grazeCd > 0) return;
   p.grazeCd = GRAZE.cd;
+  if (typeof DODGE !== 'undefined' && DODGE) { dodgeGraze(); return; }   // 躲避模式：擦彈讓 Boss 減血更快（js/dodge.js）
   if (TH().onGraze && state === 'play') TH().onGraze();
 }
 // 判定主角有沒有被打到（方框）：沒打到但很近 → 擦彈
