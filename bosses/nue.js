@@ -6,6 +6,7 @@
 //   ① 黑雲試煉（開場）：鵺藏在黑雲裡，血條全黑（「？？？」），打不到。黑雲連丟五招（雲爪、落雷、蛇尾、黑雲雨、鵺鳴），
 //      撐過五招牠才從雲裡落下來，血條亮起來（1.5 秒），戰鬥正式開始。
 //   ② 第一階段：飛撲、壁蹴、蛇尾、雷球、雷走。動作很快，出完招幾乎都直接接下一招。
+//      雷影（分身）：本體出招時背上分出一隻雷做的影子一起出招（雷影墜／雷影衝），招式一直疊在一起（照血影的密度）。
 //   ③ 雷獄暴走（中間，血量掉到 60%）：全身冒紅雷 18 秒，速度更快、一直出招（多了「百雷撲」連撲五次），背上還會一直朝你劈雷（暴走中彈刀成功，暴走時間少 2 秒）；
 //      這段時間牠受到的傷害 ×0.5。時間到牠跳到場中間放「雷獄崩」，接著力竭 4 秒（傷害 ×1.3），然後進入第二階段。
 //   ④ 第二階段：多了雷籠、雷鳴；背上每 3.4 秒朝你劈一道雷；每一下扣 2 點。
@@ -37,21 +38,21 @@ const EMIT = () => typeof glowCv !== 'undefined' && g.canvas === glowCv;   // �
 const SCRIPTS = {
   trial: [
     [0, 'say', 1],
-    [1.0, 'claw', { from: 1, hi: false }],                        // ① 雲爪：從右邊貼地掃過來（跳）
+    [1.0, 'claw', { from: 1, hi: false }], [2.3, 'mark'],         // ① 雲爪：從右邊貼地掃過來（跳）；同時一道落雷（疊招）
     [3.2, 'say', 2], [3.2, 'mark'], [3.75, 'mark'], [4.3, 'mark'],  // ② 落雷三連：每一道都對準你當下的位置
-    [6.0, 'say', 3], [6.0, 'tail', { from: -1, hi: true }], [7.3, 'tail', { from: -1, hi: false }],   // ③ 蛇尾：先頭上（別跳）、再貼地（跳）
-    [9.0, 'say', 4], [9.0, 'halves'], [10.3, 'halves'], [11.6, 'halves'],   // ④ 黑雲雨：你站的那一邊落雷，跨到另一邊
-    [13.6, 'say', 5], [13.6, 'screech'],                          // ⑤ 鵺鳴：頭上的音波、再貼地的音波
+    [6.0, 'say', 3], [6.0, 'tail', { from: -1, hi: true }], [6.6, 'mark'], [7.3, 'tail', { from: -1, hi: false }],   // ③ 蛇尾：先頭上（別跳）、再貼地（跳）
+    [9.0, 'say', 4], [9.0, 'halves'], [10.3, 'halves'], [10.0, 'claw', { from: 1, hi: false }], [11.6, 'halves'],   // ④ 黑雲雨：你站的那一邊落雷，跨到另一邊；中間再一隻貼地雲爪
+    [13.6, 'say', 5], [13.6, 'screech'], [15.6, 'mark'], [16.1, 'mark'],   // ⑤ 鵺鳴：頭上的音波、再貼地的音波；接著兩道落雷
     [16.4, 'descend'], [17.4, 'barOn'], [19.0, 'fight']
   ],
   rage: [
     [0, 'toCloud'],
-    [1.6, 'claw', { from: 1, hi: true }], [2.7, 'claw', { from: 1, hi: false }],          // 同一邊：先頭上（別跳）、再貼地（跳）
+    [1.6, 'claw', { from: 1, hi: true }], [2.0, 'mark'], [2.7, 'claw', { from: 1, hi: false }],          // 同一邊：先頭上（別跳）、再貼地（跳）
     [4.2, 'mark'], [4.65, 'mark'], [5.1, 'mark'], [5.55, 'mark'], [6.0, 'mark'],
     [7.0, 'halves'], [8.0, 'halves'], [9.0, 'halves'],
-    [10.2, 'tail', { from: 1, hi: true }], [11.1, 'tail', { from: 1, hi: false }], [12.4, 'tail', { from: 1, hi: true }],   // 都從同一邊來：低→高之間留 1.3 秒（跳起來來得及落地）
-    [13.4, 'screech'], [15.4, 'screech'],
-    [17.0, 'bolts', { from: -1, hi: false }], [18.4, 'bolts', { from: -1, hi: true }], [19.6, 'bolts', { from: 1, hi: false }],
+    [10.2, 'tail', { from: 1, hi: true }], [11.1, 'tail', { from: 1, hi: false }], [11.5, 'mark'], [12.4, 'tail', { from: 1, hi: true }],   // 都從同一邊來：低→高之間留 1.3 秒（跳起來來得及落地）
+    [13.4, 'screech'], [14.6, 'mark'], [15.4, 'screech'],
+    [17.0, 'bolts', { from: -1, hi: false }], [18.4, 'bolts', { from: -1, hi: true }], [19.0, 'mark'], [19.6, 'bolts', { from: 1, hi: false }],
     [20.6, 'gapRain', 0], [21.9, 'gapRain', 1],
     [RAGE_T, 'end']
   ]
@@ -111,8 +112,26 @@ function startAtk(a) {
   if (a === 'zig') { b.left = 3; b.zlo = Math.random() < .5; }
   if (a === 'storm') b.left = 4;
   setBoss('tele_' + a, WINDUP[a] * PK());
+  spawnGhost(a);
 }
-function recover(a) { const b = boss; if (BERSERK() || Math.random() < CHAIN[P2() ? 1 : 0]) setBoss('recover', RECOVER[a] * PK()); else setBoss('recover', (RECOVER[a] + .35) * PK()); }
+// 雷影（分身）：從鵺的背上分出一隻雷做的影子，跟本體的招式「疊在一起」出（模仿血影一直疊招的壓迫感）。
+// 第一階段三招裡有兩招帶一隻，第二階段和暴走每招一隻；分身打不到。
+//   雷影墜：飛到你頭上、跟著你走 → 停住（縮起來發亮）→ 直直砸下來 → 往旁邊走開
+//   雷影衝：跳到離你遠的場邊、壓低身體 → 貼地衝過全場 → 跳起來
+// 雷籠時不出雷影（雷籠本身就要一直跳）；只有本體這招完全不會打頭上（飛撲、雷球、百雷撲）時才出雷影衝，不然一律雷影墜（走開就好），所以不會出現「要跳又不能跳」。
+const GHOST_DASH_OK = ['pounce', 'orb', 'rush'];
+function spawnGhost(a) {
+  const b = boss;
+  if (a === 'cage' || b.form !== 'beast' || b.trial || b.rage || hazards.some(h => h.type === 'ghost')) return;
+  b.atkN = (b.atkN || 0) + 1;
+  if (!P2() && !BERSERK() && b.atkN % 3 === 0) return;           // 第一階段：三招裡有兩招帶雷影
+  const mode = GHOST_DASH_OK.includes(a) && Math.random() < .5 ? 'dash' : 'drop';
+  const edge = pcx() < VW / 2 ? VW - 90 : 90;
+  hazards.push({ type: 'ghost', mode, ph: 'leave', t: 0, x0: cx(), a0: b.air || 0, x: cx(), air: b.air || 0, face: b.face,
+    x1: mode === 'drop' ? clamp(pcx(), 90, VW - 90) : edge, a1: mode === 'drop' ? 300 : 0, sp: BERSERK() ? .85 : 1 });
+  SFX.blink();
+}
+function recover(a) { const b = boss; if (BERSERK() || Math.random() < CHAIN[P2() ? 1 : 0]) setBoss('recover', RECOVER[a] * PK()); else setBoss('recover', (RECOVER[a] + .15) * PK()); }
 function jumpTo(tx, dur, h, st) { const b = boss; b.j = { x0: b.x, x1: clamp(tx - b.w / 2, 10, VW - 10 - b.w), t: 0, dur, h }; b.face = b.j.x1 >= b.x ? 1 : -1; setBoss(st, dur); }
 function stepJump(dt) { const b = boss, J = b.j; J.t += dt; const k = clamp(J.t / J.dur, 0, 1); b.x = J.x0 + (J.x1 - J.x0) * k; b.air = J.h * 4 * k * (1 - k); return k >= 1; }
 
@@ -277,6 +296,10 @@ function hzBox(h) {
   if (h.type === 'sweep' && h.t >= h.warn) return h.kind === 'beast' ? (h.hi ? { x: h.x - 70, y: GROUND - 250, w: 140, h: 110 } : { x: h.x - 70, y: GROUND - 80, w: 140, h: 80 })
     : h.hi ? { x: h.x - 70, y: GROUND - 250, w: 140, h: 126 } : { x: h.x - 70, y: GROUND - 80, w: 140, h: 80 };
   if (h.type === 'orb') return { x: h.x - 30, y: GROUND - 66, w: 60, h: 60 };
+  if (h.type === 'ghost' && h.ph === 'act') {
+    if (h.mode === 'drop') return h.landed ? { x: h.x - 90, y: GROUND - 110, w: 180, h: 110 } : { x: h.x - 60, y: GROUND - h.air - 100, w: 120, h: 100 };
+    return { x: h.x - 65, y: GROUND - 90, w: 130, h: 90 };
+  }
   if (h.type === 'cage' && h.fire > 0) return { x: Math.min(h.xs[h.k], h.xs[h.k + 1]), y: GROUND - 60, w: Math.abs(h.xs[h.k + 1] - h.xs[h.k]), h: 60 };
   return null;
 }
@@ -304,6 +327,24 @@ function updateHazards(dt) {
       h.t += dt;
       if (h.n === 0 && h.t >= .8) { h.n = 1; for (const d of [-1, 1]) hazards.push({ type: 'wave', x: h.x + d * 40, dir: d, sp: 600, hi: true }); shake = Math.max(shake, 8); }
       if (h.n === 1 && h.t >= 1.4) { h.n = 2; for (const d of [-1, 1]) hazards.push({ type: 'wave', x: h.x + d * 40, dir: d, sp: 600, hi: false }); shake = Math.max(shake, 8); h.dead = true; }
+    } else if (h.type === 'ghost') {                               // 雷影
+      h.t += dt; const k = h.sp;
+      if (h.ph === 'leave') {                                       // 從背上跳出去（0.4 秒，這段碰不到）
+        const u = Math.min(1, h.t / (.4 * k)); h.x = h.x0 + (h.x1 - h.x0) * u; h.air = h.a0 + (h.a1 - h.a0) * u + 160 * 4 * u * (1 - u); h.face = h.x1 >= h.x0 ? 1 : -1;
+        if (u >= 1) { h.ph = 'wind'; h.t = 0; }
+      } else if (h.ph === 'wind') {
+        if (h.mode === 'drop') {                                   // 懸在你頭上：前 0.4 秒跟著你、最後 0.25 秒停住縮起來
+          if (h.t < .4 * k) h.x += (clamp(pcx(), 90, VW - 90) - h.x) * Math.min(1, dt * 6);
+          h.crouch = h.t > .4 * k ? .6 : .2; h.face = pcx() > h.x ? 1 : -1;
+          if (h.t >= .65 * k) { h.ph = 'act'; h.t = 0; SFX.dash(); }
+        } else { h.face = h.x < VW / 2 ? 1 : -1; h.crouch = .6; if (h.t >= .6 * k) { h.ph = 'act'; h.t = 0; h.dir = h.face; SFX.dash(); } }
+      } else if (h.ph === 'act') {
+        if (h.mode === 'drop') {
+          h.crouch = -.2; h.air = Math.max(0, 300 * (1 - h.t / .2));
+          if (h.air <= 0 && !h.landed) { h.landed = 1; h.lt = .12; shake = Math.max(shake, 9); SFX.heavy(); dust(h.x, GROUND, 12); spark(h.x, GROUND - 10, 10, BOLT, 500, .8, -PI / 2); }
+          if (h.landed) { h.lt -= dt; if (h.lt <= 0) { h.ph = 'fade'; h.t = 0; } }
+        } else { h.crouch = 0; h.run = (h.run || 0) + dt * 16; h.x += h.dir * 1150 * dt; if (h.x < -100 || h.x > VW + 100) h.dead = true; }
+      } else if (h.ph === 'fade' && h.t >= .25) h.dead = true;
     } else if (h.type === 'pylon') { h.t += dt; }
     else if (h.type === 'cage') {                                   // 雷籠：相鄰兩根雷柱一對一對連起來（先細線 0.5 秒、再放電 0.15 秒）
       h.t += dt;
@@ -361,6 +402,18 @@ function limb(x0, y0, x1, y1, w0, w1) {                       // 粗細漸變的
   const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a);
   g.beginPath(); g.moveTo(x0 + nx * w0, y0 + ny * w0); g.lineTo(x1 + nx * w1, y1 + ny * w1);
   g.arc(x1, y1, w1, a + PI / 2, a - PI / 2, true); g.lineTo(x0 - nx * w0, y0 - ny * w0); g.arc(x0, y0, w0, a - PI / 2, a + PI / 2, true); g.fill();
+}
+function drawGhost(h) {                                        // 雷影：把本體的樣子借來畫成半透明的雷色剪影，外面再繞一圈電光
+  const b = boss, keep = { x: b.x, y: b.y, air: b.air, face: b.face, crouch: b.crouch, bolt: b.bolt, run: b.run, vxv: b.vxv, spark: b.spark };
+  const a = h.ph === 'fade' ? 1 - h.t / .25 : h.ph === 'leave' ? .5 + .5 * Math.min(1, h.t / .2) : 1;
+  b.x = h.x - b.w / 2; b.y = GROUND - b.h - h.air; b.air = h.air; b.face = h.face; b.crouch = h.crouch || 0; b.bolt = 0; b.run = h.run || 0; b.vxv = h.ph === 'act' && h.mode === 'dash' ? 999 : 0; b.spark = 0;
+  if (h.air > 0) { g.fillStyle = `rgba(${VIO},${.25 * a})`; g.beginPath(); g.ellipse(h.x, GROUND - 2, 70 + (h.ph === 'wind' ? 20 * Math.min(1, h.t / .4) : 0), 8, 0, 0, TAU); g.fill(); }   // 地上的影子：砸下來的位置
+  const lock = h.mode === 'drop' && h.ph === 'wind' && h.t > .4 * h.sp;
+  g.globalAlpha = a * (lock ? .8 : .6); drawBeast(lock ? '#e8e0ff' : '#8f70ff'); g.globalAlpha = 1;
+  g.save(); g.globalCompositeOperation = 'lighter'; glowDot(h.x, GROUND - h.air - 60, 110, [[0, VIO, .25 * a], [1, VIO, 0]]); g.restore();
+  g.strokeStyle = `rgba(${BOLT},${.8 * a})`; g.lineWidth = 2;
+  for (let i = 0; i < 3; i++) { const ang = timer * 26 + i * 2.1; boltPath(h.x + Math.cos(ang) * 70, GROUND - h.air - 60 + Math.sin(ang) * 36, h.x + Math.cos(ang + 1.4) * 76, GROUND - h.air - 56 + Math.sin(ang + 1.4) * 40, Math.floor(timer * 20) + i, 4, 9); g.stroke(); }
+  Object.assign(b, keep);
 }
 function drawBeast(wf) {                                        // 鵺：虎身（暗金＋黑紋、肩膀隆起）、猴臉（紅臉白鬃、獠牙）、蛇尾（尾巴尖是會張嘴的蛇頭）
   const b = boss, x = cx(), y = b.y + b.h, cr = b.crouch, sy = 1 - cr * .3, run = b.run;
@@ -471,6 +524,7 @@ function draw() {
 function drawHazards() {
   const b = boss;
   if (b.split && b.split.t > 0) { const k = 1 - b.split.t; g.strokeStyle = `rgba(${VIO},${.3 + .5 * k})`; g.lineWidth = 3; g.setLineDash([10, 10]); g.beginPath(); g.moveTo(b.split.x, GROUND - 260); g.lineTo(b.split.x, GROUND); g.stroke(); g.setLineDash([]); }
+  for (const h of hazards) if (h.type === 'ghost' && !EMIT()) drawGhost(h);
   for (const h of hazards) {
     if (h.type === 'mark') {                                     // 雷種：從雲／背上飛到地上，劈啪作響
       const k = Math.min(1, h.t / .25), x = h.sx + (h.x - h.sx) * k, y = h.sy + (GROUND - 14 - h.sy) * k;
