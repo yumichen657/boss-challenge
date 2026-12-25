@@ -135,7 +135,7 @@ const LEVELS = [
     plats: []                                                      // 沒有平台：重點是羽盾（天狗羽越多牠越硬、羽刃出去時是破綻）
   },
   {
-    id: 26, name: '雷獄・清涼殿', boss: 'nue', tier: 'extreme',
+    id: 26, name: '雷獄・清涼殿', boss: 'nue', tier: 'extreme', theme: 'thunder',   // theme: 'thunder'＝主畫面卡片是紫色雷雲（最終關）
     plats: []                                                      // 沒有平台：開場黑雲試煉（撐過五招才亮血條）、過動、雷獄暴走、鵺鳴・終焉
   }
 ];

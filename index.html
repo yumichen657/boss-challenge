@@ -52,6 +52,14 @@
   @keyframes hellPulse { 0%, 100% { box-shadow: 0 0 10px rgba(255,20,20,.35), inset 0 -18px 30px rgba(255,30,0,.25); } 50% { box-shadow: 0 0 24px rgba(255,30,30,.75), inset 0 -26px 40px rgba(255,60,0,.4); } }
   @keyframes hellFlick { 0%, 100% { opacity: 1; } 47% { opacity: .55; } 50% { opacity: 1; } 83% { opacity: .75; } 85% { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) { a.lv.extreme, a.lv.extreme .tier { animation: none; } }
+  /* 最終關（levels.js 的 theme: 'thunder'，第 26 關鵺）：紫色雷雲，偶爾一道閃電劈下來 */
+  a.lv.extreme.thunder { background: linear-gradient(180deg, rgba(14,8,30,.94), rgba(34,14,62,.96)); border-color: rgba(170,130,255,.8); animation: thunderPulse 2.2s ease-in-out infinite; }
+  a.lv.extreme.thunder .id { color: #c9b2ff; }
+  a.lv.extreme.thunder .name { text-shadow: 0 0 10px rgba(160,110,255,.95), 0 0 2px #000; }
+  a.lv.extreme.thunder .tier { background: linear-gradient(180deg, #a77bff, #3c1a8a); box-shadow: 0 0 10px rgba(160,110,255,.85); }
+  a.lv.extreme.thunder:hover, a.lv.extreme.thunder:active { border-color: #c4a8ff; box-shadow: 0 0 26px rgba(150,100,255,.75); }
+  @keyframes thunderPulse { 0%, 100% { box-shadow: 0 0 10px rgba(140,90,255,.35), inset 0 18px 30px rgba(120,80,255,.2); } 50% { box-shadow: 0 0 24px rgba(160,110,255,.7), inset 0 26px 40px rgba(150,110,255,.35); } }
+  @media (prefers-reduced-motion: reduce) { a.lv.extreme.thunder { animation: none; } }
   /* 進度：已通關打勾＋最好成績；還沒解鎖的關卡變暗、上鎖、不能點（js/progress.js） */
   a.lv .rec { display: block; margin-top: 6px; font-size: 13px; color: var(--dim); min-height: 1.2em; }
   a.lv .rec b { color: #8fe0b0; font-weight: 700; }
@@ -95,7 +103,8 @@
         a.querySelector('.name').textContent = lv.name;
         if (lv.tier === 'extreme') {                               // 極難：加上「極難」標籤和會燒的火
           a.classList.add('extreme');
-          const c = document.createElement('canvas'); a.prepend(c); hellFire(c);
+          const c = document.createElement('canvas'); a.prepend(c);
+          if (lv.theme === 'thunder') { a.classList.add('thunder'); thunderSky(c); } else hellFire(c);
         }
         a.addEventListener('click', e => {                         // 上鎖的關卡點了不會進去，只說明原因
           if (!a.classList.contains('locked')) return;
@@ -108,7 +117,7 @@
       a.href = open ? `game.html?id=${lv.id}` : '#';
       a.setAttribute('aria-disabled', open ? 'false' : 'true');
       const idEl = a.querySelector('.id');
-      idEl.innerHTML = (open ? '' : LOCK) + `LEVEL ${String(lv.id).padStart(2, '0')}` + (lv.tier === 'extreme' ? '<span class="tier">極難</span>' : '');
+      idEl.innerHTML = (open ? '' : LOCK) + `LEVEL ${String(lv.id).padStart(2, '0')}` + (lv.tier === 'extreme' ? `<span class="tier">${lv.theme === 'thunder' ? '最終' : '極難'}</span>` : '');
       const rec = a.querySelector('.rec');
       if (!open) rec.textContent = '先打倒前一關的 Boss 才會解鎖';
       else if (b) rec.innerHTML = `<b>✓ 已通關</b>　${b.hits === 0 ? '<span class="nohit">★ 無傷</span>' : `受傷 ${b.hits} 次`}・${fmt(b.t)}`;
@@ -127,6 +136,34 @@
   const lockedId = +new URLSearchParams(location.search).get('locked');
   if (lockedId) showLocked(lockedId);
   // ---- 血紅色的火：從卡片底部往上竄、閃爍，還有往上飄的火星（一個小畫布，一秒約 30 張，切到別的分頁就停） ----
+  function thunderSky(c) {                                     // 最終關的卡片：紫色雷雲慢慢飄，偶爾一道閃電劈下來、整張卡片亮一下
+    const g = c.getContext('2d'); let W = 0, H = 0, last = 0, flash = 0, bolt = null;
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function size() { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); W = r.width; H = r.height; c.width = Math.max(1, W * d); c.height = Math.max(1, H * d); g.setTransform(d, 0, 0, d, 0, 0); }
+    function step(now) {
+      if (!reduce) requestAnimationFrame(step);
+      if (!reduce && now - last < 33) return;
+      const dt = Math.min(.1, (now - last) / 1000); last = now;
+      if (!W) size();
+      g.clearRect(0, 0, W, H);
+      for (let i = 0; i < 7; i++) {                          // 雲團：在卡片上緣慢慢往右飄
+        const x = ((i * 97 + now / 60) % (W + 160)) - 80, y = 4 + (i % 3) * 12, r = 46 + (i % 4) * 16;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(110,75,190,${.75 + .25 * flash})`); gr.addColorStop(1, 'rgba(40,20,80,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+      const fg = g.createLinearGradient(0, H, 0, H * .5); fg.addColorStop(0, 'rgba(120,80,230,.35)'); fg.addColorStop(1, 'rgba(120,80,230,0)'); g.fillStyle = fg; g.fillRect(0, 0, W, H);   // 底部淡淡的紫光
+      if (!bolt && Math.random() < dt * .45) { bolt = { x: W * (.15 + Math.random() * .7), t: .25, seed: Math.random() * 99 }; flash = 1; }
+      if (bolt) {
+        g.strokeStyle = `rgba(225,215,255,${bolt.t / .25})`; g.lineWidth = 2; g.beginPath(); g.moveTo(bolt.x, 0);
+        for (let i = 1; i <= 6; i++) g.lineTo(bolt.x + Math.sin(bolt.seed + i * 5.3) * 14, H * i / 6);
+        g.stroke(); bolt.t -= dt; if (bolt.t <= 0) bolt = null;
+      }
+      if (flash > 0) { g.fillStyle = `rgba(190,170,255,${.22 * flash})`; g.fillRect(0, 0, W, H); flash = Math.max(0, flash - dt * 4); }
+    }
+    addEventListener('resize', size);
+    if (reduce) { size(); last = performance.now() - 33; step(performance.now()); return; }
+    requestAnimationFrame(step);
+  }
   function hellFire(c) {
     const g = c.getContext('2d'), F = [], E = [];
     let W = 0, H = 0, last = 0;

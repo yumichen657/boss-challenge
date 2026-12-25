@@ -568,6 +568,13 @@ function drawBack() {                                          // 暴走：畫�
   if (BERSERK()) { g.fillStyle = `rgba(120,10,10,${.18 + .06 * Math.sin(timer * 6)})`; g.fillRect(0, 0, VW, GROUND); }
   if (b.rage && !b.rage.over) { g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, VW, GROUND); }
   if (b.scr || BERSERK()) { if (Math.sin(timer * 3.1) > .96) { g.fillStyle = 'rgba(200,190,255,.12)'; g.fillRect(0, 0, VW, GROUND); } }
+  if (P2() || b.rage) {                                           // 第二階段起下起雷雨：斜斜的雨絲＋遠方天空偶爾一道閃電照亮宮殿
+    const fl = Math.sin(timer * 1.7) > .985 || Math.sin(timer * 2.3 + 2) > .99;
+    if (fl) { g.fillStyle = 'rgba(190,170,255,.16)'; g.fillRect(0, 0, VW, GROUND); g.strokeStyle = 'rgba(220,210,255,.5)'; g.lineWidth = 2; const sx = 200 + (Math.floor(timer * .7) * 397) % 1040; boltPath(sx, 0, sx + 60, 380, Math.floor(timer), 7, 26); g.stroke(); }
+    g.strokeStyle = 'rgba(170,160,220,.22)'; g.lineWidth = 1.2; g.beginPath();
+    for (let i = 0; i < 70; i++) { const x = ((i * 211 + timer * 260) % (VW + 200)) - 100, y = ((i * 137 + timer * 1300) % (GROUND + 60)) - 60; g.moveTo(x, y); g.lineTo(x - 10, y + 34); }
+    g.stroke();
+  }
 }
 
 // ---------------------------------------------------------------------
