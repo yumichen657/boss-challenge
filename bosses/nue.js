@@ -13,7 +13,7 @@
 // 規則：每一招都從牠身上（或牠化成的黑雲、伸出來的雲手、蛇尾）出來；前搖只用動作表現；沒有小彈幕。
 // =====================================================================
 (() => {
-const BEAST = { w: 150, h: 110 }, CLOUD = { x: VW / 2, y: 150 };
+const BEAST = { w: 150, h: 110 }, CLOUD = { x: VW / 2, y: 360 };   // 雲的高度：手機畫面最上面約是 y＝190（再往下是血條和狀態文字），雲要整團看得到
 const CHAIN = [.82, .92];
 const WINDUP = { rush: .55, pounce: .5, wall: .45, tail: .5, orb: .55, zig: .55, cage: .6, storm: .55 };
 const RECOVER = { rush: .35, pounce: .35, wall: .3, tail: .32, orb: .3, zig: .35, cage: .35, storm: .3 };
@@ -29,6 +29,7 @@ const ATK2 = ['pounce', 'wall', 'tail', 'orb', 'zig', 'cage', 'storm'];
 const cx = () => boss.x + boss.w / 2, cy = () => boss.y + boss.h / 2;
 const pcx = () => player.x + player.w / 2;
 const cloudX = () => boss.cloudX ?? CLOUD.x;
+const EMIT = () => typeof glowCv !== 'undefined' && g.canvas === glowCv;   // 現在是不是在畫「發光層」
 
 // ---------------------------------------------------------------------
 // 劇本（開場試煉、最後暴走）：[時間, 動作, 參數]。動作在 act() 裡
@@ -322,16 +323,33 @@ function boltPath(x0, y0, x1, y1, seed, n, amp) {
   for (let i = 1; i < n; i++) { const t = i / n; g.lineTo(x0 + (x1 - x0) * t + Math.sin(seed * 9.1 + i * 7.7) * amp, y0 + (y1 - y0) * t + Math.cos(seed + i * 3.3) * amp * .4); }
   g.lineTo(x1, y1);
 }
-function drawCloud(x, y, a, eye) {                             // 黑雲：好幾團暗紫色的雲＋兩隻紅眼＋雲裡的閃電
-  const b = boss;
+function drawCloud(x, y, a, eye) {                             // 黑雲：三層雲團（底下被雷光照亮）、垂下來的雲鬚、雲裡的閃電、兩隻紅眼
+  const b = boss, fl = Math.sin(timer * 6.3) > .82 || Math.sin(timer * 2.9 + 1) > .97 ? 1 : 0;
   g.save(); g.globalAlpha = a;
-  for (let i = 0; i < 11; i++) { const ox = Math.cos(i * 2.3) * (120 + (i % 3) * 40), oy = Math.sin(i * 1.7) * 36 + Math.sin(timer * 1.3 + i) * 6, r = 70 + (i % 4) * 16; g.fillStyle = i % 2 ? '#1c1428' : '#251a36'; g.beginPath(); g.arc(x + ox, y + oy, r, 0, TAU); g.fill(); }
-  g.fillStyle = '#120c1c'; g.beginPath(); g.ellipse(x, y, 150, 60, 0, 0, TAU); g.fill();
-  if (Math.sin(timer * 7) > .7) { g.strokeStyle = `rgba(${VIO},.8)`; g.lineWidth = 2; boltPath(x - 120, y - 20, x + 90, y + 30, Math.floor(timer * 4), 6, 14); g.stroke(); }
+  g.strokeStyle = '#120c1c'; g.lineCap = 'round';                // 雲鬚：往下飄的暗色細絲
+  for (let i = 0; i < 7; i++) { const ox = (i - 3) * 52 + Math.sin(i * 3.1) * 14, sw = Math.sin(timer * 1.6 + i) * 18, len = 70 + (i % 3) * 30; g.lineWidth = 14 - (i % 3) * 3; g.beginPath(); g.moveTo(x + ox, y + 30); g.quadraticCurveTo(x + ox + sw, y + 30 + len * .6, x + ox + sw * 1.8, y + 30 + len); g.stroke(); }
+  for (let i = 0; i < 13; i++) { const ox = Math.cos(i * 2.39) * (150 + (i % 3) * 50), oy = Math.sin(i * 1.9) * 40 - 24 + Math.sin(timer * 1.1 + i) * 6, r = 78 + (i % 4) * 18; g.fillStyle = '#120c1c'; g.beginPath(); g.arc(x + ox, y + oy, r, 0, TAU); g.fill(); }
+  for (let i = 0; i < 11; i++) {
+    const ox = Math.cos(i * 2.1 + .5) * (110 + (i % 3) * 42), oy = Math.sin(i * 1.7) * 28 + 12 + Math.sin(timer * 1.3 + i) * 6, r = 60 + (i % 4) * 14;
+    g.fillStyle = i % 2 ? '#1e152e' : '#271c3a'; g.beginPath(); g.arc(x + ox, y + oy, r, 0, TAU); g.fill();
+    g.strokeStyle = `rgba(${VIO},${.22 + .5 * fl})`; g.lineWidth = 4; g.beginPath(); g.arc(x + ox, y + oy, r - 3, PI * .18, PI * .82); g.stroke();   // 雲團底下被雷光照亮的邊
+  }
+  g.fillStyle = '#0d0815'; g.beginPath(); g.ellipse(x, y + 4, 150, 58, 0, 0, TAU); g.fill();
+  if (fl) {                                                       // 雲裡打雷：照亮整團雲＋好幾道閃電
+    g.save(); g.globalCompositeOperation = 'lighter'; glowDot(x, y, 260, [[0, VIO, .28], [1, VIO, 0]]);
+    g.strokeStyle = `rgba(${BOLT},.85)`; g.lineWidth = 2.5; const sd = Math.floor(timer * 6);
+    boltPath(x - 210, y - 30, x + 40, y + 26, sd, 7, 16); g.stroke(); boltPath(x + 200, y - 10, x - 20, y + 40, sd + 3, 6, 14); g.stroke(); g.restore();
+  }
   const ea = .7 + .3 * (eye || 0);
-  glowDot(x - 26, y + 4, 26, [[0, RED, .6 * ea], [1, RED, 0]]); glowDot(x + 26, y + 4, 26, [[0, RED, .6 * ea], [1, RED, 0]]);
-  g.fillStyle = `rgba(255,90,70,${ea})`; g.beginPath(); g.ellipse(x - 26, y + 4, 10, 5, .2, 0, TAU); g.ellipse(x + 26, y + 4, 10, 5, -.2, 0, TAU); g.fill();
+  glowDot(x - 28, y + 4, 34, [[0, RED, .65 * ea], [1, RED, 0]]); glowDot(x + 28, y + 4, 34, [[0, RED, .65 * ea], [1, RED, 0]]);
+  g.fillStyle = `rgba(255,90,70,${ea})`; g.beginPath(); g.moveTo(x - 44, y - 2); g.lineTo(x - 12, y + 6); g.lineTo(x - 22, y + 11); g.closePath(); g.moveTo(x + 44, y - 2); g.lineTo(x + 12, y + 6); g.lineTo(x + 22, y + 11); g.closePath(); g.fill();
+  g.fillStyle = `rgba(255,230,200,${ea})`; g.beginPath(); g.arc(x - 24, y + 6, 1.8, 0, TAU); g.arc(x + 24, y + 6, 1.8, 0, TAU); g.fill();
   g.restore();
+}
+function cloudLimb(h, y, r0, r1, draw) {                       // 從黑雲伸出來的手臂／蛇身：沿著曲線一段一段畫
+  if (EMIT()) return;                                            // 發光層不畫暗色的身體（不然會變成一顆顆發亮的珠子）
+  const x0 = cloudX(), y0 = CLOUD.y + 40, mx = (x0 + h.x) / 2, my = CLOUD.y + 200, N = Math.ceil(Math.hypot(h.x - x0, y - y0) / 12);
+  for (let i = 0; i <= N; i++) { const t = i / N, u = 1 - t, px = u * u * x0 + 2 * u * t * mx + t * t * h.x, py = u * u * y0 + 2 * u * t * my + t * t * y; draw(px, py, r0 + (r1 - r0) * t, i); }
 }
 function limb(x0, y0, x1, y1, w0, w1) {                       // 粗細漸變的四肢／尾巴段
   const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a), ny = Math.cos(a);
@@ -459,12 +477,27 @@ function drawHazards() {
       else { g.fillStyle = `rgba(${BOLT},.95)`; g.beginPath(); g.moveTo(h.x - 24, GROUND); g.lineTo(h.x - 8, GROUND - 40); g.lineTo(h.x, GROUND - 54); g.lineTo(h.x + 9, GROUND - 34); g.lineTo(h.x + 24, GROUND); g.fill(); }
     } else if (h.type === 'sweep') {                              // 雲爪／蛇尾／雷獸：從黑雲伸出來（或衝過來）
       const y = h.hi ? GROUND - 190 : GROUND - 40, warn = h.t < h.warn, k = warn ? h.t / h.warn : 1;
-      if (h.kind !== 'beast') {
-        g.strokeStyle = h.kind === 'claw' ? '#1c1428' : '#2a4a2a'; g.lineWidth = h.kind === 'claw' ? 40 : 18; g.lineCap = 'round';
-        g.beginPath(); g.moveTo(cloudX(), CLOUD.y + 40); g.quadraticCurveTo((cloudX() + h.x) / 2, CLOUD.y + 200, h.x, y); g.stroke();
+      if (h.kind === 'claw') {                                    // 雲爪：一條雲做的手臂＋發光的三根爪子
+        cloudLimb(h, y, 40, 30, (px, py, r, i) => { g.fillStyle = i % 2 ? '#1e152e' : '#251a36'; g.beginPath(); g.arc(px, py, r, 0, TAU); g.fill(); if (i % 3 === 0) { g.strokeStyle = `rgba(${VIO},.3)`; g.lineWidth = 3; g.beginPath(); g.arc(px, py, r - 2, PI * 1.15, PI * 1.85); g.stroke(); } });
+        if (!EMIT()) { g.fillStyle = '#1a1226'; g.beginPath(); g.arc(h.x, y, 52, 0, TAU); g.fill(); g.beginPath(); g.arc(h.x + h.from * 26, y - 22, 34, 0, TAU); g.fill(); }
+        g.save(); g.globalCompositeOperation = 'lighter'; glowDot(h.x - h.from * 70, y, 90, [[0, VIO, .35], [1, VIO, 0]]); g.restore();
+        for (let i = -1; i <= 1; i++) {
+          const bx = h.x - h.from * 34, by = y + i * 22, tx = h.x - h.from * 120, ty = y + i * 30 + 10;
+          g.fillStyle = '#efe8ff'; g.beginPath(); g.moveTo(bx, by - 8); g.quadraticCurveTo((bx + tx) / 2, by - 14, tx, ty); g.quadraticCurveTo((bx + tx) / 2, by + 2, bx, by + 8); g.fill();
+        }
+        if (!warn) { g.strokeStyle = `rgba(${BOLT},.5)`; g.lineWidth = 3; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(h.x - h.from * 110, y + i * 30 + 10); g.lineTo(h.x + h.from * 160, y + i * 26 + 6); g.stroke(); } }   // 劃過的殘光
+      } else if (h.kind === 'tail') {                             // 雲裡伸出的蛇尾：一節一節的蛇身＋張嘴的蛇頭
+        cloudLimb(h, y, 22, 16, (px, py, r, i) => { g.fillStyle = '#0b0612'; g.beginPath(); g.arc(px, py, r + 3, 0, TAU); g.fill(); });
+        cloudLimb(h, y, 22, 16, (px, py, r, i) => { g.fillStyle = i % 2 ? '#2e5a34' : '#25492b'; g.beginPath(); g.arc(px, py, r, 0, TAU); g.fill(); g.fillStyle = 'rgba(200,230,180,.18)'; g.beginPath(); g.arc(px, py - r * .4, r * .45, 0, TAU); g.fill(); });
+        g.save(); g.translate(h.x, y); g.scale(-h.from * 1.6, 1.6);
+        g.fillStyle = '#0b0612'; g.beginPath(); g.ellipse(10, 0, 22, 15, 0, 0, TAU); g.fill();
+        g.fillStyle = '#2e5a34'; g.beginPath(); g.moveTo(-4, -11); g.quadraticCurveTo(22, -17, 33, -9); g.lineTo(6, 0); g.lineTo(33, 12); g.quadraticCurveTo(18, 15, -4, 11); g.closePath(); g.fill();
+        g.fillStyle = '#7a1010'; g.beginPath(); g.moveTo(8, 0); g.lineTo(32, -8); g.lineTo(32, 11); g.closePath(); g.fill();
+        g.fillStyle = '#f2ead8'; g.beginPath(); g.moveTo(27, -8); g.lineTo(25, 2); g.lineTo(23, -8); g.moveTo(27, 11); g.lineTo(25, 3); g.lineTo(23, 11); g.fill();
+        g.fillStyle = `rgb(${RED})`; g.beginPath(); g.ellipse(12, -7, 3.4, 2.3, 0, 0, TAU); g.fill();
+        g.restore();
+        if (!warn) { g.save(); g.globalCompositeOperation = 'lighter'; const gr = g.createLinearGradient(h.x, 0, h.x + h.from * 260, 0); gr.addColorStop(0, 'rgba(140,255,170,.45)'); gr.addColorStop(1, 'rgba(140,255,170,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(h.x + h.from * 130, y, 130, h.hi ? 40 : 30, 0, 0, TAU); g.fill(); g.restore(); }
       }
-      if (h.kind === 'claw') { g.fillStyle = '#251a36'; g.beginPath(); g.ellipse(h.x, y, 60, 42, 0, 0, TAU); g.fill(); g.fillStyle = '#e8e0f0'; for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(h.x - h.from * 40, y + i * 20 - 5); g.lineTo(h.x - h.from * 90, y + i * 24); g.lineTo(h.x - h.from * 40, y + i * 20 + 5); g.fill(); } }
-      else if (h.kind === 'tail') { g.fillStyle = '#2a4a2a'; g.beginPath(); g.ellipse(h.x, y, 40, 22, 0, 0, TAU); g.fill(); g.fillStyle = `rgb(${RED})`; g.beginPath(); g.arc(h.x - h.from * 20, y - 8, 4, 0, TAU); g.fill(); }
       else { if (!warn) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${BOLT},.6)`; g.beginPath(); g.ellipse(h.x, y - 20, 80, 36, 0, 0, TAU); g.fill(); g.strokeStyle = `rgba(${VIO},.9)`; g.lineWidth = 3; boltPath(h.x + h.from * 300, y - 20, h.x, y - 20, Math.floor(timer * 20), 6, 18); g.stroke(); g.restore(); } else { g.fillStyle = `rgba(${BOLT},${.3 + .5 * k})`; g.beginPath(); g.arc(h.from > 0 ? VW - 30 : 30, y - 20, 16 + 10 * k, 0, TAU); g.fill(); } }
       if (warn) { glowDot(h.from > 0 ? VW - 20 : 20, y, 60, [[0, VIO, .25 + .45 * k], [1, VIO, 0]]); }
     } else if (h.type === 'orb') {
