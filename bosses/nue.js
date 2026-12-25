@@ -364,7 +364,7 @@ function drawBeast(wf) {                                        // 鵺：虎身�
   g.save();
   if (!b.air) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(x, GROUND - 2, 96, 10, 0, 0, TAU); g.fill(); }
   g.translate(x, y); g.scale(b.face * 1.14, 1.14);                       // 畫得比判定框大一點點，看起來更有壓迫感
-  if (b.bolt) g.globalAlpha = .55;
+  if (b.bolt) g.globalAlpha *= .55;
   g.lineJoin = 'round'; g.lineCap = 'round';
   // ── 蛇尾：一節一節變細，尾巴尖是蛇頭（甩尾時張嘴）
   const ta = b.tailA, sw = Math.sin(timer * 3) * .15;
@@ -433,7 +433,7 @@ function drawBeast(wf) {                                        // 鵺：虎身�
   g.beginPath(); g.moveTo(hx + 27, hy + 19); g.lineTo(hx + 29, hy + 28 + m * 5); g.lineTo(hx + 32, hy + 19); g.fill();
   g.restore(); g.globalAlpha = 1;
   // ── 雷：全身的電光（暴走時是紅色），身體周圍一圈淡淡的光
-  if (b.spark > 0 || bz || b.bolt) {
+  if (!wf && (b.spark > 0 || bz || b.bolt)) {
     const c = bz ? RED : BOLT;
     g.save(); g.globalCompositeOperation = 'lighter'; glowDot(x, y - 74, 120, [[0, c, bz ? .16 : .1], [1, c, 0]]); g.restore();
     g.strokeStyle = `rgba(${c},.9)`; g.lineWidth = 2.2;
@@ -441,7 +441,7 @@ function drawBeast(wf) {                                        // 鵺：虎身�
   }
 }
 function draw() {
-  const b = boss, wf = b.flash > 0 ? '#ffffff' : null;
+  const b = boss, wf = b.flash > .05 ? '#ffffff' : null;   // 被打到的白光只閃前半（0.05 秒），連續被打時不會一直白白的
   if (b.st === 'dead' && b.t < 1.6) g.globalAlpha = Math.max(0, b.t / 1.6);
   if (b.form === 'cloud' || b.form === 'trial') drawCloud(cloudX(), CLOUD.y, b.form === 'cloud' ? (b.cloudIn ?? 1) : 1, b.scr && hazards.some(h => h.type === 'screech') ? 1 : 0);
   else {
@@ -452,7 +452,8 @@ function draw() {
       const gr = g.createLinearGradient(b.face > 0 ? x0 : x1, 0, b.face > 0 ? x1 : x0, 0); gr.addColorStop(0, 'rgba(120,255,160,.05)'); gr.addColorStop(1, 'rgba(160,255,190,.75)');
       g.fillStyle = gr; g.beginPath(); g.ellipse((x0 + x1) / 2, y, (x1 - x0) / 2, b.sw.hi ? 52 : 38, 0, 0, TAU); g.fill(); g.restore();
     }
-    drawBeast(wf);
+    drawBeast(null);                                              // 被打到：整隻疊一層半透明的白（不再整隻變全白，暴走的紅色才看得到）
+    if (wf) { g.globalAlpha = .22; drawBeast(wf); g.globalAlpha = 1; }
   }
   g.globalAlpha = 1;
 }
@@ -463,7 +464,11 @@ function drawHazards() {
     if (h.type === 'mark') {                                     // 雷種：從雲／背上飛到地上，劈啪作響
       const k = Math.min(1, h.t / .25), x = h.sx + (h.x - h.sx) * k, y = h.sy + (GROUND - 14 - h.sy) * k;
       glowDot(x, y, 30, [[0, VIO, .7], [1, VIO, 0]]); g.fillStyle = '#f0eaff'; g.beginPath(); g.arc(x, y, 6 + Math.sin(timer * 30 + h.x) * 2, 0, TAU); g.fill();
-      if (k >= 1) { const w = h.t / h.warn; g.strokeStyle = `rgba(${VIO},${.35 + .5 * w})`; g.lineWidth = 2; g.beginPath(); g.moveTo(h.x - 55, GROUND - 1); g.lineTo(h.x + 55, GROUND - 1); g.stroke(); }
+      if (k >= 1) {                                               // 落地後越來越躁動：地上的電紋變亮、往上竄的小電光越來越多
+        const w = h.t / h.warn; g.strokeStyle = `rgba(${VIO},${.35 + .5 * w})`; g.lineWidth = 2; boltPath(h.x - 55, GROUND - 2, h.x + 55, GROUND - 2, Math.floor(timer * 20 + h.x), 6, 3); g.stroke();
+        g.strokeStyle = `rgba(${BOLT},${.4 + .5 * w})`; g.lineWidth = 1.5;
+        for (let i = 0; i < 1 + Math.floor(w * 3); i++) { const sd = Math.floor(timer * 24) + i * 7 + h.x, ox = Math.sin(sd * 2.3) * 40; boltPath(h.x + ox, GROUND - 2, h.x + ox * .6, GROUND - 20 - w * 40 - (sd % 3) * 8, sd, 3, 5); g.stroke(); }
+      }
     } else if (h.type === 'bolt') {
       const a = clamp(h.life / .32, 0, 1);
       g.save(); g.globalCompositeOperation = 'lighter';
@@ -473,8 +478,17 @@ function drawHazards() {
       g.restore();
     } else if (h.type === 'wave') {
       if (h.delay > 0) continue;
-      if (h.hi) { g.strokeStyle = `rgba(${VIO},.9)`; g.lineWidth = 8; g.beginPath(); g.ellipse(h.x - h.dir * 20, GROUND - 180, 26, 64, 0, h.dir > 0 ? -1.3 : PI - 1.3, h.dir > 0 ? 1.3 : PI + 1.3); g.stroke(); g.strokeStyle = 'rgba(240,230,255,.9)'; g.lineWidth = 3; g.stroke(); }
-      else { g.fillStyle = `rgba(${BOLT},.95)`; g.beginPath(); g.moveTo(h.x - 24, GROUND); g.lineTo(h.x - 8, GROUND - 40); g.lineTo(h.x, GROUND - 54); g.lineTo(h.x + 9, GROUND - 34); g.lineTo(h.x + 24, GROUND); g.fill(); }
+      if (h.hi) {                                                 // 頭上的音波：三層往前推的弧（最前面最亮）
+        const a0 = h.dir > 0 ? -1.25 : PI - 1.25, a1 = h.dir > 0 ? 1.25 : PI + 1.25;
+        for (let i = 2; i >= 0; i--) { g.strokeStyle = `rgba(${VIO},${.9 - i * .28})`; g.lineWidth = 8 - i * 2; g.beginPath(); g.ellipse(h.x - h.dir * (20 + i * 18), GROUND - 180, 26 - i * 4, 64 - i * 8, 0, a0, a1); g.stroke(); }
+        g.strokeStyle = 'rgba(244,238,255,.95)'; g.lineWidth = 3; g.beginPath(); g.ellipse(h.x - h.dir * 20, GROUND - 180, 26, 64, 0, a0, a1); g.stroke();
+      }
+      else {                                                      // 貼地雷波：一叢往上竄的電光（鋸齒的尖、紫色光暈、白色的芯）
+        const sd = Math.floor(timer * 24 + h.x * .01), j = i => Math.sin(sd * 3.7 + i * 5.1) * 6;
+        g.save(); g.globalCompositeOperation = 'lighter'; glowDot(h.x, GROUND - 22, 52, [[0, VIO, .55], [1, VIO, 0]]); g.restore();
+        g.fillStyle = `rgba(${VIO},.9)`; g.beginPath(); g.moveTo(h.x - 28, GROUND); g.lineTo(h.x - 18 + j(1), GROUND - 30); g.lineTo(h.x - 10, GROUND - 22); g.lineTo(h.x - 2 + j(2), GROUND - 58); g.lineTo(h.x + 6, GROUND - 26); g.lineTo(h.x + 15 + j(3), GROUND - 40); g.lineTo(h.x + 28, GROUND); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(250,246,255,.95)'; g.beginPath(); g.moveTo(h.x - 14, GROUND); g.lineTo(h.x - 4 + j(2) * .6, GROUND - 44); g.lineTo(h.x + 4, GROUND - 18); g.lineTo(h.x + 10 + j(3) * .6, GROUND - 28); g.lineTo(h.x + 16, GROUND); g.closePath(); g.fill();
+      }
     } else if (h.type === 'sweep') {                              // 雲爪／蛇尾／雷獸：從黑雲伸出來（或衝過來）
       const y = h.hi ? GROUND - 190 : GROUND - 40, warn = h.t < h.warn, k = warn ? h.t / h.warn : 1;
       if (h.kind === 'claw') {                                    // 雲爪：一條雲做的手臂＋發光的三根爪子
@@ -500,6 +514,10 @@ function drawHazards() {
       }
       else { if (!warn) { g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = `rgba(${BOLT},.6)`; g.beginPath(); g.ellipse(h.x, y - 20, 80, 36, 0, 0, TAU); g.fill(); g.strokeStyle = `rgba(${VIO},.9)`; g.lineWidth = 3; boltPath(h.x + h.from * 300, y - 20, h.x, y - 20, Math.floor(timer * 20), 6, 18); g.stroke(); g.restore(); } else { g.fillStyle = `rgba(${BOLT},${.3 + .5 * k})`; g.beginPath(); g.arc(h.from > 0 ? VW - 30 : 30, y - 20, 16 + 10 * k, 0, TAU); g.fill(); } }
       if (warn) { glowDot(h.from > 0 ? VW - 20 : 20, y, 60, [[0, VIO, .25 + .45 * k], [1, VIO, 0]]); }
+    } else if (h.type === 'screech') {                            // 鵺鳴：從嘴（雲的中間）一圈圈往外擴的聲波，吼出來的那一下往地面打一道音柱
+      const sy = boss.form === 'beast' ? boss.y + 30 : CLOUD.y + 10;
+      for (let i = 0; i < 3; i++) { const r = ((h.t * 1.6 + i / 3) % 1), R = 60 + r * 260; g.strokeStyle = `rgba(${VIO},${(1 - r) * .55})`; g.lineWidth = 4; g.beginPath(); g.arc(h.x, sy, R, 0, TAU); g.stroke(); }
+      for (const [t0, hi] of [[.8, 1], [1.4, 0]]) { const u = (h.t - t0) / .3; if (u >= 0 && u < 1) { g.save(); g.globalCompositeOperation = 'lighter'; const y1 = hi ? GROUND - 180 : GROUND - 30, gr = g.createLinearGradient(0, sy, 0, y1); gr.addColorStop(0, `rgba(${VIO},0)`); gr.addColorStop(1, `rgba(${BOLT},${.5 * (1 - u)})`); g.fillStyle = gr; g.fillRect(h.x - 46, sy, 92, y1 - sy + 20); g.restore(); } }
     } else if (h.type === 'orb') {
       const y = GROUND - 36 - Math.abs(Math.sin(h.ph * 8)) * 8;
       glowDot(h.x, y, 54, [[0, BOLT, .7], [1, VIO, 0]]); g.fillStyle = '#f4f0ff'; g.beginPath(); g.arc(h.x, y, 24, 0, TAU); g.fill();
@@ -577,7 +595,7 @@ BOSSES['nue'] = {
   immune: b => !!b.trial || !!b.rage || b.form !== 'beast',
   dmgMul: b => BERSERK() ? BZ.take : b.st === 'spent' ? BZ.spentTake : 1,
   status: b => b.trial ? (b.trialN ? `黑雲裡有什麼東西……撐過試煉（${Math.min(5, b.trialN)} / 5）` : '黑雲裡有什麼東西……')
-    : b.rage ? (b.rage.over ? '' : `鵺鳴・終焉　撐過 ${Math.max(0, RAGE_T - b.rage.t).toFixed(1)}s`)
+    : b.rage ? (b.rage.over ? '' : `鵺鳴・終焉　撐過 ${Math.max(0, RAGE_T - (b.scr ? b.scr.t : RAGE_T)).toFixed(1)}s`)
     : BERSERK() ? `雷獄暴走 ${Math.max(0, BZ.t - b.bz.t).toFixed(1)}s（受到的傷害 ×0.5）`
     : b.st === 'spent' ? `力竭！（受到的傷害 ×1.5）` : '',
   debug: { go: a => { const b = boss; if (b.trial) { b.trial = false; b.scr = null; b.form = 'beast'; b.y = GROUND - b.h; hazards = []; } startAtk(a); } },
