@@ -6,7 +6,7 @@
 //   ① 黑雲試煉（開場）：鵺藏在黑雲裡，血條全黑（「？？？」），打不到。黑雲連丟五招（雲爪、落雷、蛇尾、黑雲雨、鵺鳴），
 //      撐過五招牠才從雲裡落下來，血條亮起來（1.5 秒），戰鬥正式開始。
 //   ② 第一階段：飛撲、壁蹴、蛇尾、雷球、雷走。動作很快，出完招幾乎都直接接下一招。
-//   ③ 雷獄暴走（中間，血量掉到 60%）：全身冒紅雷 18 秒，速度更快、一直出招（多了「百雷撲」連撲五次），背上還會一直朝你劈雷；
+//   ③ 雷獄暴走（中間，血量掉到 60%）：全身冒紅雷 18 秒，速度更快、一直出招（多了「百雷撲」連撲五次），背上還會一直朝你劈雷（暴走中彈刀成功，暴走時間少 2 秒）；
 //      這段時間牠受到的傷害 ×0.5。時間到牠跳到場中間放「雷獄崩」，接著力竭 4 秒（傷害 ×1.3），然後進入第二階段。
 //   ④ 第二階段：多了雷籠、雷鳴；背上每 3.4 秒朝你劈一道雷；每一下扣 2 點。
 //   ⑤ 鵺鳴・終焉（最後，血量歸 0）：鵺變回黑雲，22 秒的最後暴走（打不到），撐完就贏。
@@ -609,7 +609,7 @@ function create() {
 }
 
 BOSSES['nue'] = {
-  deflect: dfl({ tele: ['tele_pounce', 'pounce_wait', 'pounce_air', 'tele_tail'], atk: ['pounce_land', 'tail_go'], rest: b => { b.air = 0; b.sw = null; setBoss('idle', .4); } }),
+  deflect: dfl({ tele: ['tele_pounce', 'pounce_wait', 'pounce_air', 'tele_tail'], atk: ['pounce_land', 'tail_go'], rest: b => { b.air = 0; b.sw = null; setBoss('idle', .4); if (BERSERK()) { b.bz.t0 -= 2; texts.push({ x: cx(), y: b.y - 50, t: 1, m: 1, s: '雷獄 −2s', col: GOLD }); } } }),   // 暴走中彈刀：暴走時間少 2 秒
   name: '鵺・雷獄', name2: '鵺・雷獄・第二階段',
   create, update, updateHazards, draw, drawHazards, drawBack, hzBox, onDamage, onLethal,
   paintBG, noSnow: true, band: ['#2a2236', '#0a0810'],
@@ -618,7 +618,7 @@ BOSSES['nue'] = {
   dmgMul: b => BERSERK() ? BZ.take : b.st === 'spent' ? BZ.spentTake : 1,
   status: b => b.trial ? (b.trialN ? `黑雲裡有什麼東西……撐過試煉（${Math.min(5, b.trialN)} / 5）` : '黑雲裡有什麼東西……')
     : b.rage ? (b.rage.over ? '' : `鵺鳴・終焉　撐過 ${Math.max(0, RAGE_T - (b.scr ? b.scr.t : RAGE_T)).toFixed(1)}s`)
-    : BERSERK() ? `雷獄暴走 ${Math.max(0, BZ.t - b.bz.t).toFixed(1)}s（受到的傷害 ×0.5）`
+    : BERSERK() ? `雷獄暴走 ${Math.max(0, BZ.t - (timer - b.bz.t0)).toFixed(1)}s（受到的傷害 ×0.5）`
     : b.st === 'spent' ? `力竭！（受到的傷害 ×1.3）` : '',
   debug: { go: a => { const b = boss; if (b.trial) { b.trial = false; b.scr = null; b.form = 'beast'; b.y = GROUND - b.h; hazards = []; } startAtk(a); } },
   hint: b => b.rage ? '提示：終焉是固定的劇本：雲爪、落雷、黑雲雨、蛇尾、鵺鳴、雷獸、最後兩排天雷各留一個缺口'
