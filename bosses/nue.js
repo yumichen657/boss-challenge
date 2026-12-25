@@ -7,7 +7,7 @@
 //      撐過五招牠才從雲裡落下來，血條亮起來（1.5 秒），戰鬥正式開始。
 //   ② 第一階段：飛撲、壁蹴、蛇尾、雷球、雷走。動作很快，出完招幾乎都直接接下一招。
 //   ③ 雷獄暴走（中間，血量掉到 60%）：全身冒紅雷 18 秒，速度更快、一直出招（多了「百雷撲」連撲五次），背上還會一直朝你劈雷；
-//      這段時間牠受到的傷害 ×0.5。時間到牠跳到場中間放「雷獄崩」，接著力竭 4 秒（傷害 ×1.5），然後進入第二階段。
+//      這段時間牠受到的傷害 ×0.5。時間到牠跳到場中間放「雷獄崩」，接著力竭 4 秒（傷害 ×1.3），然後進入第二階段。
 //   ④ 第二階段：多了雷籠、雷鳴；背上每 3.4 秒朝你劈一道雷；每一下扣 2 點。
 //   ⑤ 鵺鳴・終焉（最後，血量歸 0）：鵺變回黑雲，22 秒的最後暴走（打不到），撐完就贏。
 // 規則：每一招都從牠身上（或牠化成的黑雲、伸出來的雲手、蛇尾）出來；前搖只用動作表現；沒有小彈幕。
@@ -17,7 +17,7 @@ const BEAST = { w: 150, h: 110 }, CLOUD = { x: VW / 2, y: 360 };   // 雲的高�
 const CHAIN = [.82, .92];
 const WINDUP = { rush: .55, pounce: .5, wall: .45, tail: .5, orb: .55, zig: .55, cage: .6, storm: .55 };
 const RECOVER = { rush: .35, pounce: .35, wall: .3, tail: .32, orb: .3, zig: .35, cage: .35, storm: .3 };
-const BZ = { t: 18, take: .5, spent: 4, spentTake: 1.5, markEvery: 2.4 };
+const BZ = { t: 18, take: .5, spent: 4, spentTake: 1.3, markEvery: 2.4 };
 const RAGE_T = 23.2, HP = 520;
 const VIO = '170,130,255', BOLT = '220,230,255', RED = '255,70,60', GOLD = '255,210,120';
 const P2 = () => boss.phase === 2;
@@ -139,7 +139,7 @@ function update(dt) {
   }
   // 雷獄暴走
   if (BERSERK()) {
-    b.bz.t += dt; b.bz.mk -= dt;
+    b.bz.t = timer - b.bz.t0; b.bz.mk -= dt;   // 用真實時間算：彈刀讓牠力竭的那 3 秒也算在暴走時間裡（不會越彈刀暴走越久）
     if (b.bz.mk <= 0 && b.form === 'beast') { b.bz.mk = BZ.markEvery; mark(pcx(), .75, cx(), b.y + 10); b.spark = .3; }
     if (b.bz.t >= BZ.t && ['idle', 'walk', 'recover', 'hop'].includes(b.st)) { b.bz.done = true; b.air = 0; b.sw = null; b.bolt = 0; b.cling = 0; jumpTo(VW / 2, .5, 260, 'bz_fin_jump'); SFX.dash(); }   // 暴走時間到：跳到場中間放「雷獄崩」，放完才力竭
   }
@@ -165,7 +165,7 @@ function update(dt) {
     // ---- 飛撲 ----
     case 'tele_pounce': case 'tele_rush': faceP(); b.crouchT = .55; b.tailT = 1.2; if (b.st === 'tele_rush') b.spark = .2; if (b.t <= 0) pounceOff(); break;   // 百雷撲（暴走限定）：連撲五次
     case 'pounce_air': b.crouchT = -.2; if (stepJump(dt)) { b.air = 0; setBoss('pounce_land', .14); shake = 12; SFX.heavy(); dust(cx(), GROUND, 16); spark(cx(), GROUND - 10, 12, BOLT, 600, .9, -PI / 2);
-      if (P2() || BERSERK() || b.left === 1) for (const d of [-1, 1]) hazards.push({ type: 'wave', x: cx() + d * 120, dir: d, sp: 540, hi: false });   // 落地的雷波往兩邊跑（第一階段只有最後一撲）
+      if (b.atk === 'rush' ? b.left % 2 === 1 : (P2() || BERSERK() || b.left === 1)) for (const d of [-1, 1]) hazards.push({ type: 'wave', x: cx() + d * 120, dir: d, sp: 540, hi: false });   // 落地的雷波往兩邊跑（第一階段只有最後一撲；百雷撲是第 1、3、5 撲）
     } break;
     case 'pounce_land':
       b.crouchT = .4;
@@ -240,12 +240,12 @@ function update(dt) {
       if (b.t <= 0) { b.sub2 = 0; setBoss('idle', .15); }
       break;
     case 'bz_fin_jump': if (stepJump(dt)) { b.air = 0; shake = 12; SFX.slam(); setBoss('tele_bzfin', .75); } break;
-    case 'tele_bzfin': b.mouthT = 1; b.tailT = 1.8; b.spark = .3; if (b.t <= 0) { hazards.push({ type: 'screech', x: cx(), t: .6, n: 0 }); mark(pcx(), .9, cx(), b.y); mark(pcx() + (pcx() < VW / 2 ? 260 : -260), 1.5, cx(), b.y); SFX.roar(); setBoss('bzfin_go', 1.6); } break;   // 雷獄崩：頭上音波、貼地音波＋兩道落雷
+    case 'tele_bzfin': b.mouthT = 1; b.tailT = 1.8; b.spark = .3; if (b.t <= 0) { hazards.push({ type: 'screech', x: cx(), t: .6, n: 0 }); mark(pcx(), 1.15, cx(), b.y); mark(pcx() + (pcx() < VW / 2 ? 260 : -260), 1.7, cx(), b.y); SFX.roar(); setBoss('bzfin_go', 1.8); } break;   // 雷獄崩：頭上音波、貼地音波＋兩道落雷
     case 'bzfin_go': b.mouthT = .8; b.spark = .2; if (b.t <= 0) { setBoss('spent', BZ.spent); SFX.shatter(); texts.push({ x: cx(), y: b.y - 30, t: 1.3, m: 1.3, s: '力竭！', col: GOLD, big: true }); } break;
     case 'bz_roar':                                            // 進入雷獄暴走
       b.mouthT = 1; b.tailT = 1.6; b.spark = .3; shake = Math.max(shake, 7);
       if (b.t < .9 && !b.sub2) { b.sub2 = 1; p.vx = (toP > 0 ? 1 : -1) * 560; p.vy = -320; p.ground = false; for (let i = 0; i < 4; i++) ring(cx(), cy(), RED, i * .12); }
-      if (b.t <= 0) { b.sub2 = 0; b.bz = { t: 0, mk: 1.0 }; setBoss('idle', .1); }
+      if (b.t <= 0) { b.sub2 = 0; b.bz = { t: 0, mk: 1.0, t0: timer }; setBoss('idle', .1); }
       break;
     case 'dead': b.crouchT = .9; b.air = 0; if (Math.random() < .5) parts.push({ x: cx() + rand(-60, 60), y: b.y + rand(0, b.h), vx: rand(-60, 60), vy: rand(-160, -40), life: .9, max: .9, c: VIO, r: rand(2, 4) }); break;
   }
@@ -559,7 +559,7 @@ function drawBack() {                                          // 暴走：畫�
 // 血量：60% 進雷獄暴走；0 進鵺鳴・終焉
 // ---------------------------------------------------------------------
 function onDamage(b) {
-  if (b.phase !== 2 && b.hp < b.maxHp * .3) b.hp = Math.ceil(b.maxHp * .3);   // 第二階段開始前，血不會掉到 30% 以下（不會在力竭時直接被打死、跳過第二階段）
+  if (b.phase !== 2 && b.hp < b.maxHp * .4) b.hp = Math.ceil(b.maxHp * .4);   // 第二階段開始前，血不會掉到 40% 以下（不會在力竭時直接被打死、跳過第二階段）
   if (!b.bz && b.hp <= b.maxHp * .6 && b.form === 'beast') {
     b.bz = { pending: true }; b.sw = null; b.air = 0; b.bolt = 0; b.cling = 0;
     hazards = hazards.filter(h => h.type === 'mark' || h.type === 'bolt');
@@ -597,7 +597,7 @@ BOSSES['nue'] = {
   status: b => b.trial ? (b.trialN ? `黑雲裡有什麼東西……撐過試煉（${Math.min(5, b.trialN)} / 5）` : '黑雲裡有什麼東西……')
     : b.rage ? (b.rage.over ? '' : `鵺鳴・終焉　撐過 ${Math.max(0, RAGE_T - (b.scr ? b.scr.t : RAGE_T)).toFixed(1)}s`)
     : BERSERK() ? `雷獄暴走 ${Math.max(0, BZ.t - b.bz.t).toFixed(1)}s（受到的傷害 ×0.5）`
-    : b.st === 'spent' ? `力竭！（受到的傷害 ×1.5）` : '',
+    : b.st === 'spent' ? `力竭！（受到的傷害 ×1.3）` : '',
   debug: { go: a => { const b = boss; if (b.trial) { b.trial = false; b.scr = null; b.form = 'beast'; b.y = GROUND - b.h; hazards = []; } startAtk(a); } },
   hint: b => b.rage ? '提示：終焉是固定的劇本：雲爪、落雷、黑雲雨、蛇尾、鵺鳴、雷獸、最後兩排天雷各留一個缺口'
     : b.trial ? '提示：開場的黑雲試煉打不到牠，撐過五招血條才會亮：雲爪看高度、落雷看雷種、黑雲雨跨過虛線、鵺鳴先別跳再跳'
