@@ -170,11 +170,13 @@ function drawUI() {
   b.hs = b.hs ?? b.hp; b.hs += (b.hp - b.hs) * .05;      // 白色部分慢慢追上，看得出剛剛扣了多少
   const bw = Math.min(600 * u, SW * .5), bx = (SW - bw) / 2, by = 46 * u;
   g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = `700 ${16 * u}px ${UIF}`;
-  g.fillText(b.phase === 2 && BD.name2 ? BD.name2 : BD.name, SW / 2, by - 10 * u);
+  g.fillText(BD.barFill && BD.barFill(b) <= 0 ? '？？？' : b.phase === 2 && BD.name2 ? BD.name2 : BD.name, SW / 2, by - 10 * u);
   g.textAlign = 'left'; g.font = `700 ${12 * u}px ${UIF}`; g.fillStyle = '#ffd98a'; g.fillText('Lv.90', bx, by - 10 * u);
   g.shadowBlur = 0;
   const imm = BD.immune && BD.immune(b);
-  bar(bx, by, bw, 7 * u, b.hp / b.maxHp, b.hs / b.maxHp, imm ? '#9aa6c0' : b.phase === 2 ? '#c0306a' : '#d8453f', imm ? '#e6ecf8' : b.phase === 2 ? '#ff6f8a' : '#ff8a5c');
+  const fill = BD.barFill ? BD.barFill(b) : 1;              // Boss 可以先藏住血條（例如鵺：開場撐過試煉才亮血條；0＝全黑，0～1＝正在亮起來）
+  if (fill < 1) { b.hs = b.hp; }
+  bar(bx, by, bw, 7 * u, b.hp / b.maxHp * fill, b.hs / b.maxHp * fill, imm ? '#9aa6c0' : b.phase === 2 ? '#c0306a' : '#d8453f', imm ? '#e6ecf8' : b.phase === 2 ? '#ff6f8a' : '#ff8a5c');
   const B2 = BD.bar2 && BD.bar2(); let sy = by + 7 * u + 18 * u;   // 第二條血條（例如雙子的另一隻）：{ name, hp, max, hs, gray }
   if (B2) {
     const y2 = by + 7 * u + 20 * u;
