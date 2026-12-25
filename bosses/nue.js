@@ -252,9 +252,9 @@ function update(dt) {
   b.vxv = vx;
   if (b.form === 'beast') b.y = GROUND - b.h - (b.air || 0);
   {                                                               // 過動的殘影：移動很快時（衝刺、飛撲、壁蹴、雷走）每 0.035 秒留一個影子
-    const sp = Math.hypot(b.x - (b.px ?? b.x), b.y - (b.py ?? b.y)) / Math.max(dt, 1e-4); b.px = b.x; b.py = b.y;
+    const sp = Math.abs(b.x - (b.px ?? b.x)) / Math.max(dt, 1e-4); b.px = b.x;   // 只看水平速度（百雷撲一直上下跳，算進去會變成一整串往上疊的影子）
     b.trail = b.trail || []; b.trT = (b.trT || 0) - dt;
-    if (b.form === 'beast' && sp > 420 && b.trT <= 0) { b.trT = .035; b.trail.push({ x: b.x, y: b.y, air: b.air || 0, face: b.face, t: .22 }); if (b.trail.length > 5) b.trail.shift(); }
+    if (b.form === 'beast' && sp > 480 && b.trT <= 0) { b.trT = .035; b.trail.push({ x: b.x, y: b.y, air: b.air || 0, face: b.face, t: .22 }); if (b.trail.length > 5) b.trail.shift(); }
     for (const q of b.trail) q.t -= dt; while (b.trail.length && b.trail[0].t <= 0) b.trail.shift();
   }
   if (b.form === 'cloud') { b.x = cloudX() - b.w / 2; b.y = CLOUD.y - b.h / 2; }
@@ -460,7 +460,7 @@ function draw() {
     }
     if (b.trail && b.trail.length) {                              // 殘影：用一層淡紫（暴走時淡紅）的剪影畫在後面
       const sx = b.x, sy0 = b.y, sa = b.air, sf = b.face, col = BERSERK() || b.rage ? '#ff6a50' : '#9a80ff';
-      for (const q of b.trail) { b.x = q.x; b.y = q.y; b.air = q.air; b.face = q.face; g.globalAlpha = q.t / .22 * .22; drawBeast(col); }
+      for (const q of b.trail) { b.x = q.x; b.y = q.y; b.air = q.air; b.face = q.face; g.globalAlpha = q.t / .22 * .18; drawBeast(col); }
       b.x = sx; b.y = sy0; b.air = sa; b.face = sf; g.globalAlpha = 1;
     }
     drawBeast(null);                                              // 被打到：整隻疊一層半透明的白（不再整隻變全白，暴走的紅色才看得到）
