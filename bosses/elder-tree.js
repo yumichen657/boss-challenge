@@ -76,12 +76,12 @@ function update(dt) {
     case 'tele_roots': sink = k; eye = .5 + .5 * k; if (Math.random() < dt * 30) spark(edge() + rand(-40, 40), GROUND - 2, 1, GLOW, 160, .5, -PI / 2);
       if (b.t <= 0) {
         shake = 8; SFX.slam();
-        const rows = P2() ? 3 : 2;
+        const rows = P2() && !(typeof DODGE !== 'undefined' && DODGE) ? 3 : 2;   // 躲避模式：第二階段也是兩排（三排要在空中待太久，還會跟小芽的刺疊在一起）
         for (let r = 0; r < rows; r++) {
-          const start = edge() + b.face * (40 + r * 30), sp = 95, d0 = r * .45;
+          const start = edge() + b.face * (40 + r * 30), sp = 95, d0 = r * (rows > 2 && typeof DODGE !== 'undefined' && DODGE ? .95 : .45);   // 躲避模式：第二階段三排之間隔 0.95 秒（一排跳一次；原本 0.45 秒要一口氣跳過三排）
           for (let i = 0; i < 16; i++) { const x = start + b.face * i * sp; if (x < 20 || x > VW - 20) break; hazards.push({ type: 'root', x, t: 0, delay: d0 + i * .065, warn: .36, up: .3 }); }
         }
-        endAttack(.9);
+        endAttack(typeof DODGE !== 'undefined' && DODGE ? (rows - 1) * (rows > 2 ? .95 : .45) + 1.2 : .9);   // 躲避模式：根刺全部收回去之後才出下一招（不會跟頭上的橫掃疊在一起）
       }
       break;
     // ---- 種子 ----
@@ -153,6 +153,7 @@ function updateSprout(sp, dt) {
     case 'dead': if (sp.t <= 0) sp.st = 'gone'; break;
   }
 }
+// 躲避模式：小芽閃避穿過 2 次就倒、8 秒自己枯掉（原本 4 下、15 秒）
 const targets = () => boss.sprouts.filter(sp => sp.st === 'idle' || sp.st === 'aim');
 function targetDown(sp) { sp.st = 'dead'; sp.t = .5; for (let i = 0; i < 10; i++) parts.push({ x: sp.x + rand(0, sp.w), y: sp.y + rand(0, sp.h), vx: rand(-150, 150), vy: rand(-300, -80), life: .6, max: .6, c: LC(), r: rand(2, 3.5), grav: 1 }); SFX.shatter(); }
 
@@ -175,7 +176,7 @@ function updateHazards(dt) {
     else if (h.type === 'seed') {
       h.vy += 1300 * dt; h.y += h.vy * dt; h.x += h.vx * dt;
       const sy = surfaceY(h.x);
-      if (h.y >= sy) { h.dead = true; b.sprouts.push({ kind: 'sprout', x: h.x - 16, y: sy - 38, w: 32, h: 38, hp: 4, maxHp: 4, st: 'grow', t: .7, flash: 0, life: 15 }); dust(h.x, sy, 8); tone(400, .15, 'triangle', .05, 1.6); }
+      if (h.y >= sy) { h.dead = true; b.sprouts.push({ kind: 'sprout', x: h.x - 16, y: sy - 38, w: 32, h: 38, ...(typeof DODGE !== 'undefined' && DODGE ? { hp: 2, maxHp: 2, life: 8 } : { hp: 4, maxHp: 4, life: 15 }), st: 'grow', t: .7, flash: 0 }); dust(h.x, sy, 8); tone(400, .15, 'triangle', .05, 1.6); }
     } else if (h.type === 'thorn') {
       h.x += h.vx * dt; h.y += h.vy * dt; if (h.x < -30 || h.x > VW + 30 || h.y > GROUND || h.y < -30) h.dead = true;
     } else if (h.type === 'spore') {

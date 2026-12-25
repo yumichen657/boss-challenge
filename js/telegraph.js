@@ -22,7 +22,8 @@ function teleTime(st, t, e) {
   if (e && isTele(e) && !TELE_RE.test(st) && !NOT_RELEASE.test(st) && !e.dead && !e.fallen && state === 'play') teleRelease(e);   // 前搖結束＝出手
   if (!TELE_RE.test(st)) return t;
   if (typeof tone === 'function' && state === 'play') tone(1250, .09, 'triangle', .045, .5);   // 前搖開始：短短一聲「叮」
-  return Math.max(TELE_MIN, t * TELE_STRETCH);
+  const dodge = typeof DODGE !== 'undefined' && DODGE;           // 躲避模式（沒有彈刀可以解）：前搖再長一點、最少 0.6 秒
+  return Math.max(dodge ? .6 : TELE_MIN, t * (dodge ? 1.35 : TELE_STRETCH));
 }
 const teleK = e => clamp(1 - e.t / e.tMax, 0, 1);              // 0＝剛開始前搖 → 1＝馬上出手
 
